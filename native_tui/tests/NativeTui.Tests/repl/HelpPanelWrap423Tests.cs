@@ -99,7 +99,7 @@ public sealed class HelpPanelWrap423Tests
         }
     }
 
-    /// <summary>开关 0：回退旧静态 12 行（Height/HeightFor 均不随宽度变），正文单行右缘裁剪、长行尾部不可达。</summary>
+    /// <summary>开关 0：回退旧静态 13 行（Height/HeightFor 均不随宽度变），正文单行右缘裁剪、长行尾部不可达。</summary>
     [Fact]
     public void SwitchOff_FallsBackToOldStaticHeight_AndRightClip()
     {
@@ -107,14 +107,14 @@ public sealed class HelpPanelWrap423Tests
 
         Assert.Equal(HelpPanel.Lines.Length + 1, HelpPanel.Height);
         Assert.Equal(HelpPanel.Lines.Length + 1, HelpPanel.HeightFor(40));
-        Assert.Equal(12, HelpPanel.Height);
+        Assert.Equal(13, HelpPanel.Height);
 
         var cols = 40;
         using var screen = new Screen(cols, HelpPanel.Height);
         new HelpPanel().Render(screen, new Rect(0, 0, cols, HelpPanel.Height), Theme.Dark);
 
-        // 最长行（鼠标/滚轮…）位于旧布局第 7 行；旧裁剪下其尾部「拖拽复制」不出现在窄屏。
-        var mouseRow = RowText.Of(screen, 7, 0, cols);
+        // 最长行（鼠标/滚轮…）位于布局第 8 行；旧裁剪下其尾部「拖拽复制」不出现在窄屏。
+        var mouseRow = RowText.Of(screen, 8, 0, cols);
         Assert.DoesNotContain("拖拽复制", mouseRow);
     }
 

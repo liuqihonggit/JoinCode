@@ -2,16 +2,18 @@ namespace NativeTui.Core.Repl;
 
 /// <summary>
 /// 底部状态栏 — 像素级对齐基准 PromptInputFooter（row + space-between + paddingX=2），文案汉化：
-/// 行 1 左侧：激活模式 `{symbol} {中文标题} 已开启`（模式色）+dim `（shift+tab 切换）`
+/// 行 1（模式行）左侧：激活模式 `{symbol} {中文标题} 已开启`（模式色）+dim `（shift+tab 切换）`
 /// + busy dim ` · esc 打断`（U+00B7）/ 非 busy 且有 agents 提示 dim ` · {AgentsHint}`；
 /// 标准模式（引擎默认 auto）dim `? 查看快捷键`（busy 时 `esc 打断`）；
-/// 行 1 右侧 Notifications 登录错误（error 色右对齐）；
-/// 行 2 起右侧为**多行堆叠列**（TASK069 N2 — 对齐基准 Notifications.tsx:203 `flexDirection="column"`：
-/// 各来源各自成行并行显示，不再单槽互斥），自上而下：自定义状态行 StatusLine（用户显式配置最高）
-/// &gt; 上下文余量告警 ContextWarning（M8-7 — Critical error / Warning warning）&gt; 动态通知
-/// <see cref="ReplNotifications.Current"/>（dim）&gt; 静态 <see cref="FooterState.Notification"/>（dim）
-/// &gt; TokenWarning（Ok dim / Low warning 色）。高度随活跃来源数增长。
-/// 注意：paddingX=2 留白由 REPL 组装层负责（frame.X 从 col 2 起），本组件只渲染内容。
+/// 模式行右侧为浮层槽：动态通知 <see cref="ReplNotifications.Current"/> 与静态
+/// <see cref="FooterState.Notification"/>（dim）右对齐叠在本行右侧，不占常驻行。
+/// 常驻右侧行（高度计数）自上而下：自定义状态行 StatusLine（用户显式配置最高）
+/// &gt; 上下文余量告警 ContextWarning（M8-7 — Critical error / Warning warning）
+/// &gt; 上下文用量块条 + 会话费用合并行 &gt; TokenWarning（Ok dim / Low warning 色）
+/// &gt; 后台任务运行中计数。
+/// TASK428 P0-1：动态/静态通知均为浮层来源，不参与 <see cref="MeasureHeight"/>（及 ReplView
+/// TailHeightOf/ChromeHeight 高度链）— toast 出现/消失不再撑高或收窄 footer，输入框顶边框与
+/// footer 基线保持不动。注意：paddingX=2 留白由 REPL 组装层负责（frame.X 从 col 2 起），本组件只渲染内容。
 /// </summary>
 public sealed class FooterBar
 {
@@ -27,10 +29,13 @@ public sealed class FooterBar
     /// <summary>块条格数（TASK418 用量条宽度）。</summary>
     private static readonly int MeterCells = 10;
 
-    /// <summary>footer 高度（列宽无关 — 1 行模式行 + 右列堆叠行数）。</summary>
-    public int MeasureHeight(FooterState state) => 1 + RightRowCount(state);
+    /// <summary>页脚收敛开关（Footer.Compact — TASK428：1 = 块条/百分比与费用合并一行；0 = 回退旧两行（费用单独成行））。</summary>
+    private readonly int _compactLayout = TuiParams.GetInt("Footer.Compact");
 
-    /// <summary>footer 高度（窄屏感知 — TASK069 N3）：窄屏（&lt;80 列）时 LoginError 独立行堆叠
+    /// <summary>footer 高度（列宽无关 — 1 行模式行 + 常驻右列堆叠行数；浮层通知不计数）。</summary>
+    public int MeasureHeight(FooterState state) => 1 + ResidentRowCount(state);
+
+    /// <summary>footer 高度（窄屏感知 — TASK069 N3）：窄屏（&lt;80 列）LoginError 独立行堆叠
     ///（对齐基准右列上下堆叠 — 左右同行互挤覆盖消除），高度 +1。</summary>
     public int MeasureHeight(FooterState state, int cols) =>
         MeasureHeight(state) + (IsNarrowLoginRow(state, cols) ? 1 : 0);
@@ -42,66 +47,101 @@ public sealed class FooterBar
     /// <summary>渲染状态栏（frame 高度须 ≥ MeasureHeight）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme, FooterState state)
     {
-        RenderLeftSide(screen, frame with { Height = 1 }, theme, state);
+        var overlay = ResolveOverlay(state, theme);
         var rowOffset = 0;
+        var overlayRight = frame.Right;
         if (IsNarrowLoginRow(state, frame.Width))
         {
             // TASK069 N3 — 窄屏 LoginError 独立行（不再行 1 右对齐与模式串互挤覆盖）
             rowOffset = 1;
             RenderRightAligned(screen, frame.Y + rowOffset, frame, state.LoginError, theme.Error);
         }
-        else
+        else if (state.LoginError is { Length: > 0 } loginError)
         {
-            RenderRightAligned(screen, frame.Y, frame, state.LoginError, theme.Error);
+            // 宽屏 LoginError 占模式行最右；浮层槽贴其左侧排布（门禁态优先，通知不覆盖未登录提示）。
+            var loginWidth = RuneWidth.OfText(loginError);
+            var loginCol = Math.Max(frame.X, frame.Right - loginWidth);
+            RenderRightAligned(screen, frame.Y, frame, loginError, theme.Error, loginCol + loginWidth);
+            overlayRight = loginCol - 1;
         }
 
-        // TASK069 N2 — 右列多行堆叠（基准 Notifications.tsx column）：每个活跃来源各自一行，互不覆盖
+        // TASK428 P2-8 — 60 列退化：动态 toast 优先占用右侧（左侧模式串按右缘干净截断，不 mid-glyph 覆盖）；
+        // 静态配置引导仅在完整放得下且与左侧留 1 列间距时显示，窄屏空间不足直接隐藏（不挤占模式串）。
+        var overlayLeft = overlay is { } candidate
+            ? Math.Max(frame.X, overlayRight - RuneWidth.OfText(candidate.Text))
+            : overlayRight;
+        var leftLimit = overlay is { IsStatic: false }
+            ? (overlayLeft > frame.X ? overlayLeft - 1 : frame.X)
+            : frame.Right;
+        var compactLeft = overlay is { IsStatic: false } && frame.Width < NarrowScreenColumns;
+        var leftEnd = RenderLeftSide(screen, frame with { Height = 1 }, theme, state, leftLimit, compactLeft);
+
+        // 常驻右列多行堆叠（每个活跃来源各自一行，互不覆盖）
         var row = frame.Y + rowOffset + 1;
-        foreach (var entry in RightRows(state, theme))
+        foreach (var entry in ResidentRows(state, theme))
         {
-            if (entry.IsContextMeter)
+            if (entry.IsMeterCost)
             {
-                RenderContextMeter(screen, row, frame, state, theme);
+                RenderMeterCostRow(screen, row, frame, entry.IncludeCost ? state : state with { SessionCostUsd = null }, theme);
             }
             else
             {
                 RenderAlignedRow(screen, row, frame, entry.Text, entry.Foreground, entry.Align);
             }
+
             row++;
+        }
+
+        // 浮层槽（TASK428 P0-1）：叠在模式行右侧；宽屏 LoginError 在位时贴其左侧，窄屏占模式行右侧。
+        if (overlay is { } drawn && (!drawn.IsStatic || leftEnd + 1 <= overlayLeft))
+        {
+            RenderRightAligned(screen, frame.Y, frame, drawn.Text, drawn.Foreground, overlayRight);
         }
     }
 
-    /// <summary>右列堆叠行数（高度用 — 与 <see cref="RightRows"/> 同源判定）。</summary>
-    private static int RightRowCount(FooterState state) =>
+    /// <summary>常驻右列堆叠行数（高度用 — 与 <see cref="ResidentRows"/> 同源判定；浮层通知不计数）。</summary>
+    private int ResidentRowCount(FooterState state) =>
         (IsBlank(state.StatusLine) ? 0 : 1)
         + (IsBlank(state.ContextWarning) ? 0 : 1)
-        + (IsContextMeterVisible(state) ? 1 : 0)
-        + (IsBlank(state.Notifications?.Current) ? 0 : 1)
-        + (IsBlank(state.Notification) ? 0 : 1)
+        + MeterCostRowCount(state)
         + (IsBlank(state.Tokens?.Warning.Text) ? 0 : 1)
-        + (state.BackgroundRunningCount > 0 ? 1 : 0)
-        + (state.SessionCostUsd is null ? 0 : 1);
+        + (state.BackgroundRunningCount > 0 ? 1 : 0);
+
+    /// <summary>块条/费用常驻行数（TASK428 Footer.Compact=1 合并 1 行；=0 且块条+费用并存时回退旧 2 行）。</summary>
+    private int MeterCostRowCount(FooterState state)
+    {
+        if (!HasMeterOrCost(state))
+        {
+            return 0;
+        }
+
+        return _compactLayout == 0 && IsContextMeterVisible(state) && state.SessionCostUsd is not null ? 2 : 1;
+    }
 
     /// <summary>空/缺省来源不占行（null 或空串一视同仁）。</summary>
     private static bool IsBlank(string? text) => text is not { Length: > 0 };
 
-    /// <summary>右列堆叠行投影（文本行 / 上下文用量块条行 — 块条走 <see cref="RenderContextMeter"/> 分段着色）。
+    /// <summary>块条/费用合并行可见条件（块条有数据 或 会话累计费用已上报）。</summary>
+    private static bool HasMeterOrCost(FooterState state) =>
+        IsContextMeterVisible(state) || state.SessionCostUsd is not null;
+
+    /// <summary>常驻右列堆叠行投影（文本行 / 上下文块条+费用合并行 — 合并行走 <see cref="RenderMeterCostRow"/> 分段着色）。
     /// 仅自定义状态行携带对齐方式，其余来源恒右对齐（旧行为）。</summary>
-    private sealed record FooterRow(string? Text, Color? Foreground, StatusLineAlign Align, bool IsContextMeter)
+    private sealed record FooterRow(string? Text, Color? Foreground, StatusLineAlign Align, bool IsMeterCost, bool IncludeCost)
     {
         /// <summary>普通文本行（前景色 null = dim）。</summary>
-        public static FooterRow Line(string? text, Color? foreground, StatusLineAlign align = StatusLineAlign.Right) => new(text, foreground, align, false);
+        public static FooterRow Line(string? text, Color? foreground, StatusLineAlign align = StatusLineAlign.Right) => new(text, foreground, align, false, false);
 
-        /// <summary>上下文用量块条行（文本由专用渲染器组装）。</summary>
-        public static FooterRow Meter() => new(null, null, StatusLineAlign.Right, true);
+        /// <summary>上下文块条+费用合并行（文本由专用渲染器组装）。</summary>
+        public static FooterRow MeterCost(bool includeCost = true) => new(null, null, StatusLineAlign.Right, true, includeCost);
     }
 
-    /// <summary>右列堆叠行（自上而下按优先级 — TASK069 N2 多源并行显示）：自定义状态行
-    /// &gt; 上下文告警（持续态 — 通知 12s 超时自然消亡，告警持续到余量回升）&gt; 上下文用量块条
-    /// &gt; 动态通知 &gt; 静态通知 &gt; Token 警告文本。</summary>
-    private static IReadOnlyList<FooterRow> RightRows(FooterState state, Theme theme)
+    /// <summary>常驻右列堆叠行（自上而下按优先级 — TASK069 N2 多源并行显示）：自定义状态行
+    /// &gt; 上下文告警（持续态 — 通知 12s 超时自然消亡，告警持续到余量回升）&gt; 块条+费用合并行
+    /// &gt; Token 警告文本 &gt; 后台任务计数。</summary>
+    private IReadOnlyList<FooterRow> ResidentRows(FooterState state, Theme theme)
     {
-        var rows = new List<FooterRow>(7);
+        var rows = new List<FooterRow>(5);
         if (state.StatusLine is { Length: > 0 } statusLine)
         {
             rows.Add(FooterRow.Line(statusLine, null, state.StatusLineAlignment));
@@ -112,20 +152,17 @@ public sealed class FooterBar
             rows.Add(FooterRow.Line(contextWarning, ContextWarningColor(theme, state.ContextWarningLevel)));
         }
 
-        if (IsContextMeterVisible(state))
+        if (HasMeterOrCost(state))
         {
-            rows.Add(FooterRow.Meter());
-        }
-
-        if (state.Notifications is { } notifications && notifications.Current is { Length: > 0 } current)
-        {
-            var (text, foreground) = StyleNotification(current, notifications.CurrentPriority, theme);
-            rows.Add(FooterRow.Line(text, foreground));
-        }
-
-        if (state.Notification is { Length: > 0 } notification)
-        {
-            rows.Add(FooterRow.Line(notification, null));
+            if (_compactLayout == 0 && IsContextMeterVisible(state) && state.SessionCostUsd is { } costUsd)
+            {
+                rows.Add(FooterRow.MeterCost(includeCost: false));
+                rows.Add(FooterRow.Line($"费用 {FooterState.FormatCost(costUsd)}", null));
+            }
+            else
+            {
+                rows.Add(FooterRow.MeterCost());
+            }
         }
 
         if (state.Tokens?.Warning.Text is { Length: > 0 } tokenWarning)
@@ -139,12 +176,27 @@ public sealed class FooterBar
             rows.Add(FooterRow.Line($"后台任务 {state.BackgroundRunningCount} 个运行中", null));
         }
 
-        if (state.SessionCostUsd is { } costUsd)
+        return rows;
+    }
+
+    /// <summary>浮层候选：动态通知优先（分级着色），其次静态配置引导；不占常驻行、不进入高度链。</summary>
+    private sealed record FooterOverlay(string Text, Color? Foreground, bool IsStatic);
+
+    /// <summary>解析本帧浮层槽文本（TASK428 P0-1 / P2-8 窄屏退化）。</summary>
+    private static FooterOverlay? ResolveOverlay(FooterState state, Theme theme)
+    {
+        if (state.Notifications is { } notifications && notifications.Current is { Length: > 0 } current)
         {
-            rows.Add(FooterRow.Line($"费用 {FooterState.FormatCost(costUsd)}", null));
+            var (text, foreground) = StyleNotification(current, notifications.CurrentPriority, theme);
+            return new FooterOverlay(text, foreground, false);
         }
 
-        return rows;
+        if (state.Notification is { Length: > 0 } notification)
+        {
+            return new FooterOverlay(notification, null, true);
+        }
+
+        return null;
     }
 
     /// <summary>上下文用量块条可见条件（TASK418 开关开 + 有已用百分比数据；告警行在位时退让，避免两份上下文信息同屏）。</summary>
@@ -171,32 +223,61 @@ public sealed class FooterBar
         return (text, null);
     }
 
-    /// <summary>上下文用量块条（TASK418）：10 格 █/░ + 已用百分比；≥90% error / ≥75% warning / 其余 RateLimitFill；
-    /// 窄宽（整条放不下）退化为纯百分比文本。</summary>
-    private static void RenderContextMeter(Screen screen, int row, Rect frame, FooterState state, Theme theme)
+    /// <summary>上下文块条 + 会话费用合并行（TASK428 P2-8 — 同一行右对齐：`██████████░░ 9% · 费用 $0.1001`）。
+    /// 分段着色：块条/百分比按用量色阶，费用段 dim；窄宽退化顺序：完整（块条+百分比+费用）→ 去块条（百分比+费用）
+    /// → 仅百分比；块条不可见时费用单独成行。</summary>
+    private static void RenderMeterCostRow(Screen screen, int row, Rect frame, FooterState state, Theme theme)
     {
-        if (state.ContextUsedPercent is not { } used)
+        var meterVisible = IsContextMeterVisible(state);
+        var costText = state.SessionCostUsd is { } costUsd ? $"费用 {FooterState.FormatCost(costUsd)}" : null;
+        if (!meterVisible || state.ContextUsedPercent is not { } used)
         {
+            // 告警在位 / 无用量数据时费用单独成行（dim 右对齐）。
+            RenderRightAligned(screen, row, frame, costText, null);
             return;
         }
 
         var percentText = $"{used}%";
+        var fillColor = MeterColor(theme, used);
+        var fillStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = fillColor });
+        var emptyStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.RateLimitEmpty });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
+
         var (filled, empty) = MeterBar(used);
-        var totalWidth = RuneWidth.OfText(filled) + RuneWidth.OfText(empty) + 1 + RuneWidth.OfText(percentText);
-        if (totalWidth > frame.Width)
+        var barWidth = MeterCells;
+        var percentWidth = RuneWidth.OfText(percentText);
+        var costWidth = costText is null ? 0 : RuneWidth.OfText(costText);
+        var sepWidth = costText is null ? 0 : RuneWidth.OfText(Figures.MiddotSeparator);
+
+        // 完整形态：块条 + 空格 + 百分比（+ 分隔 + 费用）
+        var fullWidth = barWidth + 1 + percentWidth + sepWidth + costWidth;
+        if (fullWidth <= frame.Width && (costText is null || sepWidth + costWidth > 0))
         {
-            RenderRightAligned(screen, row, frame, percentText, null);
+            var col = frame.Right - fullWidth;
+            col = screen.WriteText(row, col, filled, fillStyle, frame.Right);
+            col = screen.WriteText(row, col, empty, emptyStyle, frame.Right);
+            col = screen.WriteText(row, col, " ", emptyStyle, frame.Right);
+            col = screen.WriteText(row, col, percentText, fillStyle, frame.Right);
+            if (costText is not null)
+            {
+                col = screen.WriteText(row, col, Figures.MiddotSeparator, dim, frame.Right);
+                screen.WriteText(row, col, costText, dim, frame.Right);
+            }
             return;
         }
 
-        var barColor = MeterColor(theme, used);
-        var fillStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = barColor });
-        var emptyStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.RateLimitEmpty });
-        var col = frame.Right - totalWidth;
-        col = screen.WriteText(row, col, filled, fillStyle, frame.Right);
-        col = screen.WriteText(row, col, empty, emptyStyle, frame.Right);
-        col = screen.WriteText(row, col, " ", emptyStyle, frame.Right);
-        screen.WriteText(row, col, percentText, fillStyle, frame.Right);
+        // 窄宽退化：去块条 → 百分比 + 费用；仍超宽 → 仅百分比（旧块条退化口径）。
+        var percentCostWidth = percentWidth + sepWidth + costWidth;
+        if (costText is not null && percentCostWidth <= frame.Width)
+        {
+            var col = frame.Right - percentCostWidth;
+            col = screen.WriteText(row, col, percentText, fillStyle, frame.Right);
+            col = screen.WriteText(row, col, Figures.MiddotSeparator, dim, frame.Right);
+            screen.WriteText(row, col, costText, dim, frame.Right);
+            return;
+        }
+
+        RenderRightAligned(screen, row, frame, percentText, fillColor);
     }
 
     /// <summary>块条分段（已用格 █ / 剩余格 ░；格数 <see cref="MeterCells"/>）。</summary>
@@ -222,7 +303,7 @@ public sealed class FooterBar
     };
 
     /// <summary>行 1 左侧：vim INSERT 指示（优先前置）+ 模式指示（标准模式快捷键提示 / 激活模式串 + 尾缀提示）。</summary>
-    private static void RenderLeftSide(Screen screen, Rect frame, Theme theme, FooterState state)
+    private static int RenderLeftSide(Screen screen, Rect frame, Theme theme, FooterState state, int rightLimit, bool compact = false)
     {
         var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         // TASK066 板块 E 连线 E3 — vim INSERT 指示（基准 PromptInputFooterLeftSide.tsx:170/191/216）：
@@ -233,49 +314,54 @@ public sealed class FooterBar
         var col = frame.X;
         if (state.VimMode is { } vimIndicator)
         {
-            col = screen.WriteText(frame.Y, col, vimIndicator, dim, frame.Right);
-            col = screen.WriteText(frame.Y, col, " ", dim, frame.Right);
+            col = screen.WriteText(frame.Y, col, vimIndicator, dim, rightLimit);
+            col = screen.WriteText(frame.Y, col, " ", dim, rightLimit);
         }
 
         if (state.Mode == PermissionMode.Auto)
         {
             if (state.ModalDialogActive)
             {
-                return;
+                return frame.X;
             }
 
             if (state.ScrollHint is { Length: > 0 } scrollHint)
             {
                 if (state.VimMode is null)
                 {
-                    screen.WriteText(frame.Y, frame.X, scrollHint, dim, frame.Right);
+                    col = screen.WriteText(frame.Y, frame.X, scrollHint, dim, rightLimit);
                 }
 
-                return;
+                return col;
             }
 
             if (state.InputMode == InputMode.Bash)
             {
-                col = screen.WriteText(frame.Y, col, "! bash 模式", dim, frame.Right);
+                col = screen.WriteText(frame.Y, col, "! bash 模式", dim, rightLimit);
                 if (state.VimMode is null)
                 {
-                    screen.WriteText(frame.Y, col, " · Enter 执行 · Esc 返回", dim, frame.Right);
+                    col = screen.WriteText(frame.Y, col, " · Enter 执行 · Esc 返回", dim, rightLimit);
                 }
 
-                return;
+                return col;
             }
 
             if (state.VimMode is null)
             {
-                screen.WriteText(frame.Y, frame.X, state.Busy ? "esc 打断" : "? 查看快捷键", dim, frame.Right);
+                col = screen.WriteText(frame.Y, frame.X, state.Busy ? "esc 打断" : "? 查看快捷键", dim, rightLimit);
             }
 
-            return;
+            return col;
         }
 
         var modeStyle = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = PermissionModeInfo.ColorOf(state.Mode, theme) }));
-        col = screen.WriteText(frame.Y, col, $"{PermissionModeInfo.Symbol(state.Mode)} {PermissionModeInfo.Title(state.Mode)} 已开启", modeStyle, frame.Right);
-        col = screen.WriteText(frame.Y, col, "（shift+tab 切换）", dim, frame.Right);
+        col = screen.WriteText(frame.Y, col, $"{PermissionModeInfo.Symbol(state.Mode)} {PermissionModeInfo.Title(state.Mode)} 已开启", modeStyle, rightLimit);
+        if (compact)
+        {
+            return col;
+        }
+
+        col = screen.WriteText(frame.Y, col, "（shift+tab 切换）", dim, rightLimit);
         // 模态对话框打开时 Esc 属于对话框（取消/拒绝），不再展示易误解的「esc 打断」
         var suffix = state.ModalDialogActive ? null
             : state.ScrollHint is { Length: > 0 } suffixScrollHint ? suffixScrollHint
@@ -283,25 +369,33 @@ public sealed class FooterBar
             : state.Busy ? "esc 打断" : state.AgentsHint;
         if (suffix is not null)
         {
-            col = screen.WriteText(frame.Y, col, Figures.MiddotSeparator, dim, frame.Right);
-            screen.WriteText(frame.Y, col, suffix, dim, frame.Right);
+            col = screen.WriteText(frame.Y, col, Figures.MiddotSeparator, dim, rightLimit);
+            col = screen.WriteText(frame.Y, col, suffix, dim, rightLimit);
         }
+
+        return col;
     }
 
-    /// <summary>右对齐写入一行文本（foreground 前景色 / null = dim，右端贴 frame.Right）。</summary>
-    private static void RenderRightAligned(Screen screen, int row, Rect frame, string? text, Color? foreground)
+    /// <summary>右对齐写入一行文本（foreground 前景色 / null = dim，右端贴 <paramref name="rightBound"/>）。</summary>
+    private static void RenderRightAligned(Screen screen, int row, Rect frame, string? text, Color? foreground, int rightBound)
     {
         if (text is null)
         {
             return;
         }
 
+        var width = RuneWidth.OfText(text);
+        var col = Math.Max(frame.X, rightBound - width);
         var style = screen.Styles.GetOrAdd(foreground is { } color
             ? new TextStyle { Foreground = color }
             : TuiTypography.Secondary(new TextStyle { Dim = true }));
-        var width = RuneWidth.OfText(text);
-        var col = Math.Max(frame.X, frame.Right - width);
-        screen.WriteText(row, col, text, style, frame.Right);
+        screen.WriteText(row, col, text, style, rightBound);
+    }
+
+    /// <summary>右对齐写入一行文本（右端贴 frame.Right）。</summary>
+    private static void RenderRightAligned(Screen screen, int row, Rect frame, string? text, Color? foreground)
+    {
+        RenderRightAligned(screen, row, frame, text, foreground, frame.Right);
     }
 
     /// <summary>按对齐方式写入一行文本（foreground 前景色 / null = dim；spread 段均布，其余单段对齐）。</summary>

@@ -84,16 +84,18 @@ public sealed class NotificationQueueTests
         var notifications = new ReplNotifications();
         notifications.Tick(0);
         notifications.Enqueue("low", NotificationPriority.Low);
+        // TASK428 — High 抢占 Low 当前条目：low 回队尾，high 立即成为当前并重新计时
         notifications.Enqueue("high", NotificationPriority.High);
         notifications.Enqueue("medium", NotificationPriority.Medium);
-        Assert.Equal("low", notifications.Current);
+        Assert.Equal("high", notifications.Current);
+        Assert.Equal(2, notifications.QueuedCount);
 
         notifications.Tick(8_000);
-        // low 到期 → high（1）先于 medium（2）
-        Assert.Equal("high", notifications.Current);
+        // high 到期 → medium（2）先于 low（3）出队
+        Assert.Equal("medium", notifications.Current);
 
         notifications.Tick(16_000);
-        Assert.Equal("medium", notifications.Current);
+        Assert.Equal("low", notifications.Current);
     }
 
     [Fact]

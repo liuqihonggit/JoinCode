@@ -32,10 +32,11 @@ public interface ICompactAware
 /// REPL 整屏视图 — 对齐基准 REPL.tsx bottom slot 布局（自底向上）：
 /// footer 1-2 行（paddingX=2，通知非空时 2 行）+ 消息操作条 0-2 行（光标态激活时 — 基准
 /// MessageActionsFooter，footer 紧上方；光标态建议区恒空，与基准 PromptInput 下方位置等价）
-/// + 建议区 0-6 行（斜杠补全激活时，基准 PromptInputFooterSuggestions）
 /// + 输入底边线 1 行 + 输入文本 1 行 + 输入顶边线 1 行（基准 PromptInput 上下全宽 ─ 分隔线）
 /// + 排队面板 0-N 行（输入框上方，基准 queued）+ 后台任务面板 0-N 行（排队面板之上，M8-8 常驻 — 基准 CoordinatorAgentStatus）
 /// + 间隔 1 行（输入框 marginTop=1），其余全部给消息滚动区（sticky 钉底）。
+/// 补全建议列表为浮动叠加层（overlay，不参与布局测高）：激活时浮于消息区底部、输入框上方，
+/// 不改变输入框/footer 的 screen row 基线（基准 PromptInputFooterSuggestions 浮层语义）。
 /// spinner 行（输入框上方，基准 scrollable 区尾部）由滚动区尾部 SpinnerItem 承载。
 /// 消息列表域职责（S3）：未读分界（sticky 滚动跟随通道自动快照/清除 + divider 惰性挂载计数）、
 /// 渲染项数上限 200（步长 50 量化裁最旧 + 头部折叠提示行）、verbose/连续用户消息渲染前投影通道
@@ -63,6 +64,11 @@ public sealed class ReplView
     /// isFullscreen 条件：PromptInputFooter.tsx:106-110 注释"非全屏有终端 scrollback
     /// 吸收溢出，永不隐藏 StatusLine"。默认 false — inline 与测试直渲染既有行为零破坏）。</summary>
     public bool ViewportRender { get; set; }
+
+    /// <summary>终端视口真实行数（TASK428 — inline 浏览态帧高 = 终端行数 −1，若直接拿
+    /// frame.Rows 判 <see cref="CompactRowsThreshold"/> 会在阈值边界（如 24 行终端）进出
+    /// 浏览态时误切换 compact，导致 footer 行数与输入框基线跳变）。0 = 未注入，回退 frame.Rows。</summary>
+    public int ViewportRows { get; set; }
 
     private readonly FooterBar _footer = new();
     private readonly PromptInputBox _inputBox = new();
@@ -196,6 +202,10 @@ public sealed class ReplView
     /// 0 关闭零绘制，不覆盖正文、不改布局/测高/命中）。</summary>
     public bool ScrollIndicator { get; set; } = TuiParams.GetInt("ReplView.ScrollIndicator") != 0;
 
+    /// <summary>滚动条交互开关（ReplView.ScrollbarInteractive — TASK428：1 = 轨道点击翻页/滑块拖拽/hover 高亮；
+    /// 0 = 仅保留指示器绘制，不注册命中（回退纯展示）。</summary>
+    public bool ScrollbarInteractive { get; set; } = TuiParams.GetInt("ReplView.ScrollbarInteractive") != 0;
+
     /// <summary>失败回合占位提示开关（Composer.FailureHint — 1 开启：上一回合失败且输入为空时占位文案改可行动提示；
     /// 0 关闭占位文案逐字不变）。</summary>
     public bool FailureHint { get; set; } = TuiParams.GetInt("Composer.FailureHint") != 0;
@@ -209,6 +219,31 @@ public sealed class ReplView
     /// <summary>回底胶囊 hover 态（MouseController Move 事件每帧重算；true = 徽标前景切 Suggestion 强调色，
     /// 受 <see cref="TuiDisplayFlags.HoverHighlightEnabled"/> 语义约束 — 开关关闭时恒 false）。</summary>
     public bool JumpToBottomPillHovered { get; set; }
+
+    /// <summary>滚动条轨道命中标识（MouseController 单击/拖拽分派依据 — 与胶囊/面板前缀相异无歧义）。</summary>
+    public const string ScrollbarTrackHitId = "scrollbar:track";
+
+    /// <summary>滚动条滑块命中标识（命中优先于轨道 — 后注册顶层优先）。</summary>
+    public const string ScrollbarThumbHitId = "scrollbar:thumb";
+
+    /// <summary>滚动条 hover 态（MouseController Move 事件每帧重算；true = 轨道/滑块切高亮样式，
+    /// 受 <see cref="TuiDisplayFlags.HoverHighlightEnabled"/> 语义约束 — 开关关闭时恒 false）。</summary>
+    public bool ScrollbarHovered { get; set; }
+
+    /// <summary>本帧滚动条是否实际绘制（false = 未注册命中、几何快照无效；拖拽/命中查询前先判定）。</summary>
+    internal bool ScrollbarPresent { get; private set; }
+
+    /// <summary>本帧轨道命中矩形（屏幕坐标；<see cref="ScrollbarPresent"/>=false 时为默认空矩形）。</summary>
+    internal Rect ScrollbarTrackRect { get; private set; }
+
+    /// <summary>本帧滑块命中矩形（屏幕坐标；<see cref="ScrollbarPresent"/>=false 时为默认空矩形）。</summary>
+    internal Rect ScrollbarThumbRect { get; private set; }
+
+    /// <summary>本帧消息区视口高度（轨道行高 — 轨道翻页步长按视口行数派生）。</summary>
+    internal int ScrollbarViewportHeight { get; private set; }
+
+    /// <summary>本帧滑块可移动的最大轨道行偏移（0 = 滑块占满轨道，无可拖动距离）。</summary>
+    internal int ScrollbarMaxThumbTop { get; private set; }
 
     /// <summary>失败回合占位提示文案（可行动：重试 / 修改后重发 / status 诊断）。</summary>
     internal const string FailurePlaceholderText = "上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断";
@@ -287,14 +322,14 @@ public sealed class ReplView
     /// <summary>TASK422 — 同步消息区间距 token（Spacing.BlockGap → ScrollBox.ItemGap；渲染与高度测量同源）。</summary>
     private void SyncMessageSpacing() => Messages.ItemGap = TuiSpacing.BlockGap;
 
-    /// <summary>TASK422 — 主屏 chrome 区总高度（自底向上：footer + 操作条 + 建议区/输入框/排队/后台/帮助 + 间距 token）。
-    /// 与 <see cref="RenderChrome"/> 的布局链同源（TailHeightOf / MeasureContentHeight / 光标位共用）。</summary>
+    /// <summary>TASK422 — 主屏 chrome 区总高度（自底向上：footer + 操作条 + 输入框/排队/后台/帮助 + 间距 token）。
+    /// 与 <see cref="RenderChrome"/> 的布局链同源（TailHeightOf / MeasureContentHeight / 光标位共用）。
+    /// 补全建议为浮层叠加（不参与布局测高）— 激活/关闭均不改变 chrome 高度与输入框基线。</summary>
     private int ChromeHeight(int width, int footerHeight)
     {
         var gap = TuiSpacing.InputGapY;
-        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         return footerHeight + ActionsHeight
-            + (suggestionHeight > 0 ? gap + suggestionHeight + gap : gap)
+            + gap
             + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + HelpHeightOf(width)
             + 1 + gap;
     }
@@ -303,16 +338,16 @@ public sealed class ReplView
     /// 输入光标内容坐标（inline 模式帧尾光标位）— 视觉行投影（DSG044 L3）：行 = 输入区顶线下方第
     /// 光标视觉行（软折行后段行号正确）；列 = 视觉行首列 + 视觉行内显示宽度（首视觉行带前缀偏移，
     /// 续视觉行顶格 — 钳制行宽）；单行零折行与既有公式逐字节一致。
-    /// TASK422：行位扣输入框上下留白（InputGapY）与建议区前后留白；列位叠加输入框内部左右 padding。
+    /// TASK422：行位扣输入框上下留白（InputGapY）；列位叠加输入框内部左右 padding。
+    /// 补全建议为浮层叠加 — 不参与行位基线计算。
     /// </summary>
     public CursorPos InputCursorPos(int contentRows, int cols, int cursorCol)
     {
         var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
         var footerHeight = _footer.MeasureHeight(DisplayFooter(), width);
         var gap = TuiSpacing.InputGapY;
-        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         var inputHeight = InputHeightOf(width);
-        var inputY = contentRows - footerHeight - ActionsHeight - (suggestionHeight > 0 ? suggestionHeight + gap : 0) - gap - inputHeight;
+        var inputY = contentRows - footerHeight - ActionsHeight - gap - inputHeight;
         // TASK418/TASK422 — 输入框内部左右 padding（plain = InputPaddingX，round 另加边框侧列 1）：折行宽与光标列位同步扣除/偏移。
         var pad = PromptInputBox.ContentPaddingX;
         var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth - 2 * pad));
@@ -364,7 +399,7 @@ public sealed class ReplView
         // TASK066 F3 — 小终端塌缩判定（基准 PromptInputFooter.tsx:110 isShort = isFullscreen && rows < 24：
         // 仅视口渲染模式生效 — inline 屏高=内容高且终端 scrollback 吸收溢出不塌；
         // 本 TUI 视口模式恒全屏 — isFullscreen 条件由 ViewportRender 投影承载）
-        var compact = ViewportRender && screen.Rows < CompactRowsThreshold;
+        var compact = ViewportRender && (ViewportRows > 0 ? ViewportRows : screen.Rows) < CompactRowsThreshold;
         SyncUnreadBoundary();
         SyncItemProjections(compact);
         EnforceVisibleLimit();
@@ -382,6 +417,7 @@ public sealed class ReplView
         RegisterMessageHitRects(screen.Rows);
         RenderJumpToBottomPill(screen, messagesFrame, theme);
         RenderScrollIndicator(screen, messagesFrame, theme);
+        RenderSuggestionOverlay(screen, column, messagesFrame, theme);
         ApplyContrastGuardrail(screen, theme);
     }
 
@@ -458,7 +494,6 @@ public sealed class ReplView
         var actionsHeight = ActionsHeight;
         var effectiveFooter = compact ? Footer : DisplayFooter();
         var footerHeight = compact ? 1 : _footer.MeasureHeight(effectiveFooter, column.Width);
-        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
         var helpHeight = HelpHeightOf(column.Width);
@@ -476,15 +511,8 @@ public sealed class ReplView
             cursor -= actionsHeight;
         }
 
-        if (suggestionHeight > 0 && Suggestions is { Count: > 0 } suggestions)
-        {
-            cursor -= gap;
-            var suggestionFrame = new Rect(column.XOffset, cursor - suggestionHeight, column.Width, suggestionHeight);
-            _suggestionBox.Render(screen, suggestionFrame, theme, suggestions, SuggestionIndex, SuggestionNameColumnWidth, SuggestionArgumentMode);
-            cursor -= suggestionHeight;
-        }
-
-        // TASK422 — 输入框与下方元素（补全列表/操作条/页脚）之间留 InputGapY 行呼吸间距。
+        // TASK422 — 输入框与下方元素（操作条/页脚）之间留 InputGapY 行呼吸间距。
+        // 补全建议为浮层叠加：不在此占位绘制，由 RenderSuggestionOverlay 在消息区底部浮层呈现。
         cursor -= gap;
         var inputHeight = InputHeightOf(column.Width);
         var inputFrame = new Rect(column.XOffset, cursor - inputHeight, column.Width, inputHeight);
@@ -578,20 +606,31 @@ public sealed class ReplView
     }
 
     /// <summary>滚动位置指示器（<see cref="ScrollIndicator"/> 开关 — 消息区右侧留白 gutter 最右列渲染
-    /// 全高细轨 <c>│</c> + 位置滑块 <c>┃</c>）。纯浮动叠加：不占布局行、不注册命中、不处理点击拖动；
+    /// 全高细轨 <c>│</c> + 位置滑块 <c>┃</c>）。浮动叠加：不占布局行；轨道/滑块命中矩形注册到
+    /// <see cref="HitTests"/>，点击轨道翻页、滑块拖拽与 hover 高亮由 MouseController 消费。
     /// 仅在开关开启、内容可滚动、消息区高度 &gt; 1 且右侧存在留白 gutter（messagesFrame.Right &lt; screen.Cols）
-    /// 时绘制，gutter=0 / 窄屏退化自动隐藏，不覆盖正文、不改变测高与命中。</summary>
+    /// 时绘制，gutter=0 / 窄屏 / 不可滚动退化自动隐藏（不注册命中、几何快照置空），不覆盖正文、不改变测高。</summary>
     private void RenderScrollIndicator(Screen screen, Rect messagesFrame, Theme theme)
     {
         if (!ScrollIndicator || Messages.MaxScroll <= 0 || messagesFrame.Height <= 1 || messagesFrame.Right >= screen.Cols)
         {
+            ScrollbarPresent = false;
+            ScrollbarTrackRect = default;
+            ScrollbarThumbRect = default;
+            ScrollbarViewportHeight = 0;
+            ScrollbarMaxThumbTop = 0;
             return;
         }
 
         var height = messagesFrame.Height;
-        var trackStyle = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
-        var thumbStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.PromptBorder });
         var col = screen.Cols - 1;
+        var trackStyle = screen.Styles.GetOrAdd(ScrollbarHovered
+            ? new TextStyle { Foreground = theme.PromptBorder }
+            : TuiTypography.Secondary(new TextStyle { Dim = true }));
+        var thumbStyle = screen.Styles.GetOrAdd(new TextStyle
+        {
+            Foreground = ScrollbarHovered ? theme.Suggestion : theme.PromptBorder,
+        });
 
         var contentHeight = height + Messages.MaxScroll;
         var thumbHeight = Math.Clamp((int)Math.Round(height * height / (double)contentHeight), 1, height);
@@ -612,6 +651,56 @@ public sealed class ReplView
         {
             screen[messagesFrame.Y + row, col] = new Cell(thumbRune, thumbStyle, CellWidth.Default);
         }
+
+        // 命中注册：轨道先注册、滑块后注册（后注册顶层优先 — 滑块行命中滑块 id）。
+        ScrollbarTrackRect = new Rect(col, messagesFrame.Y, 1, height);
+        ScrollbarThumbRect = new Rect(col, messagesFrame.Y + thumbTop, 1, thumbHeight);
+        ScrollbarViewportHeight = height;
+        ScrollbarMaxThumbTop = maxTop;
+        ScrollbarPresent = true;
+        if (ScrollbarInteractive)
+        {
+            HitTests.Register(ScrollbarTrackHitId, messagesFrame.Y, col, 1, height);
+            HitTests.Register(ScrollbarThumbHitId, messagesFrame.Y + thumbTop, col, 1, thumbHeight);
+        }
+    }
+
+    /// <summary>补全建议浮层（overlay）— 不参与布局测高：激活时在消息区底部安全区域绘制建议列表，
+    /// 先清空覆盖行背景（不覆盖排队/后台/帮助面板行与输入框/页脚边框）；键盘 Up/Down/Tab/Esc 选择仍由既有建议状态驱动，
+    /// 建议内容/索引/命中语义不变。安全区裁剪：浮层行恒落在消息区矩形内。</summary>
+    private void RenderSuggestionOverlay(Screen screen, ConversationColumnLayout column, Rect messagesFrame, Theme theme)
+    {
+        if (FocusMode || Suggestions is not { Count: > 0 } suggestions)
+        {
+            return;
+        }
+
+        var height = Math.Min(SuggestionHeight, messagesFrame.Height);
+        if (height <= 0)
+        {
+            return;
+        }
+
+        // 安全区裁剪：浮层行恒落在消息区矩形内 — 不覆盖排队/后台/帮助面板行与输入框/页脚边框。
+        var bottom = messagesFrame.Bottom;
+        var top = Math.Max(messagesFrame.Y, bottom - height);
+        var frame = new Rect(column.XOffset, top, column.Width, bottom - top);
+        if (frame.Height <= 0)
+        {
+            return;
+        }
+
+        // 背景清行：覆盖行先铺画布底色空白格，避免消息正文残字透出（焦点行背景条由 SuggestionBox 自行铺底）。
+        var backdrop = screen.Styles.GetOrAdd(new TextStyle { Background = theme.CanvasBackground ?? Color.Default });
+        for (var row = frame.Y; row < frame.Bottom; row++)
+        {
+            for (var col = frame.X; col < frame.Right; col++)
+            {
+                screen[row, col] = new Cell(new Rune(' '), backdrop, CellWidth.Default);
+            }
+        }
+
+        _suggestionBox.Render(screen, frame, theme, suggestions, SuggestionIndex, SuggestionNameColumnWidth, SuggestionArgumentMode);
     }
 
     /// <summary>渲染排队面板（基准 queued 形态 — 输入栏上方）：每条一行 ❯ 前缀 + 文本 + dim " (queued)"，

@@ -168,8 +168,8 @@ public sealed class HitTestWiringTests
 
         view.Render(screen, Theme.Dark);
 
-        // 窗口内 33 项（i ∈ [57, 90)）— 窗口外项无 rect；空面板零标注
-        Assert.Equal(33, view.HitTests.Count);
+        // 窗口内 33 项（i ∈ [57, 90)）+ TASK428 滚动指示器 track/thumb 2 项 — 窗口外项无 rect；空面板零标注
+        Assert.Equal(35, view.HitTests.Count);
         // 屏内项命中：项 84 平移后 Y=0（行 0-1）、项 85 Y=3（行 3-4）、项 89 Y=15（行 15-16）
         Assert.Equal("msg:84", view.HitTests.HitTest(row: 0, col: 2));
         Assert.Equal("msg:84", view.HitTests.HitTest(row: 1, col: 2));

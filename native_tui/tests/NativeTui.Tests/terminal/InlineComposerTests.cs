@@ -2,10 +2,10 @@ namespace NativeTui.Tests.Terminal;
 
 /// <summary>
 /// InlineComposer 测试 — inline（非 alt-screen）渲染语义，对齐基准 ink/log-update.ts：
-/// 相对光标操作（CR/LF/CUB/CUF）、增长 append 自然滚入 scrollback、收缩清底部行、
-/// scrollback 行不可达/跨尺寸时 fullReset = 2J+3J+光标归位 绝对锚定整帧重绘
-/// （对齐基准 clearTerminal.ts:59-69 + renderFrame — reflow 后相对量不可靠）、
-/// 零变化零输出。首帧不清屏（保留终端既有历史）。
+/// 相对光标操作（CR/LF/CUB/CUF）、增长 append 自然滚入 scrollback、收缩清底部行/软重锚定、
+/// 跨尺寸（列数变化）fullReset = 2J+3J+光标归位 绝对锚定整帧重绘
+/// （对齐基准 clearTerminal.ts:59-69 + renderFrame — reflow 后相对量不可靠）；
+/// 同行数时 scrollback 区 cell 变化忽略（不擦历史）、零变化零输出。首帧不清屏（保留终端既有历史）。
 /// </summary>
 public sealed class InlineComposerTests
 {
@@ -83,10 +83,10 @@ public sealed class InlineComposerTests
 
     /// <summary>视口重画锚定（TASK109 — 清视口 + 归位，保留 scrollback）。</summary>
     private const string ViewportAnchor = "\x1b[2J\x1b[H";
-    /// <summary>变更落在 scrollback 区（不可达）→ fullReset 绝对锚定 + 整帧重绘
-    /// （对齐基准 log-update.ts:221-248 scrollback change → fullResetSequence + renderFrame 0..height）。</summary>
+    /// <summary>同行数（布局未变）时 scrollback 区 cell 变化被忽略 —— 不可达行回写会被终端钳制成残影，
+    /// 升级 FullReset 又会连用户既有历史一起清掉（TASK428 稳定帧策略）；可视区差异照常差分写入。</summary>
     [Fact]
-    public void ChangeInScrollback_TriggersFullReset()
+    public void SameRowCount_ScrollbackChange_IgnoredWithoutReset()
     {
         using var prev = new Screen(cols: 10, rows: 3);
         using var next = new Screen(cols: 10, rows: 3);
@@ -95,12 +95,12 @@ public sealed class InlineComposerTests
         prev.WriteText(2, 0, "ccc");
         next.WriteText(0, 0, "AAA");
         next.WriteText(1, 0, "bbb");
-        next.WriteText(2, 0, "ccc");
+        next.WriteText(2, 0, "CCC");
         var output = Compose(prev, next, viewportRows: 2, prevCursor: new(0, 2), frameEnd: new(0, 2), out _);
-        Assert.StartsWith(AbsoluteAnchor, output);
-        Assert.Contains("AAA", output);
-        Assert.Contains("bbb", output);
-        Assert.Contains("ccc", output);
+        Assert.DoesNotContain("\x1b[2J", output);
+        Assert.DoesNotContain("\x1b[3J", output);
+        Assert.DoesNotContain("AAA", output);
+        Assert.Contains("CCC", output);
     }
 
     /// <summary>宽度变化 fullReset — 绝对锚定且**整帧重绘**（含视口外 scrollback 行）

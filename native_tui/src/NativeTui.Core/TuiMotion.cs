@@ -13,6 +13,12 @@ public static class TuiMotion
     public static bool ReducedMotionEnabled => TuiParams.GetInt("Motion.ReducedMotion") == 1;
 
     /// <summary>
+    /// TASK428 — 是否应播放帧动画：降低动态时 false（静止首帧/静态色/无位移闪烁）；
+    /// 现状回退 true。实时读取 TuiParams，不缓存字段，便于测试环境变量切换。
+    /// </summary>
+    public static bool ShouldAnimate => !ReducedMotionEnabled;
+
+    /// <summary>
     /// TASK427 — 方波闪烁相位判定：降低动态时恒亮（不进入熄灭半周期）；现状按
     /// `animTimeMs / intervalMs % 2 == 0` 判亮（与既有 600ms 方波口径一致）。
     /// intervalMs &lt;= 0 防除零（按恒亮处理，避免非法间隔把状态圆点吞掉）。

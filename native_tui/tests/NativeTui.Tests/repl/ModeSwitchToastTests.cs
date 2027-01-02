@@ -41,7 +41,8 @@ public sealed class ModeSwitchToastTests
     {
         var driver = CreateDriver(out var view, out var notifications);
         driver.Apply(new BridgeEvent.PermissionModeChanged("plan"));
-        // 前一条仍在显示：先清空队列再断言新条目（ReplNotifications 非 Immediate 入队会排队等待）
+        // 前一条仍在显示：先清空队列再断言新条目（TASK428 起 High 可抢占 Medium 当前条目，
+        // 此处 Clear 仅为聚焦断言首条 toast 的优先级与文案，不验证抢占状态机）
         notifications.Clear();
 
         driver.Apply(new BridgeEvent.PermissionModeChanged("bypass"));

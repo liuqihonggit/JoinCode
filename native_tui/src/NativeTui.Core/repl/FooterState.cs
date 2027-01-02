@@ -5,7 +5,8 @@ namespace NativeTui.Core.Repl;
 /// 左侧模式指示（PromptInputFooterLeftSide）+ agents 导航提示（v2.1.303 实测 `← for agents`，
 /// 本地基准快照无此字面量，数据源为用户终端第一手文本）
 /// + 右侧登录错误（Notifications apiKeyStatus missing，error 色）
-/// + 右侧通知（如 effort `◐ medium · /effort`，基准 12s 超时通知，dim）。
+/// + 右侧浮层通知（如 effort `◐ medium · /effort`，基准 12s 超时通知，dim；TASK428 P0-1
+/// 浮层槽 — 不占常驻行、不进入高度链）。
 /// </summary>
 public sealed record FooterState
 {
@@ -32,8 +33,9 @@ public sealed record FooterState
     /// 替代快捷键提示，不新增 footer 行 — 避免视口高度变化触发重钉底）。</summary>
     public string? ScrollHint { get; init; }
 
-    /// <summary>右侧通知（行 2 右对齐 dim，如 "◐ medium · /effort"；非空时 footer 占 2 行）。
-    /// 静态回退层 — 动态队列 <see cref="Notifications"/> 未接线或无当前显示时生效。</summary>
+    /// <summary>静态通知（TASK428 P0-1 浮层槽 — 模式行右侧右对齐 dim，如 "◐ medium · /effort"；
+    /// 不参与 footer 高度链，非空不增行）。静态回退层 — 动态队列 <see cref="Notifications"/>
+    /// 未接线或无当前显示时生效；种子来源 <see cref="ReplHostState.FooterHint"/>（配置引导）。</summary>
     public string? Notification { get; init; }
 
     /// <summary>
@@ -65,8 +67,8 @@ public sealed record FooterState
         _ => (null, ContextAlertLevel.None),
     };
 
-    /// <summary>动态通知队列（行 2 右侧优先消费 <see cref="ReplNotifications.Current"/> —
-    /// 队列状态机由渲染帧 Tick 推进；null = 未接线回退静态 <see cref="Notification"/>）。
+    /// <summary>动态通知队列（TASK428 P0-1 浮层槽 — 模式行右侧优先消费 <see cref="ReplNotifications.Current"/>；
+    /// 队列状态机由渲染帧 Tick 推进；null = 未接线回退静态 <see cref="Notification"/>；不参与高度链）。
     /// 聚合决策：record 增持有状态组件引用而非 FooterBar 持字段 — FooterState 保持
     /// 渲染状态投影单一通道（FooterBar 无状态可多实例），Driver/Shell 以 with 表达式挂载；
     /// FooterState 无相等性消费方（全部替换式更新），引用字段不影响既有语义。</summary>
@@ -86,7 +88,7 @@ public sealed record FooterState
 
     /// <summary>
     /// 会话累计费用（美元 — 引擎 session_cost 事件直填，ICostTracker 权威值；null = 未上报不渲染）。
-    /// 常驻区费用行与 statusline {cost} 共用此唯一数据源。
+    /// 常驻区块条+费用合并行与 statusline {cost} 共用此唯一数据源。
     /// </summary>
     public decimal? SessionCostUsd { get; init; }
 

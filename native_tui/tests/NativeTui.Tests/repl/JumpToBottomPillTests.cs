@@ -2,8 +2,8 @@ namespace NativeTui.Tests.Repl;
 
 /// <summary>
 /// 回底浮动胶囊测试（子项 A — 对齐 Kimi Code 2.1 Jump to bottom）：
-/// - 开关关闭（默认 0）：滚离底部时不渲染胶囊文本、不注册命中 rect，渲染与既有纯文本
-///   ScrollAwayHint 路径逐字一致；
+/// - 开关默认跟随 TuiParams（ReplView.JumpToBottomPill，yml default 1）；env 覆盖 0 时
+///   滚离底部不渲染胶囊文本、不注册命中 rect，渲染与既有纯文本 ScrollAwayHint 路径逐字一致；
 /// - 开关开启：滚离底部（sticky=false 且有可滚动历史）时消息区右下末行渲染徽标文案，
 ///   命中 rect 注册到 HitTests；钉底态不渲染；
 /// - 单击胶囊 → 走 MouseController 同一回底通道 ScrollMainToBottom，恢复钉底。
@@ -90,24 +90,41 @@ public sealed class JumpToBottomPillTests
         return true;
     }
 
-    /// <summary>开关关闭（默认）：滚离底部时无胶囊文本、无胶囊命中 rect。</summary>
+    /// <summary>开关默认跟随 TuiParams（ReplView.JumpToBottomPill，yml default 1；env 可覆盖为 0）。</summary>
     [Fact]
-    public void Disabled_ByDefault_ScrolledAway_NoPillNoHit()
+    public void Default_FollowsTuiParamSwitch()
     {
-        using var screen = new Screen(Cols, Rows);
         var view = TallReplView(10);
-        view.Messages.ScrollBy(-3);
+        Assert.Equal(TuiParams.GetInt("ReplView.JumpToBottomPill") != 0, view.JumpToBottomPill);
+    }
 
-        view.Render(screen, Theme.Dark);
-
-        Assert.False(view.JumpToBottomPill);
-        for (var row = 0; row < Rows; row++)
+    /// <summary>env 覆盖关闭（JCC_TUI_PARAM_REPLVIEW_JUMPTOBOTTOMPILL=0）：滚离底部时无胶囊文本、无胶囊命中 rect。</summary>
+    [Fact]
+    public void Disabled_ViaEnvOverride_ScrolledAway_NoPillNoHit()
+    {
+        var previous = Environment.GetEnvironmentVariable(TuiParams.EnvNameOf("ReplView.JumpToBottomPill"));
+        try
         {
-            Assert.DoesNotContain("回到底部", ReadRowText(screen, row));
-        }
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("ReplView.JumpToBottomPill"), "0");
+            using var screen = new Screen(Cols, Rows);
+            var view = TallReplView(10);
+            view.Messages.ScrollBy(-3);
 
-        // 消息区右下末行（胶囊预期位置）不命中胶囊 id
-        Assert.NotEqual(ReplView.JumpToBottomHitId, view.HitTests.HitTest(Rows - 2, Cols - 2));
+            view.Render(screen, Theme.Dark);
+
+            Assert.False(view.JumpToBottomPill);
+            for (var row = 0; row < Rows; row++)
+            {
+                Assert.DoesNotContain("回到底部", ReadRowText(screen, row));
+            }
+
+            // 消息区右下末行（胶囊预期位置）不命中胶囊 id
+            Assert.NotEqual(ReplView.JumpToBottomHitId, view.HitTests.HitTest(Rows - 2, Cols - 2));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("ReplView.JumpToBottomPill"), previous);
+        }
     }
 
     /// <summary>开关开启 + 滚离底部：消息区右下末行渲染徽标文案，命中 rect 注册胶囊 id。</summary>

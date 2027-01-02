@@ -75,18 +75,17 @@ public sealed class ReplViewTests
             Footer = new FooterState { Mode = PermissionMode.Plan, AgentsHint = "← agents", LoginError = "未登录 · 运行 /login", Notification = "◐ 中等 · /effort" },
         };
         view.Render(screen, Theme.Dark);
-        // TASK069 N3 — 窄屏（60&lt;80）footer 三行（行 8-10）：行 8 左模式串（LoginError 独立行 9 不覆盖）、
-        // 行 9 右登录错误（右对齐基准 = footer frame.Right = 58）、行 10 右通知
-        Assert.StartsWith("⏸ 计划模式 已开启", RowText.Of(screen, 8, 2, 40).TrimEnd());
+        // TASK428 P0-1 — 窄屏（60&lt;80）footer 两行（行 9-10）：LoginError 独立行 10；
+        // 行 9 左模式串完整优先，静态通知与长模式串同宽放不下时隐藏（P2-8 60 列退化不 mid-glyph 互压）。
+        Assert.StartsWith("⏸ 计划模式 已开启", RowText.Of(screen, 9, 2, 40).TrimEnd());
+        Assert.DoesNotContain("◐ 中等 · /effort", RowText.Of(screen, 9, 0, 60));
         // 登录错误 20 屏幕列（中文每字 2 列）→ 起始 col 38（Right=58）
-        Assert.Equal("未登录 · 运行 /login", RowText.Of(screen, 9, 38, 20));
-        // 通知 16 屏幕列（◐ 1 + 空格 1 + 中等 4 + " · " 3 + /effort 7）→ 起始 col 42
-        Assert.Equal("◐ 中等 · /effort", RowText.Of(screen, 10, 42, 16));
+        Assert.Equal("未登录 · 运行 /login", RowText.Of(screen, 10, 38, 20));
         // TASK422（cols=60 gutter=2，内区列 2..57 宽 56，右 padding 1）：
-        // 输入区上移 1 行并再叠 InputGapY：底边线 6 / 文本 5 / 顶边线 4（TASK418 计划模式标签叠写顶边线右端，右缘内收 1 列）
-        Assert.Equal(new string('─', 51) + "plan" + "─", RowText.Of(screen, 4, 2, 56));
-        Assert.Equal(new string('─', 56), RowText.Of(screen, 6, 2, 56));
-        Assert.Equal('❯', (char)screen[5, 3].Value.Value);
+        // 输入区叠 InputGapY：底边线 7 / 文本 6 / 顶边线 5（计划模式标签叠写顶边线右端，右缘内收 1 列）
+        Assert.Equal(new string('─', 51) + "plan" + "─", RowText.Of(screen, 5, 2, 56));
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 7, 2, 56));
+        Assert.Equal('❯', (char)screen[6, 3].Value.Value);
     }
 
     [Fact]
@@ -144,12 +143,12 @@ public sealed class ReplViewTests
     }
 
     [Fact]
-    public void MeasureContentHeight_TwoRowFooter_AddsOneRow()
+    public void MeasureContentHeight_SingleRowFooter_NotificationOverlayDoesNotAddRow()
     {
         var view = new ReplView { Footer = new FooterState { Notification = "◐ medium · /effort" } };
         view.Messages.Add(new UserMessageItem("hello"));
-        // TASK422：消息 2 + chrome（顶部间隔 1 + 输入 3 + 下方留白 1 + 尾间隔 1 + footer 2）= 2 + 8 = 10
-        Assert.Equal(10, view.MeasureContentHeight(cols: 40));
+        // TASK428 P0-1：静态通知浮层不占常驻行 — footer 1；消息 2 + chrome（顶部间隔 1 + 输入 3 + 下方留白 1 + 尾间隔 1 + footer 1）= 2 + 7 = 9
+        Assert.Equal(9, view.MeasureContentHeight(cols: 40));
     }
 
     [Fact]
@@ -170,19 +169,18 @@ public sealed class ReplViewTests
             SuggestionNameColumnWidth = 11,
         };
         view.Render(screen, Theme.Dark);
-
-        // TASK422（cols=40 gutter=1，内区列 1..38 宽 38）：自底向上 footer 行 11（自列 1 起）/
-        // 前留白行 10 / 建议区行 6-9（SuggestionPaddingY=1 上下各 1，内容行 7-8 自列 2 起，SuggestionPaddingX=1）/
-        // 后留白行 5 / 输入底边线 4 / 文本 3 / 顶边线 2
+        // TASK428：补全建议改为消息区底部浮层（不参与 chrome 测高）—
+        // footer 行 11 / 输入底边线 9 / 文本 8 / 顶边线 7 基线不变；
+        // 建议区浮于消息区底部（行 2-3，自列 2 起），不覆盖输入框边框。
         Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 11, 1, 20).TrimEnd());
-        Assert.Equal("⌘ /help      显示帮助", RowText.Of(screen, 7, 2, 24).TrimEnd());
-        Assert.Equal("⌘ /hello     问候", RowText.Of(screen, 8, 2, 24).TrimEnd());
-        Assert.Equal(new string('─', 38), RowText.Of(screen, 4, 1, 38));
-        Assert.Equal("❯ /he", RowText.Of(screen, 3, 2, 5).TrimEnd());
-        Assert.Equal(new string('─', 38), RowText.Of(screen, 2, 1, 38));
-        // 选中首项 Suggestion 色（TASK418 焦点行背景条开启：前景 Suggestion + 背景 SelectionBg；TASK422 内容自列 2 起）
+        Assert.Equal("⌘ /help      显示帮助", RowText.Of(screen, 2, 2, 24).TrimEnd());
+        Assert.Equal("⌘ /hello     问候", RowText.Of(screen, 3, 2, 24).TrimEnd());
+        Assert.Equal(new string('─', 38), RowText.Of(screen, 9, 1, 38));
+        Assert.Equal("❯ /he", RowText.Of(screen, 8, 2, 5).TrimEnd());
+        Assert.Equal(new string('─', 38), RowText.Of(screen, 7, 1, 38));
+        // 选中首项 Suggestion 色（TASK418 焦点行背景条开启：前景 Suggestion + 背景 SelectionBg）
         var selected = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
-        Assert.Equal(selected, screen[7, 2].StyleId);
+        Assert.Equal(selected, screen[2, 2].StyleId);
     }
 
     [Fact]
@@ -249,7 +247,7 @@ public sealed class ReplViewTests
     }
 
     [Fact]
-    public void MeasureContentHeight_WithSuggestions_AddsSuggestionRows()
+    public void MeasureContentHeight_WithSuggestions_SuggestionsDoNotAddRows()
     {
         var view = new ReplView
         {
@@ -257,7 +255,7 @@ public sealed class ReplViewTests
             Suggestions = [new("help", "h", [], IsHidden: false)],
         };
         view.Messages.Add(new UserMessageItem("hello"));
-        // TASK422：消息 2 + chrome（footer 1 + 前留白 1 + 建议区 3 + 后留白 1 + 输入 3 + 下方留白 1 + 尾间隔 1）= 2 + 11 = 13
-        Assert.Equal(13, view.MeasureContentHeight(cols: 40));
+        // TASK428：建议浮层不进入 chrome 测高 — 消息 2 + chrome 7 = 9（关闭建议时同为 9）
+        Assert.Equal(9, view.MeasureContentHeight(cols: 40));
     }
 }

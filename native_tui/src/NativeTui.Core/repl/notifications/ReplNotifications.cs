@@ -56,12 +56,19 @@ internal sealed record NotificationEntry(
 /// （事件与渲染同帧对齐，误差 ≤ 一拍 — 帧拍模型的确定性代价）。
 /// invalidates 语义按 Enqueue 契约简化为同 key 替换：同 key 新通知 fold 合并旧的
 /// （计数 xN + 新参数生效 + 计时重置）。汉化文案通道保留：通知文本由调用方传入。
+/// TASK428 — 状态变化类 High 通知可抢占当前较低优先级（Medium/Low）显示：原当前条目
+/// 回队尾等待（计数/超时/顺序保留），incoming 立即成为当前并重新计时；同级 High、
+/// Immediate 及更高优先级保持原排队/FIFO/互斥语义。
 /// 纯函数化可测：全部时间输入为注入参数，无墙钟/线程依赖。
 /// </summary>
 public sealed class ReplNotifications
 {
     /// <summary>默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。</summary>
     public static readonly long DefaultTimeoutMs = TuiParams.GetLong("ReplNotifications.DefaultTimeoutMs"); // yaml默认 8000
+
+    /// <summary>High 抢占开关（ReplNotifications.PreemptHigh — TASK428：1 = High 立即抢占 Medium/Low 当前；
+    /// 0 = 回退旧策略（High 入队尾等待当前到期）。</summary>
+    private static readonly int HighPreemptionEnabled = TuiParams.GetInt("ReplNotifications.PreemptHigh");
 
     private readonly List<NotificationEntry> _queue = [];
     private NotificationEntry? _current;
@@ -99,7 +106,10 @@ public sealed class ReplNotifications
     /// <summary>
     /// 入队通知（key = text）：同 key fold 合并（计数 xN + 新参数生效，当前显示命中则计时重置 —
     /// 基准 fold 分支）；Immediate 直接抢占显示（原当前通知非 Immediate 时回队、
-    /// 队内 Immediate 条目互斥清除 — 基准 immediate 分支）；其余入队尾等待出队；
+    /// 队内 Immediate 条目互斥清除 — 基准 immediate 分支）；
+    /// TASK428 — High 抢占：当前显示非 Immediate 且优先级低于 High（Medium/Low）时，
+    /// 原当前条目回队尾（计数/超时/顺序保留），High 立即成为当前并重新计时；
+    /// 同级 High、Immediate 与更高优先级不抢占，保持入队尾 FIFO；其余入队尾等待出队；
     /// 当前无显示时立即出队生效。空文本忽略（无意义通知）。
     /// </summary>
     /// <param name="text">通知文本（汉化文案由调用方给出；兼任去重/fold 身份键）。</param>
@@ -133,6 +143,19 @@ public sealed class ReplNotifications
         if (index >= 0)
         {
             _queue[index] = _queue[index].Fold(entry);
+            return;
+        }
+
+        // TASK428 — High 抢占较低优先级当前通知（Immediate 不被抢占；同级 High 不互踩）
+        if (HighPreemptionEnabled != 0
+            && priority == NotificationPriority.High
+            && _current is { } displaced
+            && displaced.Priority != NotificationPriority.Immediate
+            && displaced.Priority > priority)
+        {
+            _queue.Add(displaced);
+            _current = entry;
+            _currentStartMs = now;
             return;
         }
 

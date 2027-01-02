@@ -27,6 +27,13 @@ internal sealed class MouseController(ReplShell host) {
     /// 光标态互斥：基准 handleMouseEvent（App.tsx:542-679）只有 selection/hyperlink/hover 处理，
     /// 无"鼠标 Press 退出光标导航"逻辑（w2 MessageCursor 为自创特性无基准对应物）— 不做退出，
     /// 鼠标照常路由选区交互。</summary>
+    /// <summary>滚动条拖拽捕获态（Press 滑块进入；Release 结束 — 捕获期间 Drag/Release 归滚动条消费，
+    /// 不启动文本选区；false = 未捕获，事件回落既有选区/命中链）。</summary>
+    private bool _scrollbarCaptured;
+
+    /// <summary>滑块抓取点距滑块顶边的行偏移（拖拽映射保持抓取点不跳变）。</summary>
+    private int _scrollbarGrabOffsetRows;
+
     public void HandleMouseEvent(MouseEvent evt)
     {
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
@@ -53,6 +60,7 @@ internal sealed class MouseController(ReplShell host) {
 
         if (IsMouseBlocked(isWheel)) return;
         if (host._transcript.IsActive) { HandleTranscriptMouse(evt); return; }
+        if (TryHandleScrollbar(evt)) return;
         if (TryHandleHover(evt)) return;
         if (evt.Kind == MouseKind.Press && evt.Button == MouseButton.Left && !evt.Shift && !evt.Meta && !evt.Ctrl && TryDispatchHitTestClick(evt)) return;
         switch (evt.Kind) {
@@ -120,11 +128,109 @@ internal sealed class MouseController(ReplShell host) {
         }
     }
 
+    /// <summary>滚动条鼠标交互（轨道翻页 / 滑块拖拽 / hover 高亮）— 命中优先于选区链：
+    /// Press 滑块进入捕获态，捕获期间 Drag 映射到 <see cref="ScrollBox.ScrollTop"/>、Release 释放；
+    /// Press 轨道按视口行数翻页；所有消费事件不锚选区。滚动条未绘制时清空捕获态与 hover 并回落。</summary>
+    /// <returns>true = 事件已被滚动条消费；false = 回落既有 hover/选区/命中分派链。</returns>
+    private bool TryHandleScrollbar(MouseEvent evt)
+    {
+        var view = host._collab.View;
+        if (!view.ScrollbarPresent)
+        {
+            _scrollbarCaptured = false;
+            view.ScrollbarHovered = false;
+            return false;
+        }
+
+        var screenRow = ProbeRow(evt.Row);
+        var hitId = view.HitTests.HitTest(screenRow, evt.Col);
+        var overThumb = hitId == ReplView.ScrollbarThumbHitId;
+        var overTrack = hitId == ReplView.ScrollbarTrackHitId;
+
+        // 捕获态：Drag 跟随映射、Release 释放；其余事件（含其它 Press）吞掉，不启动选区。
+        if (_scrollbarCaptured)
+        {
+            switch (evt.Kind)
+            {
+                case MouseKind.Drag:
+                    DragScrollbarTo(screenRow);
+                    return true;
+                case MouseKind.Release:
+                    _scrollbarCaptured = false;
+                    return true;
+                default:
+                    return evt.Kind == MouseKind.Press;
+            }
+        }
+
+        if (evt.Kind != MouseKind.Press || evt.Button != MouseButton.Left || evt.Shift || evt.Meta || evt.Ctrl)
+        {
+            return false;
+        }
+
+        if (overThumb)
+        {
+            _scrollbarCaptured = true;
+            _scrollbarGrabOffsetRows = screenRow - view.ScrollbarThumbRect.Y;
+            return true;
+        }
+
+        if (overTrack)
+        {
+            PageJumpScrollbar(screenRow);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>轨道翻页：命中轨道上半区上翻一页、下半区下翻一页（步长 = 消息区视口行数）。</summary>
+    private void PageJumpScrollbar(int screenRow)
+    {
+        var view = host._collab.View;
+        var step = Math.Max(1, view.ScrollbarViewportHeight);
+        var above = screenRow < view.ScrollbarThumbRect.Y;
+        host.ScrollMain(above ? -step : step);
+    }
+
+    /// <summary>滑块拖拽映射：抓取点保持在滑块内，轨道行偏移按比例换算到 ScrollTop（边界钳制，
+    /// 比例与 <see cref="ReplView.RenderScrollIndicator"/> 的 thumbTop 投影同源）。</summary>
+    private void DragScrollbarTo(int screenRow)
+    {
+        var view = host._collab.View;
+        if (view.ScrollbarMaxThumbTop <= 0 || view.Messages.MaxScroll <= 0)
+        {
+            return;
+        }
+
+        var trackTop = view.ScrollbarTrackRect.Y;
+        var thumbTop = Math.Clamp(screenRow - _scrollbarGrabOffsetRows - trackTop, 0, view.ScrollbarMaxThumbTop);
+        var target = (int)Math.Round((double)thumbTop * view.Messages.MaxScroll / view.ScrollbarMaxThumbTop);
+        var delta = target - view.Messages.ScrollTop;
+        if (delta != 0)
+        {
+            host.ScrollMain(delta);
+        }
+    }
+
+    /// <summary>视口行坐标换算（inline 模式 SGR 坐标 → Screen 内容坐标，与既有 hover/选区链同一探测口径）。</summary>
+    private int ProbeRow(int row)
+    {
+        if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
+        {
+            var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
+            return TerminalViewportProbe.ScreenRowFromSgr(row, viewportOffset);
+        }
+
+        return row;
+    }
+
     private bool TryHandleHover(MouseEvent evt)
     {
         if (!TuiDisplayFlags.HoverHighlightEnabled)
         {
             host._collab.View.JumpToBottomPillHovered = false;
+            host._collab.View.ScrollbarHovered = false;
             return false;
         }
 
@@ -138,6 +244,7 @@ internal sealed class MouseController(ReplShell host) {
         }
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
         host._collab.View.JumpToBottomPillHovered = hitId == ReplView.JumpToBottomHitId;
+        host._collab.View.ScrollbarHovered = hitId is ReplView.ScrollbarTrackHitId or ReplView.ScrollbarThumbHitId;
         for (var i = 0; i < items.Count; i++)
         {
             switch (items[i])
@@ -508,7 +615,8 @@ internal sealed class MouseController(ReplShell host) {
     /// <summary>选区复制轻提示（Interaction.CopyFeedback — 1 开启：footer 通知已复制字符数/行数；
     /// 0 静默复制，不打扰；开关经 <see cref="TuiParams"/> 实时读取，env 切换即时生效）。
     /// 行/字符口径沿用 <see cref="TranscriptSelection.DescribeCopy"/>；纯空白/空文本在调用前已拦截，
-    /// 未注入复制委托也不会进入本方法。</summary>
+    /// 未注入复制委托也不会进入本方法。时长复用 <c>UiStateController.NoPromptNoticeMs</c>（约 3s），
+    /// 优先级保持 Medium（高优先级通知抢占由 ReplNotifications 侧语义承载）。</summary>
     private void NotifySelectionCopied(string text)
     {
         if (TuiParams.GetInt("Interaction.CopyFeedback") == 0)
@@ -516,7 +624,9 @@ internal sealed class MouseController(ReplShell host) {
             return;
         }
 
-        host._hostState.Notifications.Enqueue(FormatCopyFeedback(text));
+        host._hostState.Notifications.Enqueue(
+            FormatCopyFeedback(text),
+            timeout: TimeSpan.FromMilliseconds(TuiParams.GetLong("UiStateController.NoPromptNoticeMs")));
     }
 
     /// <summary>复制反馈文案格式化（单行 = 非换行字符数；多行或末尾换行 = 行数）。纯静态纯函数便于单测。</summary>

@@ -230,6 +230,8 @@ public sealed class SelectionCopyFeedbackTests
         var notifications = shell.View.Footer.Notifications;
         Assert.NotNull(notifications);
         Assert.Equal("已复制选中文本 · 5 字符", notifications.Current);
+        // 优先级保持 Medium（高优先级通知抢占由 ReplNotifications 侧语义承载）；时长复用 NoPromptNoticeMs。
+        Assert.Equal(NotificationPriority.Medium, notifications.CurrentPriority);
     }
 
     [Fact]
@@ -255,6 +257,7 @@ public sealed class SelectionCopyFeedbackTests
         var notifications = shell.View.Footer.Notifications;
         Assert.NotNull(notifications);
         Assert.Contains("已复制选中文本 · 5 字符", notifications.Current);
+        Assert.Equal(NotificationPriority.Medium, notifications.CurrentPriority);
     }
 
     [Fact]

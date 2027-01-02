@@ -14,8 +14,12 @@ internal sealed class ReplRenderState {
     /// <summary>前帧是否有效。</summary>
     public bool FrontValid { get; set; }
 
-    /// <summary>是否强制全量重绘。</summary>
+    /// <summary>是否强制全量重绘（清视口 + 清保存行 ED3 + 整帧重绘；ctrl+l / /clear 等显式清屏路径）。</summary>
     public bool ForceFullReset { get; set; }
+
+    /// <summary>是否下帧软重锚定（清视口 + 光标归位整帧重绘，**不发 ED3** 保留终端 scrollback）。
+    /// 退出浏览态 / 终端高度变化等相对光标模型失同步、但用户既有历史必须保留的场景。</summary>
+    public bool SoftReanchor { get; set; }
 
     /// <summary>是否内联浏览模式。</summary>
     public bool InlineBrowse { get; set; }

@@ -128,7 +128,8 @@ public sealed class ReplShellIntegrationHelpTests
         shell.RenderAndFlush();
 
         var front = shell.FrontBuffer!;
-        Assert.Equal(closedRows + HelpPanel.HeightFor(ConversationColumnLayout.Resolve(80, hasWorkspacePane: false).Width), front.Rows);
+        // TASK428 底部锚定：帧高 = max(视口高 − 1, 内容高)；面板增长先吃锚定富余行，超富余才加帧高。
+        Assert.Equal(Math.Max(closedRows, shell.View.MeasureContentHeight(80)), front.Rows);
         var foundTitle = false;
         for (var row = 0; row < front.Rows && !foundTitle; row++)
         {

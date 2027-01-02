@@ -112,11 +112,18 @@ internal sealed class InputController(ReplShell host) {
         HandleCharOrPageKey(key);
     }
 
-    /// <summary>主视图滚动动作查询（Scroll 上下文默认绑定：PageUp/PageDown/Ctrl+Home/Ctrl+End）。</summary>
-    private KeybindingAction? MatchMainScrollAction(KeyPress key)
+    /// <summary>主视图滚动动作查询（Scroll 上下文默认绑定：PageUp/PageDown/Ctrl+Home/Ctrl+End）。
+    /// TASK428 — Shift+PageUp/PageDown 兜底映射：默认绑定未带 Shift 修饰，键位表未命中时
+    /// 显式归到翻页动作，保证 Shift 组合键始终可滚动历史（用户表改绑不影响该兜底）。</summary>
+    private KeybindingAction? ResolveScrollAction(KeyPress key)
     {
         if (host._keybindings.MatchAction(KeybindingContext.Scroll, key) is not { } action)
         {
+            if (key.Shift && key.Kind is KeyKind.PageUp or KeyKind.PageDown)
+            {
+                return key.Kind == KeyKind.PageUp ? KeybindingAction.ScrollPageUp : KeybindingAction.ScrollPageDown;
+            }
+
             return null;
         }
 
@@ -125,18 +132,54 @@ internal sealed class InputController(ReplShell host) {
             : null;
     }
 
+    /// <summary>TASK428 — inline 实时视图翻页键资格：Shift+PageUp/PageDown 始终放行；
+    /// 非修饰键仅在输入为空/单行且消息区可滚动（MaxScroll &gt; 0）时翻页；
+    /// 多行输入或无历史保持既有输入行首/行尾语义；钉底态 PageDown 无下方历史，回退行尾语义。</summary>
+    private bool ScrollKeyEligibleInRealtimeInline(KeyPress key, KeybindingAction action)
+    {
+        if (key.Shift)
+        {
+            return true;
+        }
+
+        var input = host._inputState.Input;
+        if (input.IsMultiline)
+        {
+            return false;
+        }
+
+        var messages = host._collab.View.Messages;
+        // inline 实时帧高=内容全高（非浏览态 MaxScroll 常为 0），需以内容高对比视口高（rows−1）判断可滚性。
+        var cols = host._sizeSource.Current.Cols;
+        var viewportRows = Math.Max(1, host._sizeSource.Current.Rows - 1);
+        var scrollable = messages.MaxScroll > 0
+            || host._collab.View.MeasureContentHeight(cols) > viewportRows;
+        if (!scrollable)
+        {
+            return false;
+        }
+
+        if (action == KeybindingAction.ScrollPageDown && messages.Sticky)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>主视图滚动键分派（键位表驱动 — 用户改绑/解绑 Scroll 动作即生效）。
-    /// inline 实时视图保留基准 useTextInput 非全屏映射：PageUp/PageDown 仍归输入行首/行尾；
-    /// 进入浏览态（滚轮上翻）或全屏视口后 PageUp/PageDown 才翻页。</summary>
+    /// inline 实时视图：Shift+PageUp/PageDown 始终翻页；非修饰键在空/单行输入且有历史时翻页，
+    /// 其余归输入行首/行尾；进入浏览态（滚轮上翻/PageUp）或全屏视口后按既有翻页语义。</summary>
     private bool TryHandleScrollKey(KeyPress key)
     {
-        if (MatchMainScrollAction(key) is not { } action)
+        if (ResolveScrollAction(key) is not { } action)
         {
             return false;
         }
 
         if (host._renderState.Inline && !host._renderState.InlineBrowse
-            && action is KeybindingAction.ScrollPageUp or KeybindingAction.ScrollPageDown)
+            && action is KeybindingAction.ScrollPageUp or KeybindingAction.ScrollPageDown
+            && !ScrollKeyEligibleInRealtimeInline(key, action))
         {
             return false;
         }
@@ -195,8 +238,8 @@ internal sealed class InputController(ReplShell host) {
             }
 
             // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
-            // 主视图滚动键例外（PageUp/PageDown/Ctrl+Home/Ctrl+End 在浏览态内继续翻看历史）。
-            if (MatchMainScrollAction(key) is null)
+            // 主视图滚动键例外（PageUp/PageDown/Shift+PageUp/PageDown/Ctrl+Home/Ctrl+End 在浏览态内继续翻看历史）。
+            if (ResolveScrollAction(key) is null)
             {
                 host.ExitInlineBrowse();
             }

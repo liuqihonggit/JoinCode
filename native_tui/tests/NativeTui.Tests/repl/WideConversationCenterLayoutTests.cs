@@ -215,15 +215,14 @@ public sealed class WideConversationCenterLayoutTests
         };
         view.Render(screen, Theme.Dark);
 
-        // TASK422（主列 [22,138) 宽 116；SuggestionPaddingX/Y=1；InputGapY=1）：
-        // 排队面板贴输入框上方（输入区行 2-4 → 排队行 1）；建议区在输入框下方前留白行 5、padding 行 6 与 9、内容行 7-8、后留白行 10；footer 行 11。
-        // 建议内容自列 22 + SuggestionPaddingX 1 = 23 起（图标 + 空格，名称从 25 起）；建议行 9/10 → 7/8。
-        Assert.Equal("⌘ /help", RowText.Of(screen, 7, 23, 7).TrimEnd());
-        Assert.Equal("⌘ /hello", RowText.Of(screen, 8, 23, 8).TrimEnd());
+        // TASK428：建议浮层化后不占 chrome 高度 — footer 行 11 / 输入区行 7-9 基线稳定；
+        // 排队面板贴输入框上方（行 6）；建议内容浮于消息区底部行 1-2（列 23 起，图标 + 空格，名称从 25 起）。
+        Assert.Equal("⌘ /help", RowText.Of(screen, 1, 23, 7).TrimEnd());
+        Assert.Equal("⌘ /hello", RowText.Of(screen, 2, 23, 8).TrimEnd());
         // 排队行自列 22 起（紧随主列左缘）。
-        Assert.Equal($"{Figures.Pointer} 待发送一条", RowText.Of(screen, 1, 22, 14).TrimEnd());
-        // 主列外两侧留白：行 7 列 21 / 138 为空白。
-        Assert.Equal(Cell.Blank, screen[7, 21]);
-        Assert.Equal(Cell.Blank, screen[7, 138]);
+        Assert.Equal($"{Figures.Pointer} 待发送一条", RowText.Of(screen, 6, 22, 14).TrimEnd());
+        // 主列外两侧留白：行 1 列 21 / 138 为空白。
+        Assert.Equal(Cell.Blank, screen[1, 21]);
+        Assert.Equal(Cell.Blank, screen[1, 138]);
     }
 }

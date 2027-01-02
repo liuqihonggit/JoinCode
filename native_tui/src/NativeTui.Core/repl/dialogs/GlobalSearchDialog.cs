@@ -325,7 +325,8 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         if (Searching)
         {
             var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
-            var frame = SpinnerMath.SpinnerFrames[SpinnerMath.FrameOf(AnimTimeMs) % SpinnerMath.SpinnerFrames.Length];
+            // TASK427 — reduced motion 时 PhaseTime 归零，静止首帧（布局不变，仍占 1 列帧字符）。
+            var frame = SpinnerMath.SpinnerFrames[SpinnerMath.FrameOf(TuiMotion.PhaseTime(AnimTimeMs)) % SpinnerMath.SpinnerFrames.Length];
             screen.WriteText(rowFrame.Y, col + 1, frame, dim, right);
         }
     }

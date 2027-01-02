@@ -119,7 +119,8 @@ internal sealed partial class InteractionController {
                 TranscriptLineKind.Meta));
 
             var offscreen = new ReplView();
-            var spinner = new SpinnerItem();
+            // TASK427 — 离屏 spinner 同样跟随全局降低动态开关。
+            var spinner = new SpinnerItem { ReducedMotion = TuiMotion.ReducedMotionEnabled };
             var banner = new BannerItem(string.Empty, string.Empty, string.Empty, string.Empty);
             offscreen.Messages.Add(banner);
             offscreen.Messages.Add(spinner);

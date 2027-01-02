@@ -341,8 +341,11 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         }
     }
 
-    /// <summary>加载动画点（三点循环 — 由 50ms 动画时钟推进，与全实例同相位）。</summary>
-    private string LoadingDots() => new('.', (int)(AnimTimeMs / 300 % 4));
+    /// <summary>加载动画点（三点循环 — 由 50ms 动画时钟推进，与全实例同相位）。
+    /// TASK427 — reduced motion 时静态显示 "..."，不再循环增减点数。</summary>
+    private string LoadingDots() => TuiMotion.ReducedMotionEnabled
+        ? "..."
+        : new('.', (int)(AnimTimeMs / 300 % 4));
 
     /// <summary>动画时钟（<see cref="IAnimatable"/> — ReplShell 每拍注入）。</summary>
     public long AnimTimeMs { get; set; }

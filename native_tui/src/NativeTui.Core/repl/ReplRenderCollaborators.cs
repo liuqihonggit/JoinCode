@@ -6,8 +6,8 @@ internal sealed class ReplRenderCollaborators {
     public Theme Theme { get; set; } = ThemeSelection.Resolve(null);
     /// <summary>REPL 视图。</summary>
     public ReplView View { get; } = new();
-    /// <summary>Spinner 项。</summary>
-    public SpinnerItem Spinner { get; } = new() { Message = string.Empty, Hidden = true };
+    /// <summary>Spinner 项（TASK427：ReducedMotion 随全局降低动态开关初始化）。</summary>
+    public SpinnerItem Spinner { get; } = new() { Message = string.Empty, Hidden = true, ReducedMotion = TuiMotion.ReducedMotionEnabled };
     /// <summary>样式池。</summary>
     public StylePool Pool { get; } = new();
     /// <summary>渲染时钟。</summary>

@@ -95,7 +95,7 @@ public static class ProtocolHelpRenderer {
         sb.AppendLine("配置项:");
         foreach (var entry in entries) {
             var secret = entry.IsSensitive ? " [敏感]" : "";
-            var related = entry.RelatedCommands.Length > 0 ? $" 关联命令: {string.Join(",", entry.RelatedCommands)}" : "";
+            var related = entry.RelatedCommands is { Length: > 0 } ? $" 关联命令: {string.Join(",", entry.RelatedCommands)}" : "";
             var typeName = entry.Type == ProtocolValueType.EnumType ? "Enum" : entry.Type.ToString();
             if (format == HelpFormat.Text)
                 sb.AppendLine($"  {entry.Key,-34} {typeName,-8} {entry.Summary}{secret}{related}");

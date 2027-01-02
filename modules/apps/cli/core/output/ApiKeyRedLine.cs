@@ -52,6 +52,12 @@ public static class ApiKeyRedLine {
         if (args is null || args.Length == 0)
             return null;
 
+        // 协议配置查询 --jcc-config --key <配置键名>：--key 的值是公开配置键（如 current.fileCheckpointingEnabled），
+        // 不是密钥，跳过通用词的不透明密钥形态启发式；--set 的密钥值仍走完整检查。
+        var isProtocolConfigKeyQuery = args.Any(static a =>
+            string.Equals(a, "--jcc-config", StringComparison.Ordinal)
+            || a.StartsWith("--jcc-config=", StringComparison.Ordinal));
+
         // 上下文白名单: mcp serve --token / mcp_serve --token（ADR 0138）
         var lowerArgs = args.Where(static a => !a.StartsWith('-')).Select(static a => a.ToLowerInvariant()).ToArray();
         var isMcpServe = lowerArgs.Contains("mcp_serve")
@@ -71,7 +77,9 @@ public static class ApiKeyRedLine {
             if (value is null) continue;
             if (HasSecretValueShape(value))
                 return BuildMessage($"检测到命令行参数值 '{Mask(value)}' 可能是 API Key。");
-            if (GenericSecretWords.Contains(name) && LooksLikeOpaqueSecret(value))
+            if (GenericSecretWords.Contains(name)
+                && !(isProtocolConfigKeyQuery && string.Equals(name, "--key", StringComparison.Ordinal))
+                && LooksLikeOpaqueSecret(value))
                 return BuildMessage($"检测到命令行参数 '{name}' 的值 '{Mask(value)}' 形似密钥。");
         }
 

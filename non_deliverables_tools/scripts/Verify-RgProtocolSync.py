@@ -29,7 +29,7 @@ RG_YAML = ROOT / "resources/protocol/jcc-rg.yaml"
 LONG_CASE = re.compile(r'case\s+"(--[A-Za-z0-9-]+)"')
 SHORT_CASE = re.compile(r"case\s+'([A-Za-z0-9])'")
 PARAM_NAME = re.compile(r"^\s*- name:\s*(--\S+?)\s*$")
-PARAM_SHORT = re.compile(r"^\s*shortName:\s*(-\S+?)\s*$")
+PARAM_SHORT = re.compile(r"""^\s*shortName:\s*["']?(-[^"'\s]+)["']?\s*$""")
 # -h/--help 由 ProtocolEntry（开关开启）或回退路径接管，不进参数表。
 HELP_SHORTS = {"h"}
 

@@ -38,9 +38,15 @@ public sealed class ProtocolFileObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = objectId,
             ObjectClass = type.TypeId.Value,
+            OwnerExe = ResolveOwnerExe(),
             Summary = summary,
             Fields = fields,
         };
+    }
+
+    private static string ResolveOwnerExe() {
+        var name = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? string.Empty);
+        return string.IsNullOrEmpty(name) ? "unknown" : name;
     }
 
     /// <inheritdoc/>

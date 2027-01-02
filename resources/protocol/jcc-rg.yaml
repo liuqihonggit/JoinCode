@@ -144,7 +144,7 @@ root:
     type: Bool
     summary: 不按文件分组显示（兼容开关）
   - name: --null
-    shortName: -0
+    shortName: "-0"
     type: Bool
     summary: 输出使用 NUL 分隔（兼容开关）
   - name: --pretty

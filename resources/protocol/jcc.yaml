@@ -62,11 +62,11 @@ root:
     - name: "--jcc-object"
       type: Bool
       early: true
-      summary: "对象空间入口（配合 --list / --id / --create / --type 使用）"
+      summary: "对象空间入口（配合 --list / --id / --create / --update / --delete / --type 使用）"
     - name: "--id"
       type: String
       early: true
-      summary: "对象 objectId（配合 --jcc-object 查询完整字段）"
+      summary: "对象 objectId（配合 --jcc-object 查询/更新/删除）"
     - name: "--type"
       type: String
       early: true
@@ -79,6 +79,14 @@ root:
       type: String
       early: true
       summary: "创建对象（JSON 字段键值，如 {\"title\":\"plan\"}），需要 object-create 能力"
+    - name: "--update"
+      type: String
+      early: true
+      summary: "更新对象字段（JSON 字段键值），需配合 --id 且声明 object-update 能力"
+    - name: "--delete"
+      type: Bool
+      early: true
+      summary: "删除对象，需配合 --id 且声明 object-delete 能力"
     - id: Help
       name: "--help"
       shortName: "-h"

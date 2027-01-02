@@ -117,7 +117,8 @@ public static class ProtocolEntry {
                 partial = args[++i];
             }
         }
-        var outcome = ProtocolCompletion.Complete(protocol, route, partial, null);
+        var outcome = ProtocolCompletion.Complete(
+            protocol, route, partial, source => ProtocolDynamicRunner.Resolve(protocol, source));
         foreach (var candidate in outcome.Candidates ?? [])
             Console.Out.WriteLine(candidate);
         return true;

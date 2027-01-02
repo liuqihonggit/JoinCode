@@ -65,6 +65,7 @@ public static class SchemaProjection {
             EnvVars = source.EnvVars,
             Completion = source.Completion,
             Discovery = source.Discovery,
+            Capabilities = source.Capabilities,
         });
     }
 

@@ -40,7 +40,7 @@ internal sealed class ProtocolCompilation {
 /// </summary>
 internal sealed class ProtocolCompiler {
     private static readonly string[] ValueKinds = { "String", "Int", "Bool", "Float", "Enum", "ObjectRef" };
-    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "discovery", "exitCodes", "envVars" };
+    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "discovery", "exitCodes", "envVars", "capabilities" };
     private static readonly string[] CompletionKeys = { "allowedCommands", "defaultTimeoutMs" };
     private static readonly string[] DiscoveryKeys = { "exes" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
@@ -103,6 +103,7 @@ internal sealed class ProtocolCompiler {
         ValidateRoot();
         ValidateCompletion();
         ValidateDiscovery();
+        ValidateCapabilities();
         ValidateExitCodes();
         ValidateEnvVars();
         ValidateCodingMap();
@@ -519,6 +520,19 @@ internal sealed class ProtocolCompiler {
                 Report("JCCP005", LineOf(map, "exes"), "discovery.exes 必须为小写 kebab 名: '" + exe + "'");
             else if (!seen.Add(exe))
                 Report("JCCP008", LineOf(map, "exes"), "discovery.exes 重复: " + exe);
+        }
+    }
+
+    private void ValidateCapabilities() {
+        var items = TextItems(_doc, "capabilities", "顶层", false, false);
+        if (items == null)
+            return;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var capability in items) {
+            if (!IsLowerKebab(capability))
+                Report("JCCP005", LineOf(_doc, "capabilities"), "capabilities 必须为小写 kebab 能力名: '" + capability + "'");
+            else if (!seen.Add(capability))
+                Report("JCCP008", LineOf(_doc, "capabilities"), "capabilities 重复: " + capability);
         }
     }
 

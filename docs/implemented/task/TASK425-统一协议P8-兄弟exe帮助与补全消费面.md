@@ -1,6 +1,6 @@
-# TASK425 — 统一协议 P8：兄弟 exe 的 `--help` / `--jcc-complete` 消费面
+# TASK425 — 统一协议 P8–P16：跨 exe 补全、TUI 投影、协议演化与文档回写
 
-- 状态：完成（P8 已通过 PR #1250 合并；P9–P12 续写并本机真机验收通过，待 PR/CI）
+- 状态：P8–P12 已验收（见 §5 历史验收表）；**P13–P16 已落码，待主代理编译/测试/真机二值验收（§10「已验收」列暂留待填）**
 - 日期：2027-01-03
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [TASK424](TASK424-JCC统一协议-分期施工总账.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)
 
@@ -225,3 +225,95 @@
 - 兄弟 exe 回退/错误路径手写文案（updater PrintUsage、perception 错误用法行、rg PrintUsage 长文案）仅在开关关闭/参数解析错误时出现，按 ADR 0271 作为最小兼容路径保留。
 - host 旧 `jcc schema` 子命令仍可达，但其 schema 由 `CliOptionGenerator.ProtocolYaml` 从 `jcc.yaml` root.parameters 投影，非独立第二真相；host 其它子命令手写帮助（14 个文件）留后续。
 - 真实 settings.yml 其余常用键（fileCheckpointingEnabled/showTurnDuration/memoryAutoRecallEnabled/autoDreamEnabled 等）需先核对消费点再补登记 codingMap。
+
+## 10. P13–P16：后期演化（2027-01-03，待主代理编译/测试/真机验收）
+
+> 本节由 P16 worker 在隔离 worktree `swarm/swarm-p16-evolve`（基线 f18525d07）落码；**未运行任何 dotnet build/test、未运行 jcc/兄弟 exe、未跑门禁/生成脚本**。下列「已实现」为静态代码改动，「已验收」列一律留待主代理编译/测试/真机二值验收后回填。
+
+### 10.1 P13：兄弟根帮助自动包含配置章节
+
+- **实现**：`ProtocolHelpRenderer.RenderTextOverview` / Markdown / Man 概览在协议 `codingMap` 有配置项时，自动追加与 `-h config` / `--jcc-config` 同源的配置章节（复用 `RenderConfig`）；无配置项的 exe 不输出空章节（`ProtocolConfigProjector.Flatten` 计数判空）。只动 `RenderOverview` / `RenderTextOverview` 与新增的私有 `HasConfigEntries` / `AppendConfigSection`，未改叶子 `RenderCommand` 分组级帮助逻辑（与 P13a worker 轻微重叠边界）。
+- **设计**：配置章节单一真相仍是 `codingMap`；概览只做投影追加，不复制键/层级文案。
+- **风险/未验证**：`jcc-gh`（有 codingMap 条目）根帮助会在既有文本后**追加**配置章节，既有行未改动；`jcc-rg`（空 codingMap）不追加。真机文本与既有验收文本需主代理复验。
+
+### 10.2 P14：残留 `[CliOption]` / 手写帮助盘点（仅清单，未归档）
+
+- **盘点结论**：本轮未归档任何 `[CliOption]` 或帮助文件。现存 `[CliOption]` 声明（`McpListArg` / `McpServeArg` / `ToolCallArg` / `BridgeCliArg` / `DreamCliArg` / `JccCliArg` 常量）仍被对应命令/路由器消费，属 P14 worker 后续迁移范围；host 14 个子命令手写帮助文件不在本 worker 范围。
+- **处置**：只列清单交主代理/P14 worker；本隔离仓未做归档动作（归档须按 ADR 0008 移 `.xxx/*.del` 并修复引用）。
+
+### 10.3 P15：TUI slash 动态值协议投影
+
+- **现状调查**：`native_tui_host` 斜杠补全链路由 `ArgumentCompletionAssembly` 装配——`/model` 走 `ModelPickerAssembly` + 模型目录；`/advisor` 走 `IModelCatalog`；`/mcp` 走 `IMcpServerConfigStore`；`/plugin` 走 `IPluginManager`；`/config` 键名已并集 `ConfigKeyRegistry` 与协议 `codingMap.Entries`。
+- **实现**：`/config set <key>` 第三 token 值域新增协议同源枚举候选——`ProtocolConfigEnumDomains()` 从同一份 `jcc.yaml`（`JccProtocolDocument.ProtocolText` → `JccProtocolJson` → `ProtocolConfigProjector.Flatten`）取 `type=Enum` 条目的 `enumValues`，与注册表既有候选**求并集**（大小写不敏感去重，保留先出现顺序），既有候选不丢失。
+- **设计**：协议投影只承接已在 YAML 声明的静态枚举/键；`/model`、`/advisor`、`/mcp`、`/plugin`、`/effort` 的实时目录/服务候选仍是引擎侧投影（ADR 0271 D5 实体表强类型边界），待后续把对应值域补登到 YAML 后再由同一 `ProtocolCompletion` 引擎投影。
+- **风险/未验证**：无编译环境，TUI 装配路径（DI 时点、`JccProtocolDocument` 生成引用）需主代理编译复验；`/config` 协议枚举候选在 jcc.yaml 当前无 `type=Enum` 的 codingMap 条目时为空并集，行为与现状一致。
+
+### 10.4 P16：本地动态源执行器、2.0 wire 演化与固化
+
+#### 10.4.1 兄弟 exe 本地 `--jcc-complete` 动态源执行器
+
+- **实现**：L0 新增 `ProtocolDynamicRunner`（`Abstractions.Protocol`），与原宿主 `DynamicCompletionRunner` 行为对齐：协议显式 `dynamicSource`、无 shell、`ArgumentList` 逐参数、超时 `CancellationTokenSource` 到期 `Kill(entireProcessTree: true)`、失败/非 0 退出/解析失败降级为空候选且 exit 0；白名单 `completion.allowedCommands`；parser `lines` / `json` / `csv` / `objectIds`（`ObjectListView` JSON 优先，非 JSON 退回按行）一致。`ProtocolEntry.HandleComplete` 接入该执行器（同步 `Resolve` 入口；`ResolveAsync` 供异步路径）。宿主 `DynamicCompletionRunner.ResolveAsync` 改为委托 L0 实现，消除应用层重复实现。
+- **入口兼容**：`ProtocolEntry.TryHandle` 签名与默认值未变，兄弟 Program 一行调用保持原样；宿主跨 exe 补全仍走 `ProtocolCompletionCommand` 异步路径。兄弟 exe 协议未列 `allowedCommands` 时动态源一律降级为空候选（安全默认）。
+- **校验核实**：YAML 侧 `dynamicSource` 与 `completion.allowedCommands` 已由 `JccProtocol.Generator` 校验（`ValidateDynamicSource` / `ValidateCompletion`），本轮未放宽。
+
+#### 10.4.2 协议 2.0 wire 演化与降级兼容
+
+- **模型/协商**：
+  - `JccProtocol` 新增可选 `Capabilities`（wire `capabilities`，字符串数组，缺省空）；`SchemaProjection` 裁剪时透传该字段。
+  - `ProtocolNegotiationResult` 新增 `MajorDowngrade`（请求主版本 > 支持主版本）；协商区分大版本降级与小版本降级，大版本降级警告明确标注「高版本新增能力/字段将被忽略」。
+- **兼容策略（写入本节，不改 ADR）**：
+  - 只做**加法可选字段**：1.1 消费方按 STJ 默认策略忽略未知 JSON 字段；2.0 新增的可选能力/字段对 1.1 透明。
+  - 删除/改名字段、收紧字段语义只能在未来主版本升级时进行；`protocolVersion` 仍为裸版本串，版本号比较按分段整数。
+  - 2.0 请求对 1.1 支持：协商降级到 1.1，`MajorDowngrade=true`，stderr 输出明确降级与忽略说明，stdout JSON 不污染。
+- **单测**：`ProtocolEvolutionTests` 覆盖大版本降级标记、小版本降级不标 Major、等/低版本不降级、非法版本号报错、`capabilities` 往返与空值。
+- **生成器**：顶层新增可选 `capabilities` 键白名单与校验（小写 kebab、去重）；现有 `exe.capabilities` 校验不变。
+- **风险/未验证**：当前线上支持版本仍为 1.1；2.0 wire 字段为脚手架与协商预案，尚未有 2.0 生产请求；`capabilities` 具体能力名待 2.0 落地时登记。
+
+#### 10.4.3 清理、脚本决策与重建固化
+
+- **临时生成脚本决策**：`.xxx/logs` 下历史一次性脚本（gh/YAML 提取、迁移、补丁、审计类 `gen_gh_yaml.py` / `scan_gh.py` / `extract_cliarg.py` / `migrate_*_yaml.py` / `patch_*.py` / `insert_groups_yaml.py` / `build_p9_yaml.py` / `check_generated.py`）**不入库**。理由：YAML 已是单一真相，重跑提取会覆盖人工校对内容；构建期唯一受控生成器是 `JccProtocol.Generator`（Roslyn）。这些脚本留在 gitignored `.xxx/`，归档/删除由后续按需处理，未提升为 `non_deliverables_tools/scripts/` 受控生成器。
+- **重建固化**：协议 YAML / 协议模型 / 生成器改动后，必须对 gh 与 JoinCode 等工程执行 **`dotnet build --no-incremental`** 全量重建（源码生成器需重扫，增量缓存会残留旧嵌入协议；与既有「新增/修改生成器特性后 `--no-incremental` 重建」规则一致）。本 worker 未实际运行构建。
+- **文档/门禁**：`docs/reference/gates.md` 由 `Sync-OrgReferenceDocs.py` 再生成，未手写改动；重建规则在本节固化。
+
+### 10.5 本轮改动文件清单
+
+| 层 | 文件 | 改动 |
+|---|---|---|
+| L0 契约 | `modules/abstractions/abstractions_protocol/ProtocolDynamicRunner.cs` | 新增：共享动态源执行器（同步/异步） |
+| L0 契约 | `modules/abstractions/abstractions_protocol/ProtocolEntry.cs` | `HandleComplete` 接入 L0 执行器 |
+| L0 契约 | `modules/abstractions/abstractions_protocol/ProtocolHelpRenderer.cs` | 概览追加配置章节（判空） |
+| L0 契约 | `modules/abstractions/abstractions_protocol/ProtocolNegotiation.cs` | 大版本降级标记 + 分段解析 |
+| L0 契约 | `modules/abstractions/abstractions_protocol/JccProtocol.cs` | 新增 `Capabilities` 可选字段 |
+| L0 契约 | `modules/abstractions/abstractions_protocol/SchemaProjection.cs` | 裁剪透传 `Capabilities` |
+| 宿主 | `modules/apps/cli/app/protocol/DynamicCompletionRunner.cs` | 委托 L0 `ProtocolDynamicRunner` |
+| TUI | `modules/apps/native_tui_host/ArgumentCompletionAssembly.cs` | `/config` 协议枚举值域并集 |
+| 生成器 | `modules/generators/jcc_protocol_generator/ProtocolCompiler.cs` | 顶层 `capabilities` 白名单 + 校验 |
+| 测试 | `modules/abstractions/abstractions_protocol_tests/ProtocolEvolutionTests.cs` | 新增：协商降级/能力往返 |
+| 测试 | `modules/abstractions/abstractions_protocol_tests/ProtocolHelpRendererTests.cs` | 概览配置章节追加/缺省两例 |
+| 文档 | 本文件（TASK425） | 标题/状态回写 + P13–P16 章节框架 |
+
+### 10.6 风险与未验证点（交主代理）
+
+1. **未编译**：本轮无编译环境，以上 C# 改动需主代理全量重建确认 0 警告 / 0 错误（TreatWarningsAsErrors）。
+2. **真机二值验收**：`JccProtocolComplete` / `JccProtocol` 开关关→开各跑一次，同一输入对比补全候选/帮助文本与退出码；动态源超时/非 0 退出降级为空候选 exit 0 需真机留证。
+3. **TUI 装配**：`/config` 协议枚举并集在 TUI 主机启动装配路径需真机复验，确认既有模型/顾问/MCP/插件候选不丢失。
+4. **帮助回归**：`jcc-gh --help` / `jcc-rg --help` 既有验收文本逐字比对；配置章节为追加，不改既有行。
+5. **2.0 协商**：`--jcc-protocol-version 2.0` 对 1.1 协商返回降级 + 警告；非法版本号 exit 3 报错路径复测。
+
+### 10.7 待验收表（「已验收」待主代理回填）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| L0 `ProtocolDynamicRunner` 本地动态源执行器 | `ProtocolEntry.HandleComplete` / 兄弟 exe `--jcc-complete` | 已实现：白名单/无 shell/超时强杀/降级/四 parser 对齐 | 待主代理验收 |
+| 宿主执行器委托 L0 | `DynamicCompletionRunner` / `ProtocolCompletionCommand` | 已实现：消除重复实现，异步路径不变 | 待主代理验收 |
+| 概览配置章节自动追加 | `ProtocolHelpRenderer.RenderOverview` | 已实现：有配置追加、无配置不输出空章节 | 待主代理验收 |
+| TUI `/config` 协议枚举并集 | `ArgumentCompletionAssembly` | 已实现：同源 enumValues 并入、既有候选保留 | 待主代理验收 |
+| 2.0 协商大版本降级标记 | `ProtocolNegotiation` / `JccProtocol.Capabilities` | 已实现：MajorDowngrade + 能力字段 + 投影透传 | 待主代理验收 |
+| 生成器 `capabilities` 校验 | `JccProtocol.Generator` | 已实现：顶层可选键白名单 + kebab/去重校验 | 待主代理验收 |
+| 单测 | `ProtocolEvolutionTests` / `ProtocolHelpRendererTests` | 已实现：协商/能力往返/配置章节共 5 例 | 待主代理验收 |
+
+### 10.8 与其它 worker 的潜在冲突文件
+
+- `ProtocolHelpRenderer.cs`：与 P13a worker 轻微重叠；本轮仅动概览追加，未动叶子 `RenderCommand`。
+- `resources/protocol/jcc.yaml` 及其余协议 YAML：本轮未改；其它 worker 若补登 slash 命令/枚举值域，需与 P15 TUI 投影对齐。
+- `McpListArg` / `McpServeArg` / `ToolCallArg` 与 host 14 个手写帮助文件：归 P14 worker，本轮未触碰。

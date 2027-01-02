@@ -2,9 +2,9 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-`[CliOption]` 共声明 **39** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
+`resources/protocol/jcc.yaml` 的 `root.parameters` 共声明 **39** 个 jcc 全局参数（`early: true` 的协议入口参数不计入；参数唯一真相在协议 YAML，由 `CliOptionGenerator` 构建期生成枚举、解析器与帮助）。
 
-jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）
+jcc 真正接受的 token = 参数长名 + YAML 声明的短名（`CliArgParser.g.cs` 分派表由生成器自检；CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末）。
 
 ## 会话
 
@@ -79,9 +79,3 @@ jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短
 | 参数 | 别名 | 取值 | 说明 | 环境变量 | 示例 |
 |---|---|---|---|---|---|
 | `--settings` | — | `<值>` | 从文件或内联 JSON 加载 flag settings（优先级高于项目/本地设置，低于 managed policy） | — | jcc --settings ./settings.json -p "hello" |
-
-## 枚举里挂着但 jcc 不解析的名字
-
-下列短名在 `JccCliArg` 枚举中登记为别名，`CliArgParser.g.cs` 却没有分派条目——**文档写它们就是说谎**（TASK185 C1 因此从 README 删掉了 `--force / -f` 的 `-f`）：
-
-- `--force`：`-f` 不会被接受

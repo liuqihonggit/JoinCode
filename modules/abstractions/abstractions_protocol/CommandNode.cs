@@ -32,6 +32,9 @@ public sealed class Parameter {
     /// <summary>短名（如 -e）。</summary>
     public string? ShortName { get; init; }
 
+    /// <summary>代码侧稳定标识（CLI 生成器据此产出枚举成员名，如 PromptFile）。</summary>
+    public string? Id { get; init; }
+
     /// <summary>取值类型。</summary>
     public ProtocolValueType Type { get; init; }
 
@@ -61,6 +64,31 @@ public sealed class Parameter {
 
     /// <summary>ObjectRef 指向的 registry 类型 id。</summary>
     public RegistryTypeId? ObjectTypeId { get; init; }
+
+    /// <summary>帮助文本分类（如 基础/输出/权限）。</summary>
+    public string? Category { get; init; }
+
+    /// <summary>风险级别（read / write / dangerous）。</summary>
+    public string? RiskLevel { get; init; }
+
+    /// <summary>该选项同步到的环境变量名（JSON 名 envVar）。</summary>
+    [JsonPropertyName("envVar")]
+    public string? EnvironmentBinding { get; init; }
+
+    /// <summary>单条用法示例（如 jcc -p "hello"）。</summary>
+    public string? Example { get; init; }
+
+    /// <summary>别名指向的目标参数长名（如 --no-confirm）。</summary>
+    public string? AliasOf { get; init; }
+
+    /// <summary>别名展开时写入目标参数的固定值（如 bypass）。</summary>
+    public string? AliasValue { get; init; }
+
+    /// <summary>是否为否定式开关（--no-xxx）。</summary>
+    public bool? IsNegation { get; init; }
+
+    /// <summary>是否由协议入口提前拦截、不进入常规参数解析器。</summary>
+    public bool? Early { get; init; }
 }
 
 /// <summary>动态候选源 — 参数候选值来自一条运行时命令的输出。</summary>

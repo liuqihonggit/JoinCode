@@ -58,7 +58,7 @@
 | `JCC_CUSTOM_MODEL_OPTION_NAME` | 模型与供应商 | 用户 | 自定义模型选项显示名。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_VENDOR` | 模型与供应商 | 用户 | 自定义供应商总开关（默认启用；关闭隐藏 TUI/GUI 的自定义供应商入口与命令）。 | `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` |
 | `JCC_CUSTOM_VENDOR_TEST` | 模型与供应商 | 用户 | 自定义供应商连接测试子开关（默认启用；挂在 JCC_CUSTOM_VENDOR 下，关闭后保存可用但不发起探测）。 | `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` |
-| `JCC_DEBUGLOG` | 遥测与诊断 | 诊断 | 启用调试日志输出。 | `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_DEBUGLOG` | 遥测与诊断 | 诊断 | 启用调试日志输出。 | `resources/protocol/jcc.yaml` |
 | `JCC_DEBUG_TIMING` | 遥测与诊断 | 诊断 | 输出阶段耗时统计（PerfTimer）。 | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
 | `JCC_DIAG_TARGET` | 遥测与诊断 | 诊断 | 诊断日志目标通道选择。 | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | 运行时与会话 | 用户 | 关闭请求/操作自动重试。 | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
@@ -69,7 +69,7 @@
 | `JCC_DTOT_STATE_DIR` | 推理与 D-ToT | 用户 | D-ToT 状态快照目录覆盖（默认会话目录下 dtot/）。 | `modules/cognition/brain_query/query2/dtot/DToTStateStore.cs` |
 | `JCC_DUMP_MESSAGES` | 遥测与诊断 | 诊断 | 转储中间消息供排障。 | `modules/cognition/brain_context_services/chat/core/MessageDumpMiddleware.cs`, `modules/cognition/brain_context_services/context/ChatFileContextService.cs`, `modules/cognition/brain_context_tests/context/ChatFileContextServiceDumpTests.cs` |
 | `JCC_EAGER_TOOL_REGISTRATION` | 工具与外围 | 内部 | 启动时预注册 MCP/工具，而非延迟注册。 | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
-| `JCC_EFFORT_LEVEL` | 模型与供应商 | 用户 | 推理努力级别（low/medium/high/max/xhigh/auto/unset），可由 --effort 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/composition/slash/ai/model/EffortCommand.cs` |
+| `JCC_EFFORT_LEVEL` | 模型与供应商 | 用户 | 推理努力级别（low/medium/high/max/xhigh/auto/unset），可由 --effort 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `modules/composition/slash/ai/model/EffortCommand.cs`, `resources/protocol/jcc.yaml` |
 | `JCC_EMBEDDING_BACKEND` | 代码索引与感知 | 用户 | 代码索引嵌入后端选择。 | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
 | `JCC_ENABLE_OAUTH` | 认证与权限 | 用户 | 启用 OAuth 认证流程。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_ENABLE_STREAM_WATCHDOG` | 模型与供应商 | 诊断 | 启用流式响应空闲看门狗。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
@@ -134,10 +134,10 @@
 | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | 工具与外围 | 用户 | remember 技能改用记忆写入口（主题模式 memory_topic_write，扁平模式 memory_meta_write；默认开启；关闭回退旧技能定义）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
 | `JCC_META_MEMORY` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_META_MEMORY_TOPIC_LAYERS` | 工具与外围 | 用户 | 项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。 | `modules/cognition/brain_context_tests/compact/core/ExtractMemoriesCallbackTests.cs`, `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` 等 5 处 |
-| `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 7 处 |
+| `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliSession.cs`, `modules/composition/composition_tests/commands_wave123/ModelCommandTest.cs` 等 7 处 |
 | `JCC_MONTHLY_SPEND` | 工具与外围 | 用户 | 月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178）。 | `modules/composition/composition_tests/commands_selector/MonthlySpendReportTests.cs`, `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
 | `JCC_MONTHLY_SPEND_ALERTS` | 工具与外围 | 用户 | 月度花费警告子开关（默认启用；挂在 JCC_MONTHLY_SPEND 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
-| `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `resources/protocol/jcc.yaml` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_NO_SYNTAX_HIGHLIGHT` | 界面与终端 | 用户 | 设置后 TUI 关闭代码语法高亮。 | `modules/apps/native_tui_host/Program.cs` |
@@ -152,7 +152,7 @@
 | `JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS` | 沙箱与安全 | 用户 | 沙箱执行超时后等待 AI 决策的宽限期（毫秒，默认 60000；负值/超限回退默认值）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs`, `modules/plugins/plugins_infrastructure/builtin/telemetry/HeartbeatWatchdogPlugin.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
-| `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
+| `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs`, `resources/protocol/jcc.yaml` |
 | `JCC_PICKER_SEARCH` | 工具与外围 | 用户 | 模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。 | `modules/composition/composition_tests/ux/ModelPickerSearchTest.cs` |
 | `JCC_PICKER_SEARCH_HINT` | 工具与外围 | 用户 | 模型选择器搜索框-提示子开关（默认启用；挂在 JCC_PICKER_SEARCH 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。 | `modules/composition/composition_tests/ux/ModelPickerSearchTest.cs` |
 | `JCC_PLUGINS_FILE` | 路径与文件 | 用户 | 插件清单文件路径覆盖。 | `modules/apps/engine/app/modules/PluginManifest.cs` |
@@ -177,7 +177,7 @@
 | `JCC_PROMPT_DIR` | 路径与文件 | 用户 | 外部提示词目录 — 同名覆盖内嵌提示词 yml。 | `modules/abstractions/abstractions_primitives_utils/src/prompts/BotPromptCatalog.cs`, `modules/abstractions/abstractions_primitives_utils/src/prompts/PromptResourceLoader.cs` |
 | `JCC_PROTOCOL` | 模型与供应商 | 用户 | LLM 供应商协议/接口类型。 | `modules/guard/guard/configuration/services/ProviderSwitchService.cs`, `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_PYTHON_PATH` | 工具与外围 | 用户 | Python 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PythonSystemActuator.cs` |
-| `JCC_REASONING_SUMMARY` | 模型与供应商 | 用户 | 推理摘要详略（auto/concise/detailed/none），可由 --reasoning-summary 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_REASONING_SUMMARY` | 模型与供应商 | 用户 | 推理摘要详略（auto/concise/detailed/none），可由 --reasoning-summary 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `resources/protocol/jcc.yaml` |
 | `JCC_REMOTE_MEMORY_DIR` | 路径与文件 | 用户 | 远程记忆目录。 | `modules/llm/agents_services_support/AgentMemoryService.cs` |
 | `JCC_REMOTE_POLICY_ENDPOINT` | 安全与权限 | 用户 | 远端策略服务地址。 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
 | `JCC_REMOTE_POLICY_KEY` | 安全与权限 | 用户 | 远端策略服务访问密钥（敏感，勿记录）。 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
@@ -274,8 +274,8 @@
 | `JCC_UTC_DATE_LEDGER` | 工具与外围 | 用户 | UTC 日历口径总开关（默认启用；关闭回退改造前的本地日期与双读时钟口径，ADR 0268）。 | `modules/cognition/brain_prompts_tests/EnvironmentSectionTests.cs` |
 | `JCC_UTC_DATE_LINE_DUAL` | 工具与外围 | 用户 | 环境节日期行 UTC 与本地日期双标注子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退只输出本地日期，ADR 0268）。 | `modules/cognition/brain_prompts_tests/EnvironmentSectionTests.cs` |
 | `JCC_UTC_FRESHNESS_CALENDAR_DAYS` | 工具与外围 | 用户 | 记忆时效天数按 UTC 日历日差子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退按经过 24 小时向下取整，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/MemoryFreshnessCalendarDaysTests.cs` |
-| `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 9 处 |
-| `JCC_VERBOSITY` | 模型与供应商 | 用户 | 回复详略程度（low/medium/high），可由 --verbosity 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliSession.cs`, `modules/apps/native_tui_host/VendorPickerAssembly.cs` 等 9 处 |
+| `JCC_VERBOSITY` | 模型与供应商 | 用户 | 回复详略程度（low/medium/high），可由 --verbosity 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `resources/protocol/jcc.yaml` |
 | `JCC_VIM_EXTRA_BINDINGS` | 工具与外围 | 用户 | Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_VIM_REDO_KEY` | 工具与外围 | 用户 | Vim 扩展键-重做子开关（默认启用；挂在 JCC_VIM_EXTRA_BINDINGS 下，开启时 NORMAL 模式 Ctrl+R 触发重做）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |

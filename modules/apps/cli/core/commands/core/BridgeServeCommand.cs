@@ -17,12 +17,12 @@ internal static class BridgeServeCommand {
             TerminalHelper.WriteError(unknownError);
             return 1;
         }
-        var vendor = FlatSubCommandRouter.GetOptionValue(args, JccCliArgEnumConstants.Vendor);
-        var model = FlatSubCommandRouter.GetOptionValue(args, JccCliArgEnumConstants.Model);
+        var vendor = FlatSubCommandRouter.GetOptionValue(args, CliArgCliOptionConstants.VendorLongName);
+        var model = FlatSubCommandRouter.GetOptionValue(args, CliArgCliOptionConstants.ModelLongName);
         // --profile 在子命令后仍须生效 — 子命令路由优先于全局 ParseArgs（Program.FindSubCommandIndex），
         // 引擎装配的 profile 由 options.Profile 决定（CoreModule → AddDataDrivenPipelines），
         // 与 --vendor/--model 同构：不解析则 `jcc bridge_serve --profile X` 静默回退 base（Wq01 红测试暴露）。
-        var profile = FlatSubCommandRouter.GetOptionValue(args, JccCliArgEnumConstants.Profile);
+        var profile = FlatSubCommandRouter.GetOptionValue(args, CliArgCliOptionConstants.ProfileLongName);
         return await ExecuteBridgeAsync(vendor, model, profile, ct).ConfigureAwait(false);
     }
 

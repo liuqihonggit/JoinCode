@@ -11,15 +11,258 @@ root:
   name: jcc
   summary: JoinCode CLI 根命令
   parameters:
-    - name: --jcc-schema
+    - name: "--jcc-schema"
       type: Bool
-      summary: 输出本 exe 的 JCC 协议描述（JSON）
-    - name: --path
+      early: true
+      summary: "输出本 exe 的 JCC 协议描述（JSON）"
+    - name: "--path"
       type: String
-      summary: 配合 --jcc-schema 裁剪到指定命令路径（点分或空格分隔，可省略根命令名）
-    - name: --depth
+      early: true
+      summary: "配合 --jcc-schema 裁剪到指定命令路径（点分或空格分隔，可省略根命令名）"
+    - name: "--depth"
       type: Int
-      summary: 配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）
+      early: true
+      summary: "配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）"
+    - id: Help
+      name: "--help"
+      shortName: "-h"
+      type: Bool
+      summary: "显示帮助信息"
+      category: "基础"
+    - id: Version
+      name: "--version"
+      shortName: "-v"
+      type: Bool
+      summary: "显示版本信息"
+      category: "基础"
+    - id: Pipe
+      name: "--pipe"
+      type: String
+      summary: "命名管道通信"
+      category: "基础"
+    - id: Prompt
+      name: "--prompt"
+      shortName: "-p"
+      type: String
+      summary: "非交互模式提示词"
+      category: "基础"
+      example: "jcc -p \"解释这段代码\""
+    - id: PromptFile
+      name: "--file"
+      type: String
+      summary: "从 UTF-8 文本文件读取提示词（多行/含中文，自动去除 BOM）"
+      category: "基础"
+      example: "jcc --file prompt.txt"
+    - id: Model
+      name: "--model"
+      shortName: "-m"
+      type: String
+      summary: "指定模型"
+      category: "基础"
+      envVar: "JCC_MODEL_ID"
+      example: "jcc -m <model-id> -p \"hello\""
+    - id: Vendor
+      name: "--vendor"
+      type: String
+      summary: "切换供应商（自动匹配 settings.json vendor 预设中的同名配置）"
+      category: "基础"
+      envVar: "JCC_VENDOR"
+      example: "jcc --vendor test-provider -p \"hello\""
+    - id: Effort
+      name: "--effort"
+      type: String
+      summary: "设置推理力度 (low/medium/high/max/xhigh/auto/unset)"
+      category: "基础"
+      envVar: "JCC_EFFORT_LEVEL"
+      example: "jcc --effort high -p \"hello\""
+    - id: Verbosity
+      name: "--verbosity"
+      type: String
+      summary: "设置回复详略程度 (low/medium/high)"
+      category: "基础"
+      envVar: "JCC_VERBOSITY"
+      example: "jcc --verbosity low -p \"hello\""
+    - id: ReasoningSummary
+      name: "--reasoning-summary"
+      type: String
+      summary: "设置推理摘要详略 (auto/concise/detailed/none)"
+      category: "基础"
+      envVar: "JCC_REASONING_SUMMARY"
+      example: "jcc --reasoning-summary auto -p \"hello\""
+    - id: NonInteractive
+      name: "--non-interactive"
+      type: Bool
+      summary: "强制非交互模式"
+      category: "输出"
+    - id: NoConfirm
+      name: "--no-confirm"
+      type: Bool
+      summary: "跳过所有确认提示（AI 驱动用，走交互模式但不弹确认框）"
+      category: "权限"
+    - id: Trust
+      name: "--trust"
+      type: Bool
+      summary: "自动信任工作目录"
+      category: "权限"
+      example: "jcc --trust -p \"hello\""
+    - id: ForceInteractive
+      name: "--force-interactive"
+      type: Bool
+      summary: "强制交互模式（即使stdin重定向也启用REPL，用于E2E测试）"
+      category: "诊断"
+    - id: Await
+      name: "--await"
+      type: String
+      summary: "超时自动关闭秒数（超时返回 AwaitTimeout=1234，用于测试诊断卡死）"
+      category: "诊断"
+      example: "jcc --await 20 -p \"hello\""
+    - id: DebugLog
+      name: "--debuglog"
+      shortName: "-d"
+      type: Bool
+      summary: "启用调试日志输出（[WIRE] [STEP] [READY] 等，等效于 JCC_DEBUGLOG=1）"
+      category: "诊断"
+      envVar: "JCC_DEBUGLOG"
+    - id: Continue
+      name: "--continue"
+      shortName: "-c"
+      type: Bool
+      summary: "继续最近的会话（自动选择上次会话）"
+      category: "会话"
+      example: "jcc -c"
+    - id: Resume
+      name: "--resume"
+      shortName: "-r"
+      type: String
+      summary: "恢复指定会话（按 session-id 或标题关键字）"
+      category: "会话"
+      example: "jcc -r abc123"
+    - id: PermissionMode
+      name: "--permission-mode"
+      type: String
+      summary: "设置权限模式 (plan/auto/ask/bypass)"
+      category: "权限"
+      riskLevel: "write"
+      envVar: "JCC_PERMISSION_MODE"
+    - id: DangerouslySkipPermissions
+      name: "--bypass"
+      type: Bool
+      summary: "跳过所有权限检查（等价于 --permission-mode bypass，仅在受信任环境使用）"
+      category: "权限"
+      riskLevel: "dangerous"
+      aliasOf: "--permission-mode"
+      aliasValue: "bypass"
+    - id: AllowedTools
+      name: "--allowed-tools"
+      type: String
+      summary: "工具白名单（逗号分隔，如 'Read,Edit,Bash(git:*)'），仅这些工具可用"
+      category: "权限"
+    - id: DisallowedTools
+      name: "--disallowed-tools"
+      type: String
+      summary: "工具黑名单（逗号分隔），这些工具被禁用"
+      category: "权限"
+    - id: SystemPrompt
+      name: "--system-prompt"
+      type: String
+      summary: "替换系统提示词（完全覆盖默认系统提示词）"
+      category: "提示词"
+    - id: AppendSystemPrompt
+      name: "--append-system-prompt"
+      type: String
+      summary: "追加系统提示词（在默认/已加载系统提示词后附加，不覆盖）"
+      category: "提示词"
+    - id: Json
+      name: "--json"
+      type: Bool
+      summary: "结构化 JSON 输出模式（子命令和非交互模式生效，交互模式保持彩色输出）"
+      category: "输出"
+      example: "jcc mcp_list --json"
+      aliasOf: "--format"
+      aliasValue: "json"
+    - id: Format
+      name: "--format"
+      type: String
+      summary: "输出格式 (text/json/ndjson)；默认由各命令决定"
+      category: "输出"
+      example: "jcc mcp_list --format text"
+    - id: OutputFormat
+      name: "--output-format"
+      type: String
+      summary: "输出格式（SDK 方言别名，等价 --format；stream-json = ndjson）"
+      category: "输出"
+    - id: InputFormat
+      name: "--input-format"
+      type: String
+      summary: "输入格式（stream-json = stdin 逐行读 NDJSON 用户消息）"
+      category: "输出"
+    - id: ReplayUserMessages
+      name: "--replay-user-messages"
+      type: Bool
+      summary: "回显用户消息到 stdout（bridge 会话标题派生用）"
+      category: "输出"
+    - id: DryRun
+      name: "--dry-run"
+      type: Bool
+      summary: "试跑模式：只显示将要执行的操作，不实际执行"
+      category: "权限"
+      riskLevel: "read"
+      example: "jcc --dry-run -p \"删除文件\""
+    - id: Yes
+      name: "--yes"
+      shortName: "-y"
+      type: Bool
+      summary: "跳过所有确认提示（等价于 --no-confirm，对齐架构指南 AX 模式）"
+      category: "权限"
+      example: "jcc -y -p \"hello\""
+      aliasOf: "--no-confirm"
+    - id: Force
+      name: "--force"
+      type: Bool
+      summary: "强制执行：跳过权限检查和确认（等价于 --permission-mode bypass）"
+      category: "权限"
+      riskLevel: "dangerous"
+      aliasOf: "--permission-mode"
+      aliasValue: "bypass"
+    - id: Quiet
+      name: "--quiet"
+      shortName: "-q"
+      type: Bool
+      summary: "静默模式：只输出错误信息，抑制正常输出"
+      category: "输出"
+    - id: IncludePartialMessages
+      name: "--include-partial-messages"
+      type: Bool
+      summary: "启用部分消息流式输出（仅在 --format ndjson 模式下生效）"
+      category: "输出"
+    - id: JsonSchema
+      name: "--json-schema"
+      type: String
+      summary: "结构化输出的 JSON Schema（会创建 StructuredOutput 工具）"
+      category: "输出"
+    - id: Settings
+      name: "--settings"
+      type: String
+      summary: "从文件或内联 JSON 加载 flag settings（优先级高于项目/本地设置，低于 managed policy）"
+      category: "配置"
+      example: "jcc --settings ./settings.json -p \"hello\""
+    - id: DumpNodes
+      name: "--dump-nodes"
+      type: Bool
+      summary: "输出所有已注册节点列表（诊断用）"
+      category: "诊断"
+    - id: DumpProfile
+      name: "--dump-profile"
+      type: String
+      summary: "输出指定 Profile 的解析结果（诊断用）"
+      category: "诊断"
+      example: "jcc --dump-profile sdk"
+    - id: Profile
+      name: "--profile"
+      type: String
+      summary: "指定运行时 Profile（如 base/headless/sdk/ci）"
+      category: "基础"
+      envVar: "JCC_NODE_PROFILE"
   examples:
     - description: 输出完整协议
       commandLine: jcc --jcc-schema

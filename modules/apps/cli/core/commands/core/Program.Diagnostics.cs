@@ -426,11 +426,11 @@ partial class Program {
     private static OutputMode ScanRawOutputMode(string[] args) {
         var mode = OutputMode.Text;
         for (var i = 0; i < args.Length; i++) {
-            if (args[i] == JccCliArgEnumConstants.Json)
+            if (args[i] == CliArgCliOptionConstants.JsonLongName)
                 mode = OutputMode.Json; // 不提前返回：后出现的显式流式格式应胜出（与改造前「两个探测各自独立扫描」一致）
 
-            var isOutputSide = args[i] == JccCliArgEnumConstants.Format || args[i] == JccCliArgEnumConstants.OutputFormat;
-            var isInputSide = args[i] == JccCliArgEnumConstants.InputFormat;
+            var isOutputSide = args[i] == CliArgCliOptionConstants.FormatLongName || args[i] == CliArgCliOptionConstants.OutputFormatLongName;
+            var isInputSide = args[i] == CliArgCliOptionConstants.InputFormatLongName;
             if ((!isOutputSide && !isInputSide) || i + 1 >= args.Length)
                 continue;
 
@@ -516,7 +516,7 @@ partial class Program {
     /// </summary>
     private static string? ValidateAwaitArg(string[] args) {
         for (var i = 0; i < args.Length - 1; i++) {
-            if (args[i] == JccCliArgEnumConstants.Await) {
+            if (args[i] == CliArgCliOptionConstants.AwaitLongName) {
                 var value = args[i + 1];
                 if (!int.TryParse(value, out var seconds))
                     return $"--await 的值 '{value}' 不是有效整数，请使用正整数（如 --await 10）";
@@ -539,26 +539,26 @@ partial class Program {
         var validInputFormats = new[] { "stream-json" };
 
         for (var i = 0; i < args.Length - 1; i++) {
-            if (args[i] == JccCliArgEnumConstants.PermissionMode) {
+            if (args[i] == CliArgCliOptionConstants.PermissionModeLongName) {
                 var value = args[i + 1];
                 if (!validPermissionModes.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return $"--permission-mode 的值 '{value}' 无效，有效值为: {string.Join(", ", validPermissionModes)}";
             }
-            if (args[i] == JccCliArgEnumConstants.Format || args[i] == JccCliArgEnumConstants.OutputFormat) {
+            if (args[i] == CliArgCliOptionConstants.FormatLongName || args[i] == CliArgCliOptionConstants.OutputFormatLongName) {
                 var value = args[i + 1];
                 if (!validFormats.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return $"{args[i]} 的值 '{value}' 无效，有效值为: {string.Join(", ", validFormats)}";
             }
-            if (args[i] == JccCliArgEnumConstants.InputFormat) {
+            if (args[i] == CliArgCliOptionConstants.InputFormatLongName) {
                 var value = args[i + 1];
                 if (!validInputFormats.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return $"--input-format 的值 '{value}' 无效，有效值为: {string.Join(", ", validInputFormats)}";
             }
-            if (args[i] == JccCliArgEnumConstants.Effort && EffortLevelHelper.ParseEffortLevel(args[i + 1]) is null)
+            if (args[i] == CliArgCliOptionConstants.EffortLongName && EffortLevelHelper.ParseEffortLevel(args[i + 1]) is null)
                 return $"--effort 的值 '{args[i + 1]}' 无效，有效值为: low, medium, high, max, xhigh, auto, unset";
-            if (args[i] == JccCliArgEnumConstants.Verbosity && VerbosityLevelHelper.Parse(args[i + 1]) is null)
+            if (args[i] == CliArgCliOptionConstants.VerbosityLongName && VerbosityLevelHelper.Parse(args[i + 1]) is null)
                 return $"--verbosity 的值 '{args[i + 1]}' 无效，有效值为: low, medium, high";
-            if (args[i] == JccCliArgEnumConstants.ReasoningSummary && ReasoningSummaryHelper.Parse(args[i + 1]) is null)
+            if (args[i] == CliArgCliOptionConstants.ReasoningSummaryLongName && ReasoningSummaryHelper.Parse(args[i + 1]) is null)
                 return $"--reasoning-summary 的值 '{args[i + 1]}' 无效，有效值为: auto, concise, detailed, none";
         }
         return null;
@@ -571,7 +571,7 @@ partial class Program {
     /// </summary>
     private static System.Threading.Timer? StartEarlyAwaitTimer(string[] args) {
         for (var i = 0; i < args.Length - 1; i++) {
-            if (args[i] == JccCliArgEnumConstants.Await && int.TryParse(args[i + 1], out var seconds) && seconds > 0) {
+            if (args[i] == CliArgCliOptionConstants.AwaitLongName && int.TryParse(args[i + 1], out var seconds) && seconds > 0) {
                 Diag.WriteLine($"[MAIN] --await {seconds}s 早期计时器已启动（超时返回{(int)ExitCode.AwaitTimeout}）");
                 var earlyIsStructuredOutput = IsStructuredOutputFromArgs(args);
                 var earlyIsNdjson = IsNdjsonFromArgs(args);

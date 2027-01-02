@@ -5,7 +5,7 @@ namespace CliOption.Generator;
 /// 命令行选项源码生成器 — 扫描 [CliOption] 特性，自动生成 ParseResult + Parser 代码
 /// </summary>
 [Generator]
-public sealed class CliOptionGenerator : IIncrementalGenerator {
+public sealed partial class CliOptionGenerator : IIncrementalGenerator {
     private const string CliOptionAttributeFullName = "JoinCode.Abstractions.Attributes.CliOptionAttribute";
 
     public void Initialize(IncrementalGeneratorInitializationContext context) {
@@ -24,6 +24,18 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         context.RegisterSourceOutput(enumInfos, static (ctx, enums) => {
             foreach (var enumInfo in enums) {
                 GenerateParser(ctx, enumInfo);
+            }
+        });
+
+        // 协议唯一真相：项目带 resources/protocol/<exe>.yaml 时，CliArg 的参数真相来自 YAML（ADR 0271 / TASK422 P2）。
+        var protocolYaml = context.AdditionalTextsProvider
+            .Where(static text => string.Equals(Path.GetFileName(text.Path), "jcc.yaml", StringComparison.OrdinalIgnoreCase))
+            .Select(static (text, ct) => text.GetText(ct)?.ToString() ?? string.Empty)
+            .Collect();
+
+        context.RegisterSourceOutput(protocolYaml, static (ctx, texts) => {
+            foreach (var text in texts) {
+                GenerateParserFromProtocolYaml(ctx, text);
             }
         });
     }
@@ -98,7 +110,8 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
             enumType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             enumType.Name,
             enumType.ContainingNamespace.ToDisplayString(),
-            options.ToImmutableArray());
+            options.ToImmutableArray(),
+            false);
     }
 
     private static void GenerateParser(SourceProductionContext context, CliEnumInfo enumInfo) {
@@ -112,6 +125,16 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine();
         sb.AppendLine($"namespace {enumInfo.Namespace};");
         sb.AppendLine();
+        if (enumInfo.EmitEnum) {
+            sb.AppendLine($"/// <summary>{enumInfo.Name} 命令行参数枚举 — 由 CliOptionGenerator 从协议 YAML 自动生成</summary>");
+            sb.AppendLine($"public enum {enumInfo.Name}");
+            sb.AppendLine("{");
+            foreach (var opt in enumInfo.Options) {
+                sb.AppendLine($"    {opt.Name},");
+            }
+            sb.AppendLine("}");
+            sb.AppendLine();
+        }
 
         GenerateResultClass(sb, enumInfo);
         sb.AppendLine();
@@ -699,12 +722,14 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         public string Name { get; }
         public string Namespace { get; }
         public ImmutableArray<CliOptionInfo> Options { get; }
+        public bool EmitEnum { get; }
 
-        public CliEnumInfo(string fullyQualifiedName, string name, string ns, ImmutableArray<CliOptionInfo> options) {
+        public CliEnumInfo(string fullyQualifiedName, string name, string ns, ImmutableArray<CliOptionInfo> options, bool emitEnum) {
             FullyQualifiedName = fullyQualifiedName;
             Name = name;
             Namespace = ns;
             Options = options;
+            EmitEnum = emitEnum;
         }
     }
 

@@ -27,7 +27,7 @@ internal sealed class ProtocolCompiler {
     private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
     private static readonly string[] CommandKeys = { "name", "summary", "description", "parameters", "subCommands", "constraints", "examples" };
-    private static readonly string[] ParameterKeys = { "name", "shortName", "type", "required", "repeatable", "defaultValue", "enumValues", "summary", "description", "dynamicSource", "isObjectRef", "objectTypeId" };
+    private static readonly string[] ParameterKeys = { "name", "shortName", "type", "required", "repeatable", "defaultValue", "enumValues", "summary", "description", "dynamicSource", "isObjectRef", "objectTypeId", "id", "category", "riskLevel", "envVar", "example", "aliasOf", "aliasValue", "isNegation", "early" };
     private static readonly string[] DynamicKeys = { "command", "args", "parser", "timeoutMs", "objectTypeId" };
     private static readonly string[] ConstraintKeys = { "kind", "parameters" };
     private static readonly string[] ExampleKeys = { "description", "commandLine" };
@@ -292,6 +292,17 @@ internal sealed class ProtocolCompiler {
         ValidateEnumValues(valueKind, enumValues, map, ctx);
         var isObjectRef = Flag(map, "isObjectRef", ctx, false, false);
         ValidateObjectRef(valueKind, isObjectRef, map, ctx);
+        Text(map, "id", ctx, false);
+        Text(map, "category", ctx, false);
+        var riskLevel = Text(map, "riskLevel", ctx, false);
+        if (riskLevel != null && riskLevel != "read" && riskLevel != "write" && riskLevel != "dangerous")
+            Report("JCCP005", LineOf(map, "riskLevel"), ctx + ".riskLevel 非法: '" + riskLevel + "'");
+        Text(map, "envVar", ctx, false);
+        Text(map, "example", ctx, false);
+        Text(map, "aliasOf", ctx, false);
+        Text(map, "aliasValue", ctx, false);
+        Flag(map, "isNegation", ctx, false, false);
+        Flag(map, "early", ctx, false, false);
         var dynamicNode = Find(map, "dynamicSource");
         if (dynamicNode != null)
             ValidateDynamicSource(dynamicNode, ctx);

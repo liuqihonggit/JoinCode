@@ -90,7 +90,7 @@ partial class Program {
         var enumError = ValidateEnumArgs(args);
         if (enumError is not null) return ReportArgParseError(args, enumError);
         // --quiet / -q: 静默模式 — 抑制 Warning 和 Info 输出(BUG#3)
-        var isQuiet = Array.IndexOf(args, JccCliArgEnumConstants.Quiet) >= 0 || Array.IndexOf(args, "-q") >= 0;
+        var isQuiet = Array.IndexOf(args, CliArgCliOptionConstants.QuietLongName) >= 0 || Array.IndexOf(args, "-q") >= 0;
         App.ErrorConsole.IsQuiet = isQuiet;
         if (isQuiet) Environment.SetEnvironmentVariable("JCC_LOG_LEVEL", "Error");
         return null;

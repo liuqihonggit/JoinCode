@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1 已实现并通过真机验收，待 PR 合并）
+- 状态：进行中（P1、P2 已实现并通过真机验收，P3–P7 待施工，暂不开 PR）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -23,7 +23,7 @@
 | 期 | 主题 | 范围 | 退出判据（PR 合并条件） |
 |---|---|---|---|
 | **P1** | 协议基建 + `--jcc-schema` | L0 契约程序集、YAML→内嵌 JSON 生成器与校验、运行时投影（`--path`/`--depth`）、jcc 接线、分级开关、单测、本总账 + ADR 0271 | `jcc --jcc-schema` 输出合法 JSON；`--path`/`--depth` 生效；非法 YAML 编译失败且诊断带行号；关→开二值真机通过；全仓编译通过 |
-| **P2** | 全局参数单一真相 | `CliArg` 全部参数迁入 `jcc.yaml`；解析器/常量/帮助改为生成器从 YAML 产出；删除 `[CliOption]` 声明（`--help` 旧帮助同 PR 切换） | 改 YAML 某项摘要 → `--help` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析回归测试全绿；AOT 通过 |
+| **P2** | 全局参数单一真相（**已完成**） | `CliArg` 39 个参数已迁入 `jcc.yaml`（`root.parameters`，加 `early: true` 的 3 个协议入口参数）；`CliOptionGenerator` 在带 `jcc.yaml` 的项目里改从 YAML 生成 `CliArg` 枚举/解析器/帮助/Schema/常量；`CliArg.cs` 的 39 条 `[CliOption]` 声明已随文件归档清零（子命令参数特性留 P3）；jcc 内部读取点改用生成的 `CliArgCliOptionConstants.*LongName` | 改 YAML 某项摘要 → `-h options` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析行为与改造前逐字一致；AOT 通过（结果见 §5.2） |
 | **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器 | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役 |
 | **P4** | 补全：`--jcc-complete` + JCC 消费 | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；JCC TUI/CLI 补全改走协议 | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议 |
 | **P5** | 配置空间 codingMap + `--jcc-config` | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands` | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致 |
@@ -214,6 +214,39 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 | `Verify-BuildCoverage.py` | `[OK] 构建覆盖门禁通过：282 个工程，23 个 .slnx 覆盖 276 个，白名单 6 个` |
 
 未验证路径：P2–P7 的其余出口（`--jcc-complete`/`--jcc-config`/`--jcc-object`/`--help` 渲染）与其余 exe 接入尚未实施，按 §2 分期推进。
+
+## 5.2 P2 全局参数单一真相（已实现，2027-01-02）
+
+### 实现
+
+- **YAML 扩容**：`resources/protocol/jcc.yaml` 的 `root.parameters` 从 3 项扩到 42 项（3 个 `early: true` 协议入口参数 + 原 `CliArg` 全部 39 个参数；字段含 `id`/`shortName`/`category`/`riskLevel`/`envVar`/`example`/`aliasOf`/`aliasValue`/`isNegation`）。
+- **契约扩展**：`Parameter` 新增 `id`、`category`、`riskLevel`、`envVar`（C# 属性 `EnvironmentBinding`，`[JsonPropertyName("envVar")]`）、`example`、`aliasOf`、`aliasValue`、`isNegation`、`early`；`ProtocolCompiler.ParameterKeys` 与校验同步更新。
+- **生成器切换**：`CliOptionGenerator` 新增 `AdditionalTextsProvider`（文件名 `jcc.yaml`）路径：从 `root.parameters` 过滤 `early: true` 后构造 `CliEnumInfo`，复用原 `GenerateParser` 产出 `CliArg` 枚举 + `CliArgParser`/`CliArgParseResult`/`CliArgSchema`/`CliArgCliOptionConstants`；无 `jcc.yaml` 的其他项目（Bridge/Dream 等）继续走原 `[CliOption]` 扫描路径。
+- **旧源清除**：`modules/apps/cli/core/services/CliArg.cs` 归档到 `.xxx/CliArg.cs.20270102.del`；`CliOptionGenerator.ProtocolYaml.cs` 公用 `YamlLite`（以 `<Compile Link>` 引入）。
+- **消费点切换**：`Program.Diagnostics.cs`、`Program.cs`、`BridgeServeCommand.cs`、`CliProfileGate.cs` 中 jcc 全局参数读取从 `JccCliArgEnumConstants` 改为 YAML 生成的 `CliArgCliOptionConstants.*LongName`。
+
+### 边界（P3 处理）
+
+- 子命令级参数的特性声明（`McpListArg`/`McpServeArg`/`ToolCallArg` → `Category`/`Transport`/`Port`/`Host`/`Token`/`ArgsFile`/`ArgsStdin`）仍用 `[CliOption]` + `JccCliArg`，随 P3 子命令迁入协议后一并清除。
+- `JccCliArg` 枚举本体留在共享 utils（Bridge/Dream 等其他 exe 的 `[CliOption]` 仍引用），P7 全 exe 接入后收口。
+
+### 验收
+
+- **帮助逐字一致**：改造前捕获 `.xxx/logs/jcc-help-options-before.txt` / `jcc-help-examples-before.txt`，改造后 `jcc -h options`、`jcc -h examples` 与旧输出逐字相同（exit 0）。
+- **协议输出**：`jcc --jcc-schema` exit 0，`root.parameters` 42 项（`early` 3 项；`--help`/`--prompt`/`--bypass` 带 `shortName`/`category`/`riskLevel`/`aliasOf`/`aliasValue`/`example`）。
+- **单源验证**：临时把 YAML 中 `--help` 摘要改为 `显示帮助信息P2验证` → 重建（0 警告 0 错误）→ `jcc -h options` 与 `jcc --jcc-schema` 同时出现新文案 → 恢复 YAML 重建后验证文案消失。
+- **解析回归**：`jcc --version` exit 0；`jcc --model` exit 3 `--model 需要一个值`；`jcc --definitely-unknown` exit 3 `未知选项: --definitely-unknown`；`jcc -h examples` exit 0。
+- **单测**：`dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj` → 9 通过 0 失败（新增 `ProtocolCliMetadataTests` 锁定新字段 JSON 往返与线名 `envVar`/`isNegation`/`early`）。
+- **参考页生成切换**：`Gen-UserReferenceDocs.py` 的 CLI 参数/环境变量来源从已归档的 `CliArg.cs` 改为 `resources/protocol/jcc.yaml`（跳过 `early: true`）；重新生成 `docs/reference/cli-flags.md`、`env-vars.md` 后 `Verify-EnvCatalog.py` 通过（276 项：用户 230 / 诊断 21 / 内部 19 / 测试 6），生成汇总 99 命令 / 39 CLI 参数 / 276 环境变量。
+- **全仓与门禁**：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → 通过 244 个项目（02:03.27）；`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v:q --nologo` → 0 警告 0 错误（00:01:25.30，Release 默认 PublishAot + TrimMode=full）；`Verify-EnvCatalog.py`、`Verify-DocMetadata.py --check-index`、`Verify-JccaRegulation.py`、`Verify-FeatureFlagCatalog.py`、`Verify-PrimitiveCatalog.py`、`Verify-BuildCoverage.py`、`Verify-StyleGate.py`、`Verify-LineEndings.py`、`Verify-TaskNumbering.py` 全部 exit 0。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 39 个 `CliArg` 参数迁入 `jcc.yaml` + `Parameter` 新元数据字段 | `ProtocolCompiler` 校验 / `JccProtocolJson` / `CliOptionGenerator` | 已实现：`resources/protocol/jcc.yaml`、`CommandNode.cs`、`ProtocolCompiler.cs` | 已验收：`jcc --jcc-schema` 42 参数；单测 9/9；`Verify-PrimitiveCatalog.py` 通过 |
+| 生成器从 YAML 产出 `CliArg` 枚举/解析器/帮助/Schema/常量 | `CliOptionGenerator`（带 `jcc.yaml` 时启用） | 已实现：`CliOptionGenerator.ProtocolYaml.cs` + `YamlLite.cs` 链接 | 已验收：`-h options`/`-h examples` 与旧输出逐字一致；单源改 YAML 验证双出口同步 |
+| 旧 `[CliOption]` 声明清除 + jcc 内部消费点切换 | `CliArg.cs` 归档；4 个消费文件改 `CliArgCliOptionConstants.*LongName` | 已实现 | 已验收：CLI 构建 0 警告 0 错误；解析回归（`--version`/缺值/未知选项/`-h examples`）通过 |
+| 参考页生成器改读协议 YAML | `Gen-UserReferenceDocs.py` → `docs/reference/cli-flags.md`、`env-vars.md` | 已实现 | 已验收：`Verify-EnvCatalog.py` 通过；`Sync-OrgReferenceDocs.py` 通过 |
+| 跨域契约改动全仓验证 | `Build-AllDomains.ps1`（244 项目）与 Release AOT | 已实现 | 已验收：Debug 全仓 244 项目通过；Release 0 警告 0 错误 |
 
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 

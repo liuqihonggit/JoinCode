@@ -40,7 +40,7 @@ FLAG_HIERARCHY_BASELINE = REPO / "non_deliverables_tools/jcca/flag-hierarchy-bas
 OPTIONAL_FIELDS = {"parent"}
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_shared/shared/JccFeatureFlag.cs"
 FEATURE_FLAG_FACADE_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
-JCC_ENV_VAR_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
+JCC_ENV_VAR_FILE = REPO / "resources/protocol/jcc.yaml"
 SOURCE_ROOTS = [
     REPO / "modules",
     REPO / "native_tui",
@@ -192,28 +192,28 @@ def iter_prod_sources() -> list[pathlib.Path]:
 
 
 def parse_jcc_env_var_members(path: pathlib.Path) -> dict[str, str]:
-    """解析 JccEnvVar 枚举：返回 {成员名: env 名}（支持单行/多行特性写法）。"""
+    """解析 jcc.yaml 的 envVars：返回 {成员 id: env 名}。"""
     text = path.read_text(encoding="utf-8")
-    match = re.search(r"public\s+enum\s+JccEnvVar\s*\{(?P<body>.*?)\n\}", text, re.S)
-    if not match:
-        fail(f"无法解析 JccEnvVar 枚举: {path}")
+    section = text.split("\nenvVars:\n", 1)
+    if len(section) != 2:
+        fail(f"无法解析 jcc.yaml envVars: {path}")
     mapping: dict[str, str] = {}
-    pending_env: str | None = None
-    for raw in match.group("body").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("//"):
+    current_id: str | None = None
+    for raw in section[1].splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
             continue
-        envs = re.findall(r'\[EnumValue\("([^"]+)"\)\]', line)
-        if envs:
-            pending_env = envs[-1]
-        tail = re.sub(r"^(?:\[[^\]]*\]\s*)+", "", line).strip()
-        tail_match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*,?$", tail)
-        if tail_match and pending_env:
-            mapping[tail_match.group(1)] = pending_env
-            pending_env = None
-        elif not tail_match and tail and not tail.startswith("["):
-            # 遇到无法识别的成员行就丢弃未消费的 env，避免错配到后面的成员
-            pending_env = None
+        # 遇到下一个顶格段结束
+        if raw[:1] not in (" ", "\t"):
+            break
+        m = re.match(r"- id:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$", stripped)
+        if m:
+            current_id = m.group(1)
+            continue
+        m = re.match(r'name:\s*"?([A-Z0-9_]+)"?\s*$', stripped)
+        if m and current_id:
+            mapping[current_id] = m.group(1)
+            current_id = None
     return mapping
 
 

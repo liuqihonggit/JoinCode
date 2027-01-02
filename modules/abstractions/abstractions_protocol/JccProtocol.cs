@@ -21,6 +21,42 @@ public sealed class JccProtocol {
 
     /// <summary>对象空间（registry）。</summary>
     public ObjectRegistry Registry { get; init; } = new();
+
+    /// <summary>退出码目录（--help exit 与脚本判定的唯一真相）。</summary>
+    public ExitCodeEntry[] ExitCodes { get; init; } = [];
+
+    /// <summary>环境变量目录（JccEnvVar 枚举与 --help env 的唯一真相）。</summary>
+    public EnvVarEntry[] EnvVars { get; init; } = [];
+}
+
+/// <summary>退出码条目 — value 为进程退出码，summary 为含义。</summary>
+public sealed class ExitCodeEntry {
+    /// <summary>代码侧稳定标识（枚举成员名）。</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>数值退出码。</summary>
+    public int Value { get; init; }
+
+    /// <summary>一句话含义。</summary>
+    public string Summary { get; init; } = "";
+
+    /// <summary>帮助分类（如 退出码）。</summary>
+    public string? Category { get; init; }
+}
+
+/// <summary>环境变量条目 — name 为变量全名，summary/category 仅参与帮助时存在。</summary>
+public sealed class EnvVarEntry {
+    /// <summary>代码侧稳定标识（枚举成员名）。</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>环境变量全名（如 JCC_VENDOR）。</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>一句话说明（可选）。</summary>
+    public string? Summary { get; init; }
+
+    /// <summary>帮助分类（可选；无分类的条目不进入 --help env）。</summary>
+    public string? Category { get; init; }
 }
 
 /// <summary>exe 元信息 — 名称、版本、摘要与能力声明。</summary>

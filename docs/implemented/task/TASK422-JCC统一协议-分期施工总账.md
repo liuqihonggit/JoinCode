@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1、P2 已实现并通过真机验收，P3–P7 待施工，暂不开 PR）
+- 状态：进行中（P1、P2、P3 已实现并通过真机验收，P4–P7 待施工，暂不开 PR）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -24,7 +24,7 @@
 |---|---|---|---|
 | **P1** | 协议基建 + `--jcc-schema` | L0 契约程序集、YAML→内嵌 JSON 生成器与校验、运行时投影（`--path`/`--depth`）、jcc 接线、分级开关、单测、本总账 + ADR 0271 | `jcc --jcc-schema` 输出合法 JSON；`--path`/`--depth` 生效；非法 YAML 编译失败且诊断带行号；关→开二值真机通过；全仓编译通过 |
 | **P2** | 全局参数单一真相（**已完成**） | `CliArg` 39 个参数已迁入 `jcc.yaml`（`root.parameters`，加 `early: true` 的 3 个协议入口参数）；`CliOptionGenerator` 在带 `jcc.yaml` 的项目里改从 YAML 生成 `CliArg` 枚举/解析器/帮助/Schema/常量；`CliArg.cs` 的 39 条 `[CliOption]` 声明已随文件归档清零（子命令参数特性留 P3）；jcc 内部读取点改用生成的 `CliArgCliOptionConstants.*LongName` | 改 YAML 某项摘要 → `-h options` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析行为与改造前逐字一致；AOT 通过（结果见 §5.2） |
-| **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器 | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役 |
+| **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器（**已完成**） | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役（结果见 §5.3） |
 | **P4** | 补全：`--jcc-complete` + JCC 消费 | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；JCC TUI/CLI 补全改走协议 | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议 |
 | **P5** | 配置空间 codingMap + `--jcc-config` | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands` | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致 |
 | **P6** | 对象空间 registry + `--jcc-object` | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析 |
@@ -247,6 +247,37 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 | 旧 `[CliOption]` 声明清除 + jcc 内部消费点切换 | `CliArg.cs` 归档；4 个消费文件改 `CliArgCliOptionConstants.*LongName` | 已实现 | 已验收：CLI 构建 0 警告 0 错误；解析回归（`--version`/缺值/未知选项/`-h examples`）通过 |
 | 参考页生成器改读协议 YAML | `Gen-UserReferenceDocs.py` → `docs/reference/cli-flags.md`、`env-vars.md` | 已实现 | 已验收：`Verify-EnvCatalog.py` 通过；`Sync-OrgReferenceDocs.py` 通过 |
 | 跨域契约改动全仓验证 | `Build-AllDomains.ps1`（244 项目）与 Release AOT | 已实现 | 已验收：Debug 全仓 244 项目通过；Release 0 警告 0 错误 |
+
+## 5.3 P3 子命令/环境变量/退出码入协议 + `--help` 渲染器（已实现，2027-01-02）
+
+### 实现
+
+- **协议模型**：`CommandNode` 增 `id`/`category`/`selfHelp`/`deprecated`/`aliases`（`CommandAlias`）；`JccProtocol` 增顶层 `exitCodes`（`ExitCodeEntry`：id/value/summary/category）与 `envVars`（`EnvVarEntry`：id/name/summary/category）；`ProtocolCompiler` 校验 key/标识符/重复值/环境变量大写并受 `JCCP003/005/008` 约束；`SchemaProjection.Copy` 保留新字段与顶层目录。
+- **数据迁移**：`resources/protocol/jcc.yaml` 的 `root.subCommands` 由 1 条扩为 21 个真实命令 + 2 个别名（rc/remote 挂在 remote-control 下），`exitCodes` 17 条，`envVars` 212 条（含分类说明 39 条）；`--help-format` 加入 `root.parameters`（第 40 个普通参数）。旧 `CliSubCommand.cs` / `JccExitCode.cs` / `JccEnvVar.cs` 归档到 `.xxx/*.20270102.del`（`ProviderEnvVar` 抽出保留在新文件）。
+- **生成器**：`JccProtocol.Generator` 增 `build_property.JccProtocolEnumTarget` 管线（Utils/Configuration 项目通过 `AdditionalFiles` 挂 `jcc.yaml`）：从协议生成 `CliSubCommand` / `JccExitCode` / `JccEnvVar` 枚举 + `*EnumConstants` + `*Extensions`（ToValue/FromValue/IsDefined），不再生成三个旧 `*HelpText` 类。
+- **帮助渲染器**：新增 L0 `ProtocolHelpRenderer`（Text 与改造前逐字一致；Markdown/Man 同源），`--help-format text|markdown|man`（受 `JccProtocol` + `JccProtocolHelp` 开关保护，非 text 关闭时 exit 3）；jcc `-h sub` / `-h env [分类]` / `-h exit` / `-h <分类>` / `-h <命令>` / Markdown/Man 概览全部改走协议模型；`Program` 的 SelfHelp 判定改 `ProtocolHelpRenderer.IsSelfHelpCommand`。
+- **脚本切换**：`Gen-UserReferenceDocs.py`（CLI 参数/环境变量来源改 YAML；`load_protocol_env_vars`）、`Verify-FeatureFlagCatalog.py`（解析 `envVars`）、`Verify-ToolSurface.py`（表 3 读 `root.subCommands`）同步改为读协议 YAML。
+
+### 验收
+
+- **基线逐字一致**：改造前捕获 `.xxx/logs/p3-before/*`（overview/sub/env/env-cat/exit/schema/rc/GitHub/options/examples）；改造后 `overview`/`sub`/`env`/`env-cat`/`exit`/`schema`/`rc`/`GitHub` 全部 `same=True`（`options`/`examples` 仅多出新参数 `--help-format` 行/示例，属 P3 新增项）。
+- **单源验证**：改 YAML 中 schema 摘要/退出码 3 摘要/`JCC_ASSISTANT_MODE` 摘要 → 重建 0 警告 0 错误 → `jcc -h schema`、`jcc -h exit`、`jcc -h env 运行时配置`、`jcc -h schema --help-format markdown` 与 `jcc --jcc-schema` 同时出现「P3单源」→ 恢复并重建后消失。
+- **多格式与开关**：`jcc -h sub --help-format markdown` exit 0 输出 Markdown；`jcc -h schema --help-format man` 输出 `.SH SCHEMA`；`--help-format foo` exit 3；`JCC_UNIFIED_PROTOCOL_HELP=false` 时非 text exit 3，开启后 exit 0。
+- **单测**：协议单测 12/12 通过（`ProtocolHelpRendererTests` 覆盖目录字段 JSON 往返、Text 兼容布局/别名、Markdown/Man 同源）。
+- **门禁**：`Verify-EnvCatalog.py`、`Verify-FeatureFlagCatalog.py`（191 开关）、`Verify-ToolSurface.py`、`Verify-PrimitiveCatalog.py`（12791 基线）、`Verify-StyleGate.py`、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py`、`Verify-BuildCoverage.py` 全部 exit 0。
+- **全仓与回归**：`Build-AllDomains.ps1` 通过 244 项目（00:20.54）；`dotnet build modules/apps/cli/JoinCode.csproj -c Release` 0 警告 0 错误（00:01:03.26，AOT）；`Host.Tests` 的 `CliHelpTopicsTests` 2/2 通过。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 子命令/退出码/环境变量目录入 `jcc.yaml` + 模型/校验扩展 | `JccProtocol` / `ProtocolCompiler` / `SchemaProjection` | 已实现：`resources/protocol/jcc.yaml`、`CommandNode.cs`、`JccProtocol.cs` | 已验收：`--jcc-schema` 21 子命令/17 退出码/212 环境变量；协议单测 12/12 |
+| 协议生成器产出三枚举 + 常量/扩展 | `JccProtocol.Generator.Enums.cs` 挂载 Utils/Configuration | 已实现：`build_property.JccProtocolEnumTarget` 管线 | 已验收：CLI 构建 0 警告 0 错误；旧 `*HelpText` 生成物退役 |
+| 帮助渲染器 Text/Markdown/Man + 多级主题同源 | `ProtocolHelpRenderer` / `ApplicationBuilder` / `Program` / `ProtocolRuntime` | 已实现：`ProtocolHelpRenderer.cs`、`--help-format`、`JccProtocolHelp` 开关 | 已验收：8 项文本帮助逐字一致；单源改 YAML 多出口同步；开关关→开 exit 3→0 |
+| 生成脚本改读 YAML | `Gen-UserReferenceDocs.py` / `Verify-FeatureFlagCatalog.py` / `Verify-ToolSurface.py` | 已实现：`load_protocol_env_vars` 等 | 已验收：参考页汇总 99 命令/40 参数/276 环境变量；相关门禁 exit 0 |
+
+### 边界（后续期处理）
+
+- 子命令级参数（`SlashCommandExecutors` 的 Category、`McpListArg` Category、`McpServeArg` Transport/Port/Host/Token、`ToolCallArg` ArgsFile/ArgsStdin）仍用 `[CliOption]` + `JccCliArg`，随子命令协议化（P4/P5）清理。
+- `--help` Text 概览与 `options`/`examples` 的 Text 版式仍保留旧生成器逻辑（内容已同源 YAML）；Markdown/Man 概览及主题已走 `ProtocolHelpRenderer`。
 
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 

@@ -13,7 +13,18 @@
 
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- JCC 统一协议唯一真相（ADR 0271 / TASK422 P3）：CliSubCommand / JccExitCode 枚举由 jcc.yaml 生成 -->
+    <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc.yaml" />
+    <CompilerVisibleProperty Include="JccProtocolEnumTarget" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <JccProtocolEnumTarget>Utils</JccProtocolEnumTarget>
+  </PropertyGroup>
 
   <ItemGroup>
     <!-- 注册顺序表的唯一数据源：OrderIndex 从这里加载，列表内顺序即执行顺序 -->

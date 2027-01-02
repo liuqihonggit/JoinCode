@@ -61,6 +61,8 @@ public static class SchemaProjection {
             Root = pruned,
             CodingMap = source.CodingMap,
             Registry = source.Registry,
+            ExitCodes = source.ExitCodes,
+            EnvVars = source.EnvVars,
         });
     }
 
@@ -76,9 +78,14 @@ public static class SchemaProjection {
     }
 
     private static CommandNode Copy(CommandNode node, CommandNode[] children) => new() {
+        Id = node.Id,
         Name = node.Name,
         Summary = node.Summary,
         Description = node.Description,
+        Category = node.Category,
+        SelfHelp = node.SelfHelp,
+        Deprecated = node.Deprecated,
+        Aliases = node.Aliases,
         Parameters = node.Parameters,
         SubCommands = children,
         Constraints = node.Constraints,

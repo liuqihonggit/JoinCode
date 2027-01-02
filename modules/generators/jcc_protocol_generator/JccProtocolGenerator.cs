@@ -17,7 +17,7 @@ internal sealed class ProtocolInput {
 /// 运行时零 YAML 解析、零反射。
 /// </summary>
 [Generator]
-public sealed class JccProtocolGenerator : IIncrementalGenerator {
+public sealed partial class JccProtocolGenerator : IIncrementalGenerator {
     private static readonly DiagnosticDescriptor SyntaxError = new(
         "JCCP001", "jcc.yaml 语法错误", "{0}", "JCC.Protocol", DiagnosticSeverity.Error, isEnabledByDefault: true);
     private static readonly DiagnosticDescriptor MissingField = new(
@@ -43,10 +43,14 @@ public sealed class JccProtocolGenerator : IIncrementalGenerator {
             .Select(static (file, cancellationToken) => new ProtocolInput(file.Path, file.GetText(cancellationToken)?.ToString() ?? string.Empty))
             .Collect();
 
-        context.RegisterSourceOutput(inputs, static (spc, files) => Emit(spc, files));
+        var target = context.AnalyzerConfigOptionsProvider
+            .Select(static (provider, _) =>
+                provider.GlobalOptions.TryGetValue("build_property.JccProtocolEnumTarget", out var value) ? value : string.Empty);
+
+        context.RegisterSourceOutput(inputs.Combine(target), static (spc, pair) => EmitFor(spc, pair.Left, pair.Right));
     }
 
-    private static void Emit(SourceProductionContext spc, ImmutableArray<ProtocolInput> files) {
+    private static void EmitFor(SourceProductionContext spc, ImmutableArray<ProtocolInput> files, string target) {
         if (files.IsDefaultOrEmpty)
             return;
         for (var i = 1; i < files.Length; i++) {
@@ -61,6 +65,10 @@ public sealed class JccProtocolGenerator : IIncrementalGenerator {
         }
         if (compilation.Wire == null)
             return;
+        if (!string.IsNullOrEmpty(target)) {
+            EmitEnumTarget(spc, compilation, file.Text, target);
+            return;
+        }
         spc.AddSource("JccProtocolDocument.g.cs", SourceText.From(BuildSource(compilation.Wire), Encoding.UTF8));
     }
 

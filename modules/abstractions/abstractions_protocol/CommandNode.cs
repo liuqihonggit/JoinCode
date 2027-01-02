@@ -11,6 +11,21 @@ public sealed class CommandNode {
     /// <summary>可选长描述。</summary>
     public string? Description { get; init; }
 
+    /// <summary>代码侧稳定标识（子命令枚举成员名，如 RemoteControl）。</summary>
+    public string? Id { get; init; }
+
+    /// <summary>帮助分类（如 自省 / MCP 工具）。</summary>
+    public string? Category { get; init; }
+
+    /// <summary>命令是否自行处理 --help。</summary>
+    public bool? SelfHelp { get; init; }
+
+    /// <summary>是否已废弃。</summary>
+    public bool? Deprecated { get; init; }
+
+    /// <summary>命令别名（生成枚举成员与帮助别名条目）。</summary>
+    public CommandAlias[] Aliases { get; init; } = [];
+
     /// <summary>本命令的参数列表。</summary>
     public Parameter[] Parameters { get; init; } = [];
 
@@ -118,6 +133,18 @@ public sealed class Constraint {
 
     /// <summary>参与约束的参数名（只能引用本命令声明的参数）。</summary>
     public string[] Parameters { get; init; } = [];
+}
+
+/// <summary>命令别名 — 主命令的等价入口（生成枚举成员与帮助别名）。</summary>
+public sealed class CommandAlias {
+    /// <summary>代码侧稳定标识（枚举成员名，如 Rc）。</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>别名文本（如 rc）。</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>一句话摘要。</summary>
+    public string Summary { get; init; } = "";
 }
 
 /// <summary>完整调用示例。</summary>

@@ -106,6 +106,7 @@ global using JoinCode.Abstractions.Utils.Text;
 global using JoinCode.Adapters;
 // ApplicationBuilder 模块化
 global using JoinCode.App.Builder;
+global using JoinCode.App.Protocol;
 global using JoinCode.Browser;
 global using JoinCode.Browser.DependencyInjection;
 global using JoinCode.ChatCommands;

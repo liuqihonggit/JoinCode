@@ -26,15 +26,15 @@ public sealed partial class CliOptionGenerator {
                 continue;
             if (BoolValue(param, "early") == true)
                 continue;
-            var id = TextValue(param, "id");
-            if (string.IsNullOrEmpty(id))
+            var id = TextValue(param, "id") ?? "";
+            if (id.Length == 0)
                 continue;
             var name = TextValue(param, "name") ?? "";
             var shortName = TextValue(param, "shortName") ?? "";
             var valueKind = TextValue(param, "type") ?? "String";
             var acceptsValue = !string.Equals(valueKind, "Bool", StringComparison.Ordinal);
             options.Add(new CliOptionInfo(
-                id!,
+                id,
                 name,
                 shortName,
                 TextValue(param, "summary") ?? "",

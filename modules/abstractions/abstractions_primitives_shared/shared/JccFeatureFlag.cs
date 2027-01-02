@@ -571,6 +571,8 @@ public enum JccFeatureFlag {
     ConfigListFold,
     /// <summary>JCC 统一协议总开关（<c>JCC_PROTOCOL</c>，默认启用；ADR 0271；关闭时所有 --jcc-* 协议入口不拦截，行为回到改造前）。</summary>
     JccProtocol,
-    /// <summary>JCC 协议 --jcc-schema 入口子开关（<c>JCC_PROTOCOL_SCHEMA</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    /// <summary>JCC 协议 --jcc-schema 入口子开关（<c>JCC_UNIFIED_PROTOCOL_SCHEMA</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
     JccProtocolSchema,
+    /// <summary>JCC 协议 --help 渲染格式子开关（<c>JCC_UNIFIED_PROTOCOL_HELP</c>，默认启用；挂在 JccProtocol 下，关闭时 --help-format 非 text 格式被拒绝）。</summary>
+    JccProtocolHelp,
 }

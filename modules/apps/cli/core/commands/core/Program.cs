@@ -165,13 +165,16 @@ partial class Program {
             JoinCode.Abstractions.Utils.LocalLanguageDetector.Detect());
         // 2. 帮助优先 — -h/--help 在 args 中时跳过子命令路由, 直接进入帮助系统
         var hasHelp = Array.IndexOf(args, "-h") >= 0 || Array.IndexOf(args, "--help") >= 0;
+        var helpFormat = HelpFormat.Text;
+        if (hasHelp && !TryGetHelpFormat(args, out helpFormat))
+            return (int)ExitCode.ArgumentParseError;
         // 3. 子命令只识别第一个真正的位置参数；-p/--model 等选项值绝不能被当成命令
         var subCmdIndex = CliCommands.FlatSubCommandRouter.FindSubCommandIndex(args);
         if (subCmdIndex is int idx) {
-            if (!hasHelp || CliSubCommandHelpText.SelfHelpCommands.Contains(args[idx]))
+            if (!hasHelp || ProtocolHelpRenderer.IsSelfHelpCommand(ProtocolRuntime.Model, args[idx]))
                 return await ExecuteSubCommandAsync(args, idx).ConfigureAwait(false);
             // 非 SelfHelp 子命令的 --help 应展示该命令自己的用法，不能落到全局概览
-            return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;
+            return App.Builder.ApplicationBuilder.ShowHelp(args[idx], helpFormat) ? 0 : 3;
         }
         // 3b. ADR 0069 承诺的 jcc doctor 入口：转成既有 slash_call 直调，
         // 避免用户被"未识别的参数 + 必须进交互界面"的错误提示带偏。
@@ -192,7 +195,7 @@ partial class Program {
             // `jcc bridge --help`：-h 在末尾 topic 为空，但前面裸位置参数是拼错的命令 → 走未知主题 exit 3
             if (helpTopic is null && CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args) is { } unknownToken)
                 helpTopic = unknownToken;
-            return App.Builder.ApplicationBuilder.ShowHelp(helpTopic) ? 0 : 3;
+            return App.Builder.ApplicationBuilder.ShowHelp(helpTopic, helpFormat) ? 0 : 3;
         }
         if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(options.IsStructuredOutputMode); return 0; }
         if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);
@@ -371,6 +374,24 @@ partial class Program {
     /// <summary>
     /// 从 args 中提取 -h/--help 后的 topic 参数（支持多级，如 "scenario desktop"） — 用于多级渐进式展开帮助
     /// </summary>
+    /// <summary>解析 --help-format 的值；非 text 格式受 JccProtocol + JccProtocolHelp 开关保护。</summary>
+    private static bool TryGetHelpFormat(string[] args, out HelpFormat format) {
+        format = HelpFormat.Text;
+        for (var i = 0; i < args.Length - 1; i++) {
+            if (args[i] != "--help-format") continue;
+            if (!ProtocolHelpRenderer.TryParseFormat(args[i + 1], out format)) {
+                App.ErrorConsole.StructuredError(CliErrorCatalog.ArgParseError("--help-format 取值必须是 text/markdown/man: " + args[i + 1]));
+                return false;
+            }
+            if (format != HelpFormat.Text && (!JccFeatureFlags.JccProtocolEnabled || !JccFeatureFlags.JccProtocolHelpEnabled)) {
+                App.ErrorConsole.StructuredError(CliErrorCatalog.ArgParseError("--help-format 非 text 格式需要启用统一协议帮助（JCC_UNIFIED_PROTOCOL_HELP）"));
+                return false;
+            }
+            return true;
+        }
+        return true;
+    }
+
     private static string? GetHelpTopic(string[] args) {
         for (var i = 0; i < args.Length - 1; i++) {
             if (args[i] is "-h" or "--help") {

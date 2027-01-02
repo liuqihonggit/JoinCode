@@ -1,0 +1,330 @@
+namespace JoinCode.Abstractions.Protocol;
+
+/// <summary>帮助文本渲染格式 — Text（终端）/ Markdown / Man（手册页）。</summary>
+public enum HelpFormat {
+    /// <summary>终端纯文本（与改造前逐字一致）。</summary>
+    Text,
+
+    /// <summary>Markdown。</summary>
+    Markdown,
+
+    /// <summary>man 手册语法。</summary>
+    Man,
+}
+
+/// <summary>
+/// 协议帮助渲染器（ADR 0271 / TASK422 P3）— 只从 <see cref="JccProtocol"/> 投影出子命令/环境变量/退出码/参数/示例的帮助文本，
+/// 是 <c>--help</c> 各主题的唯一渲染来源；改 jcc.yaml 一处，所有格式与主题同步变化。
+/// </summary>
+public static class ProtocolHelpRenderer {
+    /// <summary>解析帮助格式文本（text/md/markdown/man，忽略大小写）。</summary>
+    public static bool TryParseFormat(string? text, out HelpFormat format) {
+        format = HelpFormat.Text;
+        var value = (text ?? string.Empty).Trim().ToLowerInvariant();
+        if (value.Length == 0 || value == "text") return true;
+        if (value is "md" or "markdown") { format = HelpFormat.Markdown; return true; }
+        if (value == "man") { format = HelpFormat.Man; return true; }
+        return false;
+    }
+
+    /// <summary>读取子命令目录条目（主命令与别名，按 YAML 顺序）。</summary>
+    public static SubCommandEntry[] SubCommandEntries(JccProtocol protocol) {
+        var list = new List<SubCommandEntry>();
+        foreach (var command in protocol.Root.SubCommands ?? []) {
+            var examples = command.Examples ?? [];
+            var example = examples.Length > 0 ? examples[0].CommandLine.Value : null;
+            list.Add(new SubCommandEntry(
+                command.Name, command.Summary, command.Category ?? "其他", example, false, null, command.Deprecated == true));
+            foreach (var alias in command.Aliases ?? [])
+                list.Add(new SubCommandEntry(alias.Name, alias.Summary, command.Category ?? "其他", null, true, command.Name, false));
+        }
+        return list.ToArray();
+    }
+
+    /// <summary>命令是否自行处理 --help（从协议 selfHelp 投影）。</summary>
+    public static bool IsSelfHelpCommand(JccProtocol protocol, string name) {
+        foreach (var node in protocol.Root.SubCommands ?? []) {
+            if (string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase))
+                return node.SelfHelp == true;
+        }
+        return false;
+    }
+
+    /// <summary>子命令帮助文本（topic 为空=分类概览；分类名=分类列表；命令名=命令详情）。</summary>
+    public static string RenderSubCommands(
+        JccProtocol protocol, string? topic, Func<string, bool>? isEnabled, HelpFormat format, string? hint = null) {
+        var entries = SubCommandEntries(protocol);
+        if (format != HelpFormat.Text)
+            return RenderSubCommandsStructured(entries, topic, isEnabled, format);
+        var helper = new CatalogHelp(entries, "用 jcc -h <分类> 查看该分类下的命令, 或 jcc -h <命令名> 查看命令详情", "用 jcc -h <命令名> 查看命令详情");
+        return string.IsNullOrWhiteSpace(topic)
+            ? helper.Categories(isEnabled, hint)
+            : helper.Help(topic, isEnabled, hint);
+    }
+
+    /// <summary>环境变量帮助文本（category 为空=分类概览；否则该分类的变量列表）。</summary>
+    public static string RenderEnvVars(JccProtocol protocol, string? category, string? hint, HelpFormat format) {
+        var entries = (protocol.EnvVars ?? [])
+            .Where(static e => !string.IsNullOrEmpty(e.Category))
+            .Select(static e => new SubCommandEntry(e.Name, e.Summary ?? string.Empty, e.Category!, null, false, null, false))
+            .ToArray();
+        if (format != HelpFormat.Text)
+            return RenderSubCommandsStructured(entries, category, null, format);
+        var helper = new CatalogHelp(entries, "用 jcc -h env <分类> 查看该分类的环境变量", "用 jcc -h env <分类> 查看该分类的环境变量");
+        return string.IsNullOrWhiteSpace(category)
+            ? helper.Categories(null, hint)
+            : helper.ByCategory(category, null, hint);
+    }
+
+    /// <summary>退出码帮助文本（按分类列出退出码与含义）。</summary>
+    public static string RenderExitCodes(JccProtocol protocol, string? category, string? hint, HelpFormat format) {
+        var entries = (protocol.ExitCodes ?? [])
+            .Select(static e => new SubCommandEntry(
+                e.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                e.Summary, e.Category ?? "退出码", null, false, null, false))
+            .ToArray();
+        if (format != HelpFormat.Text)
+            return RenderSubCommandsStructured(entries, category, null, format);
+        var helper = new CatalogHelp(entries, "用 jcc -h exit 查看退出码", "用 jcc -h exit 查看退出码");
+        return helper.ByCategory(category ?? "退出码", null, hint);
+    }
+
+    /// <summary>全局参数帮助（Markdown / Man；Text 仍由参数生成器渲染以保持旧版式）。</summary>
+    public static string RenderOptions(JccProtocol protocol, HelpFormat format, string? category = null) {
+        var options = (protocol.Root.Parameters ?? [])
+            .Where(static p => p.Early != true)
+            .Where(p => category is null || string.Equals(p.Category ?? "其他", category, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var sb = new StringBuilder();
+        if (format == HelpFormat.Man) {
+            sb.AppendLine(".SH OPTIONS");
+            foreach (var p in options) {
+                var flag = string.IsNullOrEmpty(p.ShortName) ? p.Name : p.ShortName + ", " + p.Name;
+                sb.AppendLine(".TP");
+                sb.AppendLine(".B " + flag);
+                sb.AppendLine(EscapeMan(p.Summary));
+            }
+            return sb.ToString();
+        }
+        sb.AppendLine("## 全局参数");
+        sb.AppendLine();
+        foreach (var group in options.GroupBy(static p => p.Category ?? "其他").OrderBy(static g => g.Key, StringComparer.Ordinal)) {
+            sb.AppendLine("### " + group.Key);
+            sb.AppendLine();
+            sb.AppendLine("| 参数 | 类型 | 说明 | 环境变量 | 示例 |");
+            sb.AppendLine("|---|---|---|---|---|");
+            foreach (var p in group) {
+                var flag = string.IsNullOrEmpty(p.ShortName) ? p.Name : p.ShortName + ", " + p.Name;
+                sb.AppendLine("| `" + flag + "` | " + p.Type + " | " + EscapeCell(p.Summary) + " | "
+                    + EscapeCell(p.EnvironmentBinding ?? "—") + " | " + EscapeCell(p.Example ?? "—") + " |");
+            }
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>示例帮助（Markdown / Man）。</summary>
+    public static string RenderExamples(JccProtocol protocol, HelpFormat format) {
+        var examples = new List<(string Description, string Text)>();
+        foreach (var example in protocol.Root.Examples ?? [])
+            examples.Add((example.Description, example.CommandLine.Value));
+        foreach (var p in protocol.Root.Parameters ?? []) {
+            if (!string.IsNullOrEmpty(p.Example))
+                examples.Add((p.Summary, p.Example!));
+        }
+        var sb = new StringBuilder();
+        if (format == HelpFormat.Man) {
+            sb.AppendLine(".SH EXAMPLES");
+            foreach (var (description, text) in examples) {
+                sb.AppendLine(".TP");
+                sb.AppendLine(".B " + EscapeMan(description));
+                sb.AppendLine(".nf");
+                sb.AppendLine(EscapeMan(text));
+                sb.AppendLine(".fi");
+            }
+            return sb.ToString();
+        }
+        sb.AppendLine("## 使用示例");
+        sb.AppendLine();
+        foreach (var (description, text) in examples)
+            sb.AppendLine("- " + description + ": `" + text + "`");
+        sb.AppendLine();
+        return sb.ToString();
+    }
+
+    /// <summary>帮助概览（Markdown / Man）。</summary>
+    public static string RenderOverview(JccProtocol protocol, HelpFormat format) {
+        var sb = new StringBuilder();
+        if (format == HelpFormat.Man) {
+            sb.AppendLine(".TH " + EscapeMan(protocol.Exe.Name.ToUpperInvariant()) + " 1");
+            sb.AppendLine(".SH NAME");
+            sb.AppendLine(EscapeMan(protocol.Exe.Name + " \\- " + protocol.Exe.Summary));
+            sb.AppendLine(".SH SYNOPSIS");
+            sb.AppendLine(".B " + EscapeMan(protocol.Exe.Name));
+            sb.AppendLine("[options] [command]");
+            sb.AppendLine(RenderOptions(protocol, HelpFormat.Man).TrimEnd());
+            sb.AppendLine(".SH COMMANDS");
+            foreach (var entry in SubCommandEntries(protocol).Where(static e => !e.IsAlias))
+                sb.AppendLine(".TP\n.B " + EscapeMan(entry.Name) + "\n" + EscapeMan(entry.Description));
+            sb.AppendLine(".SH ENVIRONMENT");
+            foreach (var env in (protocol.EnvVars ?? []).Where(static e => !string.IsNullOrEmpty(e.Category)))
+                sb.AppendLine(".TP\n.B " + EscapeMan(env.Name) + "\n" + EscapeMan(env.Summary ?? string.Empty));
+            sb.AppendLine(".SH EXIT STATUS");
+            foreach (var code in protocol.ExitCodes ?? [])
+                sb.AppendLine(".TP\n.B " + code.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + EscapeMan(code.Summary));
+            return sb.ToString();
+        }
+        sb.AppendLine("# " + protocol.Exe.Name + " — " + protocol.Exe.Summary);
+        sb.AppendLine();
+        sb.AppendLine("用法: `" + protocol.Exe.Name + " [选项] [子命令] [参数]`");
+        sb.AppendLine();
+        sb.AppendLine(RenderOptions(protocol, HelpFormat.Markdown).TrimEnd());
+        sb.AppendLine();
+        sb.AppendLine("## 子命令");
+        sb.AppendLine();
+        foreach (var group in SubCommandEntries(protocol).Where(static e => !e.IsAlias).GroupBy(static e => e.Category).OrderBy(static g => g.Key)) {
+            sb.AppendLine("### " + group.Key);
+            sb.AppendLine();
+            foreach (var entry in group)
+                sb.AppendLine("- `" + entry.Name + "` — " + entry.Description);
+            sb.AppendLine();
+        }
+        sb.AppendLine("## 环境变量");
+        sb.AppendLine();
+        foreach (var env in (protocol.EnvVars ?? []).Where(static e => !string.IsNullOrEmpty(e.Category)).GroupBy(static e => e.Category!).OrderBy(static g => g.Key)) {
+            sb.AppendLine("### " + env.Key);
+            sb.AppendLine();
+            foreach (var item in env)
+                sb.AppendLine("- `" + item.Name + "` — " + (item.Summary ?? string.Empty));
+            sb.AppendLine();
+        }
+        sb.AppendLine("## 退出码");
+        sb.AppendLine();
+        sb.AppendLine("| 退出码 | 含义 |");
+        sb.AppendLine("|---|---|");
+        foreach (var code in protocol.ExitCodes ?? [])
+            sb.AppendLine("| " + code.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " | " + EscapeCell(code.Summary) + " |");
+        sb.AppendLine();
+        return sb.ToString();
+    }
+
+    private static string RenderSubCommandsStructured(
+        SubCommandEntry[] entries, string? topic, Func<string, bool>? isEnabled, HelpFormat format) {
+        var sb = new StringBuilder();
+        var trimmed = topic?.Trim() ?? string.Empty;
+        var byName = entries.ToDictionary(static e => e.Name, StringComparer.OrdinalIgnoreCase);
+        if (trimmed.Length > 0 && byName.TryGetValue(trimmed, out var one)) {
+            if (format == HelpFormat.Man) {
+                sb.AppendLine(".SH " + EscapeMan(one.Name.ToUpperInvariant()));
+                sb.AppendLine(EscapeMan(one.Description));
+                if (one.IsAlias && one.AliasOf is not null) sb.AppendLine("别名 of: " + EscapeMan(one.AliasOf));
+                if (one.Example is not null) sb.AppendLine(".nf\n" + EscapeMan(one.Example) + "\n.fi");
+            } else {
+                sb.AppendLine("## `" + one.Name + "` — " + one.Description);
+                if (one.IsDeprecated) sb.AppendLine();
+                if (one.IsDeprecated) sb.AppendLine("> 已废弃");
+                if (one.IsAlias && one.AliasOf is not null) sb.AppendLine("别名 of: `" + one.AliasOf + "`");
+                if (one.Example is not null) {
+                    sb.AppendLine();
+                    sb.AppendLine("```");
+                    sb.AppendLine(one.Example);
+                    sb.AppendLine("```");
+                }
+            }
+            return sb.ToString();
+        }
+        var category = trimmed.Length > 0 && entries.Any(e => string.Equals(e.Category, trimmed, StringComparison.OrdinalIgnoreCase))
+            ? trimmed : null;
+        var visible = entries.Where(e => !e.IsAlias && (isEnabled is null || isEnabled(e.Name))).ToArray();
+        if (format == HelpFormat.Man) {
+            sb.AppendLine(".SH COMMANDS");
+            foreach (var e in visible.Where(e => category is null || string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase)))
+                sb.AppendLine(".TP\n.B " + EscapeMan(e.Name) + "\n" + EscapeMan(e.Description));
+        } else {
+            sb.AppendLine(category is null ? "## 子命令分类" : "## " + category);
+            sb.AppendLine();
+            foreach (var e in visible.Where(e => category is null || string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase))) {
+                if (category is null) sb.AppendLine("- **" + e.Category + "**: " + e.Name);
+                else sb.AppendLine("- `" + e.Name + "` — " + e.Description);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string EscapeCell(string text) => text.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
+
+    private static string EscapeMan(string text) => text.Replace("\\", "\\\\").Replace("-", "\\-");
+
+    /// <summary>子命令/环境变量/退出码通用目录条目。</summary>
+    public sealed record SubCommandEntry(
+        string Name, string Description, string Category, string? Example, bool IsAlias, string? AliasOf, bool IsDeprecated);
+
+    /// <summary>旧版 Text 布局兼容目录渲染（与改造前生成器输出逐字一致）。</summary>
+    private sealed class CatalogHelp {
+        private readonly SubCommandEntry[] _entries;
+        private readonly Dictionary<string, SubCommandEntry> _byCommand;
+        private readonly string _defaultCategoriesHint;
+        private readonly string _defaultCategoryHint;
+
+        public CatalogHelp(SubCommandEntry[] entries, string defaultCategoriesHint, string defaultCategoryHint) {
+            _entries = entries;
+            _byCommand = entries.ToDictionary(static e => e.Name, StringComparer.OrdinalIgnoreCase);
+            _defaultCategoriesHint = defaultCategoriesHint;
+            _defaultCategoryHint = defaultCategoryHint;
+        }
+
+        private static bool IsVisible(SubCommandEntry e, Func<string, bool>? isEnabled)
+            => isEnabled is null || isEnabled(e.IsAlias ? (e.AliasOf ?? e.Name) : e.Name);
+
+        public string Categories(Func<string, bool>? isEnabled, string? hint = null) {
+            var sb = new StringBuilder(1024);
+            foreach (var cat in _entries.Where(e => !e.IsAlias && IsVisible(e, isEnabled)).GroupBy(e => e.Category).OrderBy(g => g.Key))
+                sb.AppendLine($"  {cat.Key} ({cat.Count()} 个)");
+            sb.AppendLine();
+            sb.Append(hint ?? _defaultCategoriesHint);
+            return sb.ToString();
+        }
+
+        public string ByCategory(string category, Func<string, bool>? isEnabled, string? hint) {
+            var entries = _entries
+                .Where(e => !e.IsAlias && IsVisible(e, isEnabled) && string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (entries.Count == 0)
+                return $"未知分类: {category}\n\n可用分类:\n{Categories(isEnabled, hint)}";
+            var sb = new StringBuilder(2048);
+            sb.AppendLine($"{category}:");
+            sb.AppendLine();
+            foreach (var e in entries) {
+                var dep = e.IsDeprecated ? " [已废弃]" : "";
+                sb.AppendLine($"  {e.Name,-30} {e.Description}{dep}");
+            }
+            sb.AppendLine();
+            sb.Append(hint ?? _defaultCategoryHint);
+            return sb.ToString();
+        }
+
+        public string ByCommand(string name, Func<string, bool>? isEnabled) {
+            if (!_byCommand.TryGetValue(name, out var entry))
+                return $"未知命令: {name}\n\n可用分类:\n{Categories(isEnabled)}";
+            if (!IsVisible(entry, isEnabled))
+                return $"命令 '{entry.Name}' 未在当前 profile 启用（cli-commands 消费点未声明该节点）\n\n可用分类:\n{Categories(isEnabled)}";
+            var sb = new StringBuilder(512);
+            sb.AppendLine($"{entry.Name} — {entry.Description}");
+            if (entry.IsDeprecated) sb.AppendLine("[已废弃]");
+            if (entry.IsAlias && entry.AliasOf is not null) sb.AppendLine($"别名 of: {entry.AliasOf}");
+            if (entry.Example is not null) {
+                sb.AppendLine();
+                sb.AppendLine("示例:");
+                sb.AppendLine($"  {entry.Example}");
+            }
+            return sb.ToString();
+        }
+
+        public string Help(string topic, Func<string, bool>? isEnabled, string? hint) {
+            var trimmed = topic.Trim();
+            if (_entries.Any(e => string.Equals(e.Category, trimmed, StringComparison.OrdinalIgnoreCase) && IsVisible(e, isEnabled)))
+                return ByCategory(trimmed, isEnabled, hint);
+            return ByCommand(trimmed, isEnabled);
+        }
+    }
+}

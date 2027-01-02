@@ -298,12 +298,18 @@ public static class ApplicationBuilder {
     /// <para>jcc -h examples    → 使用示例</para>
     /// </summary>
     /// <returns>主题命中返回 true；未知主题（含仅给出拼写建议）返回 false，调用方据此设置退出码。</returns>
-    public static bool ShowHelp(string? topic = null) {
-        Cli.TerminalHelper.WriteLine("JoinCode - AI 智能体命令行工具");
-        Cli.TerminalHelper.NewLine();
+    public static bool ShowHelp(string? topic = null) => ShowHelp(topic, HelpFormat.Text);
+
+    /// <summary>显示帮助（指定渲染格式）。</summary>
+    public static bool ShowHelp(string? topic, HelpFormat format) {
+        if (format == HelpFormat.Text) {
+            Cli.TerminalHelper.WriteLine("JoinCode - AI 智能体命令行工具");
+            Cli.TerminalHelper.NewLine();
+        }
 
         if (string.IsNullOrWhiteSpace(topic)) {
-            ShowHelpOverview();
+            if (format == HelpFormat.Text) ShowHelpOverview();
+            else Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderOverview(ProtocolRuntime.Model, format));
             return true;
         }
 
@@ -323,38 +329,49 @@ public static class ApplicationBuilder {
 
         // 其他主题取第一个 word（兼容多参数输入如 "gh pr" → "gh"）
         var firstWord = t.Contains(' ') ? t.AsSpan(0, t.IndexOf(' ')).ToString() : t;
-        return ShowFirstWordTopic(t, firstWord);
+        return ShowFirstWordTopic(t, firstWord, format);
     }
 
-    private static bool ShowFirstWordTopic(string t, string firstWord) {
+    private static bool ShowFirstWordTopic(string t, string firstWord, HelpFormat format) {
         switch (firstWord.ToLowerInvariant()) {
             case "options" or "opt":
-            Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("categorized").Replace("cliarg", "jcc"));
+            if (format == HelpFormat.Text) {
+                Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("categorized").Replace("cliarg", "jcc"));
+            } else {
+                Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderOptions(ProtocolRuntime.Model, format, t.Length > firstWord.Length ? t[firstWord.Length..].Trim() : null));
+            }
             break;
             case "sub" or "subcommand" or "subs":
-            Cli.TerminalHelper.WriteLine("子命令分类:");
-            Cli.TerminalHelper.NewLine();
-            // 帮助文本与节点表同源：profile 里删掉的命令不该继续出现在帮助里
-            // （否则用户看到命令、点进去才被告知「未在当前 profile 启用」，那是两次浪费）。
-            Cli.TerminalHelper.WriteLine(CliSubCommandHelpText.GetCategories(JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral));
+            if (format == HelpFormat.Text) {
+                Cli.TerminalHelper.WriteLine("子命令分类:");
+                Cli.TerminalHelper.NewLine();
+                // 帮助文本与节点表同源：profile 里删掉的命令不该继续出现在帮助里
+                // （否则用户看到命令、点进去才被告知「未在当前 profile 启用」，那是两次浪费）。
+                Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderSubCommands(
+                    ProtocolRuntime.Model, null, JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral, format));
+            } else {
+                Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderSubCommands(
+                    ProtocolRuntime.Model, null, JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral, format));
+            }
             break;
             case "env" or "environment": {
                 var envCategory = t.Length > firstWord.Length ? t[firstWord.Length..].Trim() : null;
-                if (!ShowEnvironmentVariables(envCategory)) return false;
+                if (!ShowEnvironmentVariables(envCategory, format)) return false;
                 break;
             }
             case "exit" or "exitcode" or "exitcodes":
-            ShowExitCodes();
+            ShowExitCodes(format);
             break;
             case "examples" or "ex" or "example":
-            Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("examples"));
+            if (format == HelpFormat.Text) Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("examples"));
+            else Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderExamples(ProtocolRuntime.Model, format));
             break;
             default:
             // 先试整串：分类名可能自带空格（如「CLI 节点」），按第一个词截断会永远查不到。
             // 再试首词：兼容 `-h gh pr` 这种「命令 + 子参数」的写法。
             if (TryShowSlashCommandHelp(t)) break;
-            if (TryShowSubCommandHelp(t)) break;
-            if (TryShowSubCommandHelp(firstWord)) break;
+            if (TryShowSubCommandHelp(t, format)) break;
+            if (TryShowSubCommandHelp(firstWord, format)) break;
             if (TryShowSubCommandSuggestion(t)) return false;
             if (TryShowSubCommandSuggestion(firstWord)) return false;
             Cli.TerminalHelper.WriteLine($"未知主题: {t}");
@@ -430,40 +447,51 @@ public static class ApplicationBuilder {
     /// <summary>
     /// 尝试显示子命令帮助 — 按分类名或命令名查找
     /// </summary>
-    private static bool TryShowSubCommandHelp(string topic) {
-        var help = CliSubCommandHelpText.GetHelp(topic, JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral);
-        if (help.StartsWith("未知")) return false;
+    private static bool TryShowSubCommandHelp(string topic, HelpFormat format = HelpFormat.Text) {
+        var help = ProtocolHelpRenderer.RenderSubCommands(
+            ProtocolRuntime.Model, topic, JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral, format);
+        if (format == HelpFormat.Text && (help.StartsWith("未知命令", StringComparison.Ordinal)
+            || help.StartsWith("未知分类", StringComparison.Ordinal)
+            || help.StartsWith("命令 '", StringComparison.Ordinal))) return false;
+        if (format != HelpFormat.Text && !ProtocolHelpRenderer.SubCommandEntries(ProtocolRuntime.Model)
+                .Any(e => string.Equals(e.Name, topic, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(e.Category, topic, StringComparison.OrdinalIgnoreCase)))
+            return false;
         Cli.TerminalHelper.WriteLine(help);
         return true;
     }
 
     /// <summary>
-    /// 显示环境变量 — 从 JccEnvVar 枚举 + [SubCommandInfo] 特性源码生成
+    /// 显示环境变量 — 从协议模型的 envVars 投影（JccEnvVar 枚举与帮助同源）。
     /// </summary>
     /// <param name="category">可选分类名；为空时列分类总览。</param>
+    /// <param name="format">帮助渲染格式。</param>
     /// <returns>分类存在（或未指定分类）返回 true；未知分类返回 false，让 `-h env 未知` 以非 0 退出。</returns>
-    private static bool ShowEnvironmentVariables(string? category = null) {
+    private static bool ShowEnvironmentVariables(string? category = null, HelpFormat format = HelpFormat.Text) {
         var hint = "用 jcc -h env <分类> 查看该分类的环境变量";
         if (!string.IsNullOrWhiteSpace(category)) {
-            var text = JccEnvVarHelpText.GetByCategory(category, hint: hint);
+            var text = ProtocolHelpRenderer.RenderEnvVars(ProtocolRuntime.Model, category, hint, format);
             Cli.TerminalHelper.WriteLine(text);
-            // 生成器对未知分类返回「未知分类: …」整段；它没有 TryGet 形态，只能按首行判定。
-            return !text.StartsWith("未知分类", StringComparison.Ordinal);
+            if (format == HelpFormat.Text)
+                return !text.StartsWith("未知分类", StringComparison.Ordinal);
+            return ProtocolRuntime.Model.EnvVars.Any(e => string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase));
         }
-        Cli.TerminalHelper.WriteLine("环境变量:");
-        Cli.TerminalHelper.NewLine();
-        Cli.TerminalHelper.WriteLine(JccEnvVarHelpText.GetCategories(hint: hint));
+        if (format == HelpFormat.Text) {
+            Cli.TerminalHelper.WriteLine("环境变量:");
+            Cli.TerminalHelper.NewLine();
+        }
+        Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderEnvVars(ProtocolRuntime.Model, null, hint, format));
         return true;
     }
 
     /// <summary>
-    /// 显示退出码 — 从 JccExitCode 枚举 + [SubCommandInfo] 特性源码生成
+    /// 显示退出码 — 从协议模型的 exitCodes 投影（JccExitCode 枚举与帮助同源）。
     /// </summary>
-    private static void ShowExitCodes() {
-        Cli.TerminalHelper.WriteLine(JccExitCodeHelpText.GetByCategory(
-            "退出码",
-            hint: "退出码用于脚本判断：0=成功，非 0 按上方含义处理；"
-                + "上表为 Windows/.NET 完整值，bash/sh 等 POSIX shell 只保留低 8 位（如 1234→210、1240→216）"));
+    private static void ShowExitCodes(HelpFormat format = HelpFormat.Text) {
+        Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderExitCodes(
+            ProtocolRuntime.Model, "退出码",
+            "退出码用于脚本判断：0=成功，非 0 按上方含义处理；"
+                + "上表为 Windows/.NET 完整值，bash/sh 等 POSIX shell 只保留低 8 位（如 1234→210、1240→216）", format));
     }
 
     /// <summary>

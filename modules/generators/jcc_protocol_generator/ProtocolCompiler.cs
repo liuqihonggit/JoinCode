@@ -24,9 +24,12 @@ internal sealed class ProtocolCompilation {
 /// </summary>
 internal sealed class ProtocolCompiler {
     private static readonly string[] ValueKinds = { "String", "Int", "Bool", "Float", "Enum", "ObjectRef" };
-    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry" };
+    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "exitCodes", "envVars" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
-    private static readonly string[] CommandKeys = { "name", "summary", "description", "parameters", "subCommands", "constraints", "examples" };
+    private static readonly string[] CommandKeys = { "id", "name", "summary", "description", "category", "selfHelp", "deprecated", "aliases", "parameters", "subCommands", "constraints", "examples" };
+    private static readonly string[] AliasKeys = { "id", "name", "summary" };
+    private static readonly string[] ExitCodeKeys = { "id", "value", "summary", "category" };
+    private static readonly string[] EnvVarKeys = { "id", "name", "summary", "category" };
     private static readonly string[] ParameterKeys = { "name", "shortName", "type", "required", "repeatable", "defaultValue", "enumValues", "summary", "description", "dynamicSource", "isObjectRef", "objectTypeId", "id", "category", "riskLevel", "envVar", "example", "aliasOf", "aliasValue", "isNegation", "early" };
     private static readonly string[] DynamicKeys = { "command", "args", "parser", "timeoutMs", "objectTypeId" };
     private static readonly string[] ConstraintKeys = { "kind", "parameters" };
@@ -75,6 +78,8 @@ internal sealed class ProtocolCompiler {
         ValidateRegistry();
         ValidateExe();
         ValidateRoot();
+        ValidateExitCodes();
+        ValidateEnvVars();
         ValidateCodingMap();
         if (_diags.Count > 0)
             return null;
@@ -198,6 +203,12 @@ internal sealed class ProtocolCompiler {
         var commandName = Text(map, "name", where, true);
         Text(map, "summary", where, true);
         Text(map, "description", where, false);
+        var commandId = Text(map, "id", where, false);
+        if (commandId != null && !IsIdentifier(commandId))
+            Report("JCCP005", LineOf(map, "id"), where + ".id 必须为字母开头的标识符: '" + commandId + "'");
+        Text(map, "category", where, false);
+        Flag(map, "selfHelp", where, false, false);
+        Flag(map, "deprecated", where, false, false);
 
         var parameterNames = new HashSet<string>(StringComparer.Ordinal);
         var parameters = Items(map, "parameters", where, false);
@@ -229,6 +240,27 @@ internal sealed class ProtocolCompiler {
                     Report("JCCP008", LineOf(childMap, "name"), where + " 子命令重名: " + childName);
                 var childWhere = childName == null ? where + ".subCommands[]" : where + "." + childName;
                 ValidateCommand(childMap, childWhere);
+                var aliases = Items(childMap, "aliases", childWhere, false);
+                if (aliases != null) {
+                    var seenAliasIds = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var aliasItem in aliases) {
+                        var aliasMap = aliasItem as YamlMapping;
+                        if (aliasMap == null) {
+                            Report("JCCP003", aliasItem.Line, childWhere + ".aliases 元素必须是映射");
+                            continue;
+                        }
+                        CheckKeys(aliasMap, childWhere + ".aliases[]", AliasKeys);
+                        var aliasId = Text(aliasMap, "id", childWhere + ".aliases[]", true);
+                        if (aliasId != null && !IsIdentifier(aliasId))
+                            Report("JCCP005", LineOf(aliasMap, "id"), childWhere + ".aliases[].id 必须为字母开头的标识符: '" + aliasId + "'");
+                        if (aliasId != null && !seenAliasIds.Add(aliasId))
+                            Report("JCCP008", LineOf(aliasMap, "id"), childWhere + " 别名 id 重复: " + aliasId);
+                        var aliasName = Text(aliasMap, "name", childWhere + ".aliases[]", true);
+                        if (aliasName != null && !childNames.Add(aliasName))
+                            Report("JCCP008", LineOf(aliasMap, "name"), where + " 子命令/别名重名: " + aliasName);
+                        Text(aliasMap, "summary", childWhere + ".aliases[]", true);
+                    }
+                }
             }
         }
 
@@ -331,6 +363,73 @@ internal sealed class ProtocolCompiler {
             Report("JCCP006", LineOf(map, "objectTypeId"), ctx + ".objectTypeId 未在 registry 声明: " + objectTypeId);
         if (parser == "objectIds" && objectTypeId == null)
             Report("JCCP002", map.Line, ctx + " parser=objectIds 必须提供 objectTypeId");
+    }
+
+    private void ValidateExitCodes() {
+        var items = Items(_doc, "exitCodes", "顶层", false);
+        if (items == null)
+            return;
+        var seenValues = new HashSet<int>();
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items) {
+            var map = item as YamlMapping;
+            if (map == null) {
+                Report("JCCP003", item.Line, "exitCodes 元素必须是映射");
+                continue;
+            }
+            CheckKeys(map, "exitCodes[]", ExitCodeKeys);
+            var id = Text(map, "id", "exitCodes[]", true);
+            if (id != null && !IsIdentifier(id))
+                Report("JCCP005", LineOf(map, "id"), "exitCodes[].id 必须为字母开头的标识符: '" + id + "'");
+            if (id != null && !seenIds.Add(id))
+                Report("JCCP008", LineOf(map, "id"), "exitCodes.id 重复: " + id);
+            var value = Integer(map, "value", "exitCodes[]", true, 0);
+            if (value < 0)
+                Report("JCCP005", LineOf(map, "value"), "exitCodes[].value 必须是非负整数");
+            if (!seenValues.Add(value))
+                Report("JCCP008", LineOf(map, "value"), "exitCodes.value 重复: " + value);
+            Text(map, "summary", "exitCodes[]", true);
+            Text(map, "category", "exitCodes[]", false);
+        }
+    }
+
+    private void ValidateEnvVars() {
+        var items = Items(_doc, "envVars", "顶层", false);
+        if (items == null)
+            return;
+        var seenNames = new HashSet<string>(StringComparer.Ordinal);
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items) {
+            var map = item as YamlMapping;
+            if (map == null) {
+                Report("JCCP003", item.Line, "envVars 元素必须是映射");
+                continue;
+            }
+            CheckKeys(map, "envVars[]", EnvVarKeys);
+            var id = Text(map, "id", "envVars[]", true);
+            if (id != null && !IsIdentifier(id))
+                Report("JCCP005", LineOf(map, "id"), "envVars[].id 必须为字母开头的标识符: '" + id + "'");
+            if (id != null && !seenIds.Add(id))
+                Report("JCCP008", LineOf(map, "id"), "envVars.id 重复: " + id);
+            var name = Text(map, "name", "envVars[]", true);
+            if (name != null && !IsEnvVarName(name))
+                Report("JCCP005", LineOf(map, "name"), "envVars[].name 必须是大写环境变量名: '" + name + "'");
+            if (name != null && !seenNames.Add(name))
+                Report("JCCP008", LineOf(map, "name"), "envVars.name 重复: " + name);
+            Text(map, "summary", "envVars[]", false);
+            Text(map, "category", "envVars[]", false);
+        }
+    }
+
+    private static bool IsEnvVarName(string text) {
+        if (text.Length == 0)
+            return false;
+        for (var i = 0; i < text.Length; i++) {
+            var c = text[i];
+            var ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+            if (!ok) return false;
+        }
+        return true;
     }
 
     private void ValidateCodingMap() {

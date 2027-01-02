@@ -69,6 +69,16 @@ def load_flag_names() -> dict[str, list[str]]:
     return result
 
 
+def load_protocol_env_vars() -> dict[str, str]:
+    """从 resources/protocol/jcc.yaml 读取 envVars：{枚举成员 id: 环境变量名}。"""
+    data = yaml.safe_load(CLI_PROTOCOL_PATH.read_text(encoding="utf-8")) or {}
+    mapping: dict[str, str] = {}
+    for item in data.get("envVars") or []:
+        if isinstance(item, dict) and item.get("id") and item.get("name"):
+            mapping[str(item["id"])] = str(item["name"])
+    return mapping
+
+
 def load_cli_options(flags: dict[str, list[str]],
                      parser: dict[str, list[str]] | None = None) -> tuple[list[dict], list[tuple[str, list[str], list[str]]]]:
     """读取 jcc.yaml 的 root.parameters（跳过 early: true 的协议入口参数），并用生成器分派表校准实际接受的 token。"""
@@ -113,13 +123,7 @@ def load_env_vars() -> dict[str, list[str]]:
     literal = re.compile(r'GetEnvironmentVariable\(\s*"([A-Z][A-Z0-9_]+)"')
     const_def = re.compile(r'const string (\w+)\s*=\s*"([A-Z][A-Z0-9_]+)"')
     enum_def = re.compile(r'\[EnumValue\("([^"]+)"\)\](?:\s*\[[^\]]*\])?\s*(\w+),', re.MULTILINE)
-    enum_map: dict[str, str] = {}
-    enum_path = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
-    try:
-        for value, member in enum_def.findall(enum_path.read_text(encoding="utf-8", errors="replace")):
-            enum_map[member] = value
-    except OSError:
-        enum_map = {}
+    enum_map: dict[str, str] = load_protocol_env_vars()
     consts: dict[str, str] = {}
     # 必须排序：glob 返回的是文件系统枚举顺序（Windows NTFS 与 Linux ext4 不同），
     # 而常量表是「边扫边建」的——A 文件里的 GetEnvironmentVariable(常量) 能否解析
@@ -308,15 +312,15 @@ def render_env(env: dict[str, list[str]], catalog: dict[str, dict[str, str]]) ->
 
 
 APPDATA_PATHS = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/AppDataPaths.cs"
-ENVVAR_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
+ENVVAR_YAML_PATH = REPO_ROOT / "resources/protocol/jcc.yaml"
 SETTINGS_LOADER = REPO_ROOT / "modules/guard/guard_configuration/core/loading/core/SettingsLoader.cs"
 ENV_CONST_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/cli_ansi/JccEnvVarConst.cs"
 
 
 def load_env_const_values() -> dict[str, str]:
-    """JccEnvVar 枚举成员 → 真实变量名（[EnumValue]）；含手写常量表兜底。"""
-    mapping: dict[str, str] = {}
-    for path in (ENVVAR_PATH, ENV_CONST_PATH):
+    """JccEnvVar 枚举成员 → 真实变量名（来自协议 YAML）；含手写常量表兜底。"""
+    mapping: dict[str, str] = load_protocol_env_vars()
+    for path in (ENV_CONST_PATH,):
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")

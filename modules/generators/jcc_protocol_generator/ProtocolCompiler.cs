@@ -24,8 +24,9 @@ internal sealed class ProtocolCompilation {
 /// </summary>
 internal sealed class ProtocolCompiler {
     private static readonly string[] ValueKinds = { "String", "Int", "Bool", "Float", "Enum", "ObjectRef" };
-    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "exitCodes", "envVars" };
+    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "discovery", "exitCodes", "envVars" };
     private static readonly string[] CompletionKeys = { "allowedCommands", "defaultTimeoutMs" };
+    private static readonly string[] DiscoveryKeys = { "exes" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
     private static readonly string[] CommandKeys = { "id", "name", "summary", "description", "category", "selfHelp", "deprecated", "aliases", "parameters", "subCommands", "constraints", "examples" };
     private static readonly string[] AliasKeys = { "id", "name", "summary" };
@@ -83,6 +84,7 @@ internal sealed class ProtocolCompiler {
         ValidateExe();
         ValidateRoot();
         ValidateCompletion();
+        ValidateDiscovery();
         ValidateExitCodes();
         ValidateEnvVars();
         ValidateCodingMap();
@@ -479,6 +481,27 @@ internal sealed class ProtocolCompiler {
             if (!ok) return false;
         }
         return true;
+    }
+
+    private void ValidateDiscovery() {
+        var node = Find(_doc, "discovery");
+        if (node == null)
+            return;
+        if (node is not YamlMapping map) {
+            Report("JCCP003", node.Line, "discovery 必须是映射");
+            return;
+        }
+        CheckKeys(map, "discovery", DiscoveryKeys);
+        var exes = TextItems(map, "exes", "discovery", false, false);
+        if (exes == null)
+            return;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var exe in exes) {
+            if (!IsLowerKebab(exe))
+                Report("JCCP005", LineOf(map, "exes"), "discovery.exes 必须为小写 kebab 名: '" + exe + "'");
+            else if (!seen.Add(exe))
+                Report("JCCP008", LineOf(map, "exes"), "discovery.exes 重复: " + exe);
+        }
     }
 
     private void ValidateCodingMap() {

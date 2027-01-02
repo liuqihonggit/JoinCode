@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Http;
 global using JoinCode.Abstractions.Interfaces;
+global using JoinCode.Abstractions.Protocol;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Values;
 global using Microsoft.Extensions.Logging;

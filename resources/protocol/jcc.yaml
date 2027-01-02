@@ -23,6 +23,18 @@ root:
       type: Int
       early: true
       summary: "配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）"
+    - name: "--jcc-protocol-version"
+      type: String
+      early: true
+      summary: "请求的协议版本（--jcc-schema 使用；高于当前支持时降级并向 stderr 输出警告）"
+    - name: "--jcc-exes"
+      type: Bool
+      early: true
+      summary: "枚举同目录已接入协议的兄弟 exe（跨 exe 发现）"
+    - name: "--exe"
+      type: String
+      early: true
+      summary: "目标 exe 名（配合 --jcc-complete 跨 exe 补全）"
     - name: "--jcc-complete"
       type: Bool
       early: true
@@ -496,6 +508,8 @@ root:
 completion:
   allowedCommands: [jcc]
   defaultTimeoutMs: 2000
+discovery:
+  exes: [jcc-update, jcchub, jccperception, jcc-sandbox, jcc-gh, jcc-rg]
 exitCodes:
   - id: Success
     value: 0

@@ -32,9 +32,10 @@
     <ProjectReference Include="$(RepoRoot)modules/services/perception_daemon/PerceptionDaemon.csproj" ReferenceOutputAssembly="false" />
     <!-- 自更新器 jcc-update.exe（ADR 0254）：独立进程，仅参与构建，不引用其程序集。 -->
     <ProjectReference Include="$(RepoRoot)modules/apps/updater/JccUpdate.csproj" ReferenceOutputAssembly="false" />
-    <!-- jcc-gh / jcc-rg 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
+    <!-- jcc-gh / jcc-rg / jcc-sandbox 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
     <ProjectReference Include="$(RepoRoot)modules/tools/gh/gh.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/tools/rg/rg.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/services/sandbox_satellite/SandboxSatellite.csproj" ReferenceOutputAssembly="false" />
 </ItemGroup>
 
   <ItemGroup>
@@ -220,6 +221,52 @@
           DestinationFolder="$(TargetDir)"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(JccRgSupportFiles)"
+          DestinationFolder="$(TargetDir)"
+          Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyJccUpdaterRuntimeFiles" AfterTargets="Build">
+    <MSBuild Projects="$(RepoRoot)modules/apps/updater/JccUpdate.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccUpdaterTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccUpdaterOutputDir>@(JccUpdaterTargetPath->'%(RootDir)%(Directory)')</JccUpdaterOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccUpdaterRuntimeFiles Include="$(JccUpdaterOutputDir)jcc-update.*" />
+      <JccUpdaterSupportFiles Include="$(JccUpdaterOutputDir)*.dll"
+                               Exclude="$(JccUpdaterOutputDir)jcc-update.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccUpdaterRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccUpdaterSupportFiles)"
+          DestinationFolder="$(TargetDir)"
+          Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyJccSandboxRuntimeFiles" AfterTargets="Build">
+    <MSBuild Projects="$(RepoRoot)modules/services/sandbox_satellite/SandboxSatellite.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccSandboxTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccSandboxOutputDir>@(JccSandboxTargetPath->'%(RootDir)%(Directory)')</JccSandboxOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccSandboxRuntimeFiles Include="$(JccSandboxOutputDir)jcc-sandbox.*" />
+      <JccSandboxSupportFiles Include="$(JccSandboxOutputDir)*.dll"
+                               Exclude="$(JccSandboxOutputDir)jcc-sandbox.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccSandboxRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccSandboxSupportFiles)"
           DestinationFolder="$(TargetDir)"
           Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />

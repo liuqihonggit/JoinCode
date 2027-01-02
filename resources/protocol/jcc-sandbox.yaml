@@ -1,0 +1,18 @@
+# jcc-sandbox 的唯一真相（ADR 0271 / TASK422 P7）
+protocolVersion: "1.1"
+exe:
+  name: jcc-sandbox
+  version: 1.0.0
+  summary: JoinCode 沙箱卫星进程 — 在隔离环境中执行高风险命令（stdin/stdout NDJSON 通信）
+  capabilities: [schema]
+root:
+  name: jcc-sandbox
+  summary: JoinCode 沙箱卫星进程根命令
+  examples:
+    - description: "启动沙箱卫星进程（由主进程经 NDJSON 通信驱动）"
+      commandLine: "jcc-sandbox"
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

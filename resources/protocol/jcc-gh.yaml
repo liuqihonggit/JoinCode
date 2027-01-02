@@ -1,0 +1,226 @@
+# jcc-gh 的唯一真相（ADR 0271 / TASK422 P7）
+protocolVersion: "1.1"
+exe:
+  name: jcc-gh
+  version: 1.0.0
+  summary: JoinCode GitHub CLI 独立卫星工具（gh 风格分组命令）
+  capabilities: [schema]
+root:
+  name: jcc-gh
+  summary: JoinCode GitHub 工具根命令
+  parameters:
+    - name: "--json"
+      type: Bool
+      summary: "输出 JSON"
+    - name: "--no-cache"
+      type: Bool
+      summary: "跳过本地缓存"
+    - name: "--version"
+      type: Bool
+      summary: "输出版本与用法提示"
+    - name: "--call-tool"
+      type: String
+      summary: "按工具名直调（内部节点用）"
+  subCommands:
+    - name: pr
+      id: Pr
+      summary: "GitHub pr 分组命令"
+      examples:
+        - description: "查看 pr 分组帮助"
+          commandLine: "jcc-gh pr --help"
+    - name: issue
+      id: Issue
+      summary: "GitHub issue 分组命令"
+      examples:
+        - description: "查看 issue 分组帮助"
+          commandLine: "jcc-gh issue --help"
+    - name: repo
+      id: Repo
+      summary: "GitHub repo 分组命令"
+      examples:
+        - description: "查看 repo 分组帮助"
+          commandLine: "jcc-gh repo --help"
+    - name: release
+      id: Release
+      summary: "GitHub release 分组命令"
+      examples:
+        - description: "查看 release 分组帮助"
+          commandLine: "jcc-gh release --help"
+    - name: run
+      id: Run
+      summary: "GitHub run 分组命令"
+      examples:
+        - description: "查看 run 分组帮助"
+          commandLine: "jcc-gh run --help"
+    - name: branch
+      id: Branch
+      summary: "GitHub branch 分组命令"
+      examples:
+        - description: "查看 branch 分组帮助"
+          commandLine: "jcc-gh branch --help"
+    - name: api
+      id: Api
+      summary: "GitHub api 分组命令"
+      examples:
+        - description: "查看 api 分组帮助"
+          commandLine: "jcc-gh api --help"
+    - name: label
+      id: Label
+      summary: "GitHub label 分组命令"
+      examples:
+        - description: "查看 label 分组帮助"
+          commandLine: "jcc-gh label --help"
+    - name: search
+      id: Search
+      summary: "GitHub search 分组命令"
+      examples:
+        - description: "查看 search 分组帮助"
+          commandLine: "jcc-gh search --help"
+    - name: workflow
+      id: Workflow
+      summary: "GitHub workflow 分组命令"
+      examples:
+        - description: "查看 workflow 分组帮助"
+          commandLine: "jcc-gh workflow --help"
+    - name: auth
+      id: Auth
+      summary: "GitHub auth 分组命令"
+      examples:
+        - description: "查看 auth 分组帮助"
+          commandLine: "jcc-gh auth --help"
+    - name: config
+      id: Config
+      summary: "GitHub config 分组命令"
+      examples:
+        - description: "查看 config 分组帮助"
+          commandLine: "jcc-gh config --help"
+    - name: gist
+      id: Gist
+      summary: "GitHub gist 分组命令"
+      examples:
+        - description: "查看 gist 分组帮助"
+          commandLine: "jcc-gh gist --help"
+    - name: org
+      id: Org
+      summary: "GitHub org 分组命令"
+      examples:
+        - description: "查看 org 分组帮助"
+          commandLine: "jcc-gh org --help"
+    - name: ssh-key
+      id: SshKey
+      summary: "GitHub ssh-key 分组命令"
+      examples:
+        - description: "查看 ssh-key 分组帮助"
+          commandLine: "jcc-gh ssh-key --help"
+    - name: gpg-key
+      id: GpgKey
+      summary: "GitHub gpg-key 分组命令"
+      examples:
+        - description: "查看 gpg-key 分组帮助"
+          commandLine: "jcc-gh gpg-key --help"
+    - name: secret
+      id: Secret
+      summary: "GitHub secret 分组命令"
+      examples:
+        - description: "查看 secret 分组帮助"
+          commandLine: "jcc-gh secret --help"
+    - name: variable
+      id: Variable
+      summary: "GitHub variable 分组命令"
+      examples:
+        - description: "查看 variable 分组帮助"
+          commandLine: "jcc-gh variable --help"
+    - name: cache
+      id: Cache
+      summary: "GitHub cache 分组命令"
+      examples:
+        - description: "查看 cache 分组帮助"
+          commandLine: "jcc-gh cache --help"
+    - name: ruleset
+      id: Ruleset
+      summary: "GitHub ruleset 分组命令"
+      examples:
+        - description: "查看 ruleset 分组帮助"
+          commandLine: "jcc-gh ruleset --help"
+    - name: codespace
+      id: Codespace
+      summary: "GitHub codespace 分组命令"
+      examples:
+        - description: "查看 codespace 分组帮助"
+          commandLine: "jcc-gh codespace --help"
+    - name: discussion
+      id: Discussion
+      summary: "GitHub discussion 分组命令"
+      examples:
+        - description: "查看 discussion 分组帮助"
+          commandLine: "jcc-gh discussion --help"
+    - name: project
+      id: Project
+      summary: "GitHub project 分组命令"
+      examples:
+        - description: "查看 project 分组帮助"
+          commandLine: "jcc-gh project --help"
+    - name: alias
+      id: Alias
+      summary: "GitHub alias 分组命令"
+      examples:
+        - description: "查看 alias 分组帮助"
+          commandLine: "jcc-gh alias --help"
+    - name: extension
+      id: Extension
+      summary: "GitHub extension 分组命令"
+      examples:
+        - description: "查看 extension 分组帮助"
+          commandLine: "jcc-gh extension --help"
+    - name: browse
+      id: Browse
+      summary: "GitHub browse 分组命令"
+      examples:
+        - description: "查看 browse 分组帮助"
+          commandLine: "jcc-gh browse --help"
+    - name: status
+      id: Status
+      summary: "GitHub status 分组命令"
+      examples:
+        - description: "查看 status 分组帮助"
+          commandLine: "jcc-gh status --help"
+    - name: licenses
+      id: Licenses
+      summary: "GitHub licenses 分组命令"
+      examples:
+        - description: "查看 licenses 分组帮助"
+          commandLine: "jcc-gh licenses --help"
+    - name: milestone
+      id: Milestone
+      summary: "GitHub milestone 分组命令"
+      examples:
+        - description: "查看 milestone 分组帮助"
+          commandLine: "jcc-gh milestone --help"
+    - name: notification
+      id: Notification
+      summary: "GitHub notification 分组命令"
+      examples:
+        - description: "查看 notification 分组帮助"
+          commandLine: "jcc-gh notification --help"
+    - name: team
+      id: Team
+      summary: "GitHub team 分组命令"
+      examples:
+        - description: "查看 team 分组帮助"
+          commandLine: "jcc-gh team --help"
+    - name: collaborator
+      id: Collaborator
+      summary: "GitHub collaborator 分组命令"
+      examples:
+        - description: "查看 collaborator 分组帮助"
+          commandLine: "jcc-gh collaborator --help"
+  examples:
+    - description: "查看 pr 分组帮助"
+      commandLine: "jcc-gh pr --help"
+    - description: "只读列出 issue（JSON 输出）"
+      commandLine: "jcc-gh issue list --repo owner/name --json"
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

@@ -111,6 +111,8 @@ partial class Program {
         JoinCode.Abstractions.Shell.CommandTerminal.SetConsole(new CliCommandConsole());
         // JCC 统一协议入口（ADR 0271 / TASK422）：早于参数解析与子命令路由拦截 --jcc-schema
         if (App.Protocol.ProtocolCommand.TryHandle(args, out var protocolExitCode)) return protocolExitCode;
+        var discoveryExitCode = await App.Protocol.ProtocolDiscoveryCommand.TryHandleAsync(args).ConfigureAwait(false);
+        if (discoveryExitCode is { } discoveryCode) return discoveryCode;
         var completionExitCode = await App.Protocol.ProtocolCompletionCommand.TryHandleAsync(args).ConfigureAwait(false);
         if (completionExitCode is { } completionCode) return completionCode;
         if (App.Protocol.ProtocolConfigCommand.TryHandle(args, out var configExitCode)) return configExitCode;

@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1–P6 已实现并通过真机验收；P4 补全消费点 TUI 留 P7；P7 待施工，暂不开 PR）
+- 状态：施工完成（P1–P7 已实现并通过验收；P4 补全消费点 TUI `/config` 键候选已由 P7 接入 codingMap；暂不开 PR，本地分期提交）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -25,10 +25,10 @@
 | **P1** | 协议基建 + `--jcc-schema` | L0 契约程序集、YAML→内嵌 JSON 生成器与校验、运行时投影（`--path`/`--depth`）、jcc 接线、分级开关、单测、本总账 + ADR 0271 | `jcc --jcc-schema` 输出合法 JSON；`--path`/`--depth` 生效；非法 YAML 编译失败且诊断带行号；关→开二值真机通过；全仓编译通过 |
 | **P2** | 全局参数单一真相（**已完成**） | `CliArg` 39 个参数已迁入 `jcc.yaml`（`root.parameters`，加 `early: true` 的 3 个协议入口参数）；`CliOptionGenerator` 在带 `jcc.yaml` 的项目里改从 YAML 生成 `CliArg` 枚举/解析器/帮助/Schema/常量；`CliArg.cs` 的 39 条 `[CliOption]` 声明已随文件归档清零（子命令参数特性留 P3）；jcc 内部读取点改用生成的 `CliArgCliOptionConstants.*LongName` | 改 YAML 某项摘要 → `-h options` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析行为与改造前逐字一致；AOT 通过（结果见 §5.2） |
 | **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器（**已完成**） | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役（结果见 §5.3） |
-| **P4** | 补全：`--jcc-complete` + JCC 消费（**核心已完成**，TUI 消费点留 P7） | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；`--jcc-complete --path --partial` 返回候选；JCC TUI/CLI 补全改走协议（CLI 入口已完成，TUI Tab 接入留 P7） | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议（见 §5.4） |
+| **P4** | 补全：`--jcc-complete` + JCC 消费（**已完成**） | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；`--jcc-complete --path --partial` 返回候选；JCC TUI/CLI 补全改走协议（CLI 入口 P4 完成；TUI `/config` 参数 Tab 候选键由 P7 接入 codingMap，见 §5.4/§5.7） | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI `/config` 键候选与 codingMap 同源 |
 | **P5** | 配置空间 codingMap + `--jcc-config`（**已完成**） | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands`/`relatedConfigKeys`；`-h config` 与 `--jcc-config` 同源 | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致（见 §5.5） |
 | **P6** | 对象空间 registry + `--jcc-object`（**已完成**） | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析（结果见 §5.6） |
-| **P7** | 其余 exe 接入 + 版本协商 | `jcc` 之外各 exe（范围见 §7 Q1）各自 `jcc.yaml` + 入口一行；`protocolVersion` 协商与降级；JCC 跨 exe 发现与补全 | 每个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令 |
+| **P7** | 其余 exe 接入 + 版本协商（**已完成**） | `jcc` 之外 6 个生产 exe（`jcc-update`/`jcchub`/`jccperception`/`jcc-sandbox`/`jcc-gh`/`jcc-rg`）各自 `resources/protocol/<exe>.yaml` + Program 一行共享 `ProtocolEntry`；`--jcc-protocol-version` 协商与高版本降级；jcc `--jcc-exes` 枚举与 `--jcc-complete --exe <name>` 跨 exe 补全；TUI `/config` 候选键并入 codingMap | 7 个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令（结果见 §5.7） |
 
 ## 3. 单一真相数据流
 
@@ -376,18 +376,58 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 
 ### 边界（后续期处理）
 
-- JCC TUI Tab 补全与 subcommand 级参数迁移留 P7；`protocol-objects.json` 当前位于用户目录，跨 exe 归属与发现留 P7。
+- TUI `/config` 参数 Tab 候选键已在 P7 接入 `codingMap`；其余 slash 参数（模型/MCP/插件/顾问）仍来自引擎服务投影，不在本总账命令协议范围。
 - `--jcc-config --set current.session=<id>` 目前只做非空文本写入，不校验 objectId 存在性或类型（P5 边界延续）；读取和补全已按对象空间校验。
 - registry `typeId` 需能映射到既有 `ObjectType` 枚举名才能创建（当前 `session`→`Session`、`plan`→`Plan`）；新增类型需同步枚举映射。
 - 对象存储为单一追加文件，`Hydrate` 对已注册 ObjectId 跳过；删除/更新对象操作暂未开放（registry operations 目前仅 list/get/create）。
 
+## 5.7 P7 其余 exe 接入 + 版本协商 + 跨 exe 发现与补全（已完成，2027-01-03）
+
+### 实现
+
+- **共享入口 `ProtocolEntry`**：L0 新增 `ProtocolEntry.TryHandle(args, protocolText, out exitCode)`，统一处理 `--jcc-schema`、`--path`、`--depth`、`--jcc-protocol-version`（含 `JccProtocol`/`JccProtocolSchema` 总/子开关门禁），jcc `ProtocolCommand` 改为薄封装直接委托，开关关闭时返回 false 落回原路径。
+- **版本协商**：L0 新增 `ProtocolNegotiation`（`Negotiate(supported, requested)`）：请求版本高于当前支持版本（如请求 2.0 对 1.1）时降级为当前支持版本并在 stderr 输出一行警告，stdout 仍输出合法协议 JSON（exit 0）；请求等于或低于当前版本直接使用当前版本；非法版本格式（如 `abc`/`2..0`）exit 3 并报 `--jcc-protocol-version 版本格式非法: ...`。
+- **其余 6 个生产 exe 接入**：新增各自唯一真相 YAML `resources/protocol/jcc-update.yaml`、`jcchub.yaml`、`jccperception.yaml`、`jcc-sandbox.yaml`、`jcc-gh.yaml`（32 个 GitHub 分组子命令）、`jcc-rg.yaml`（搜索参数与示例），均声明 `protocolVersion: "1.1"`、`exe`、`root`、`codingMap`、`registry`；对应 csproj 加 `Abstractions.Protocol` 条件引用 + `JccProtocol.Generator` 分析器 + 各自 YAML 的 `AdditionalFiles`；各 exe 的 Program `Main` 第一行统一为 `if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode)) return protocolExitCode;`。生成器 `IsProtocolFile` 改为接受 `jcc.yaml` 或 `resources/protocol/` 下的协议 YAML。
+- **跨 exe 发现**：协议模型新增可选顶层 `discovery: { exes: [...] }`（`DiscoveryPolicy.Exes`），`ProtocolCompiler` 新增 `ValidateDiscovery`（仅允许 `exes`、必须为小写 kebab、去重，错误 JCCP003/JCCP005/JCCP008 带行号）；`jcc.yaml` 声明 `discovery.exes: [jcc-update, jcchub, jccperception, jcc-sandbox, jcc-gh, jcc-rg]`。L0 新增 `ProtocolDiscovery.cs`（`PeerExeView`/`DiscoveryListView`/`ProtocolDiscoveryProjector`，线名 `protocolVersion`/`version`/`path`/`commands`/`available`/`error`）；CLI 新增 `ProtocolDiscoveryRunner`（仅探测 `discovery.exes` 声明的同目录兄弟 exe，无 shell 执行 `--jcc-schema`，2500ms 超时强杀，非 0/解析失败/缺失降级为 `available=false` 项不抛错）与 `ProtocolDiscoveryCommand`（`--jcc-exes`，失败降级不影响宿主）。
+- **跨 exe 补全**：`ProtocolCompletionCommand` 新增 `--exe <name>`：未指定或等于 `jcc` 时走宿主协议；指定兄弟 exe 时经 `ProtocolDiscoveryRunner.LoadPeerProtocolAsync` 加载其协议后调用同一 `ProtocolCompletion.CompleteAsync`（只读目标协议静态命令/参数，目标不可用/未声明时 stderr 一行提示 + exit 0 空候选降级）。`jcc.yaml` 根部 early 参数新增 `--jcc-protocol-version`/`--jcc-exes`/`--exe`。
+- **TUI 消费点**：`NativeTui.Host` 引用 `Abstractions.Protocol` + JCC 协议生成器（同一份 `jcc.yaml` 的 `AdditionalFiles`），`ArgumentCompletionAssembly.LoadConfigKeys` 把 `CodingMap.Entries` 的键并入 `/config` 参数 Tab 候选（与 `ConfigKeyRegistry` 求并集，保持原有候选不丢失），改 YAML codingMap 一处即进入 TUI Tab 候选集合。
+- **构建复制**：`JoinCode.csproj` 新增 `jcc-sandbox` 项目引用（`ReferenceOutputAssembly=false`）与 `CopyJccUpdaterRuntimeFiles` / `CopyJccSandboxRuntimeFiles` 两个 AfterBuild 复制目标，使开发输出目录 `artifacts/bin/JoinCode/Debug/net10.0/` 具备全部 6 个可探测的兄弟 exe 运行时文件（此前只有 exe 无 dll）。
+- **开关**：新增 `JccProtocolPeer`（`JCC_UNIFIED_PROTOCOL_PEER`，默认 true，fail_safe true，parent `JccProtocol`，门面 `JccFeatureFlags.JccProtocolPeerEnabled`）保护 `--jcc-exes` 与 `--jcc-complete --exe`；兄弟 exe 的 `--jcc-schema` 复用 `JccProtocol`/`JccProtocolSchema`。
+
+### 验收
+
+- **7 个 exe 的 `--jcc-schema`**：`artifacts/bin/JoinCode/Debug/net10.0/` 下 `jcc` 与 `jcc-update`（exit 0，2286 字节）、`jcchub`（exit 0，1124 字节）、`jccperception`（exit 0，3404 字节）、`jcc-sandbox`（exit 0，550 字节）、`jcc-gh`（exit 0，10179 字节）、`jcc-rg`（exit 0，6660 字节）均输出合法 JSON；`jcc-gh --jcc-schema --path pr --depth 0` exit 0 且 `root.subCommands` 为空、`summary` 为 `GitHub pr 分组命令`（共享投影生效）。
+- **版本协商**：`jcc --jcc-schema --jcc-protocol-version 2.0` stderr 输出 `请求的协议版本 2.0 高于当前支持 1.1，已降级为 1.1`、exit 0、stdout `protocolVersion: "1.1"`；`--jcc-protocol-version 1.1` exit 0 无警告；`--jcc-protocol-version abc` exit 3 输出 `--jcc-protocol-version 版本格式非法: abc`；`jcc-gh.exe --jcc-schema --jcc-protocol-version 2.0` 同样降级警告 + exit 0。
+- **跨 exe 发现**：`jcc --jcc-exes` exit 0，`exe=jcc`、`items` 6 项全部 `available=true`（`jcc-update`/`jcchub`/`jccperception`/`jcc-sandbox`/`jcc-gh`/`jcc-rg`），`jcc-gh` 的 `commands` 列出 32 个分组（`pr`/`issue`/`repo`…`collaborator`），各项带 `protocolVersion=1.1`、`version=1.0.0`、`path`、`summary`。
+- **跨 exe 补全**：`jcc --jcc-complete --exe jcc-gh --path '' --partial p` exit 0 输出 `pr`/`project`；`--exe jcc-update --path '' --partial --w` exit 0 输出 `--wait-pid`/`--wait-seconds`；`--exe nope` stderr 输出 `无法发现目标 exe 协议: nope`、exit 0、无候选（降级不阻断）。
+- **开关二值**：`JCC_UNIFIED_PROTOCOL_PEER=false` 时 `jcc --jcc-exes` exit 3 `✖ [ARG_PARSE_ERROR] 未知选项: --jcc-exes`、`--jcc-complete --exe jcc-gh ...` exit 3 `--exe 需要启用 JccProtocolPeer`；恢复 true 后两者均 exit 0（原样日志 `.xxx/logs/p7-peer-off.txt` / `p7-peer-on.txt` / `p7-peer-complete-off.txt` / `p7-peer-complete-on.txt`）；`JCC_UNIFIED_PROTOCOL=false` 时 `jcc-gh --jcc-schema` 落回原路径 exit 1 `error: 缺少 gh 分组`，恢复后 exit 0 且含 `protocolVersion`（`.xxx/logs/p7-gh-schema-off.txt`）。
+- **单源同步（子 exe）**：临时把 `resources/protocol/jcc-update.yaml` 的 `exe.summary` 改为 `P7单源发现摘要更新器`，重建后 `jcc --jcc-exes` 中 `jcc-update.summary` 同步变化（`mutated-has-probe=True`）；恢复 YAML 重建后恢复原文（`restored-has-probe=False restored-original=True`，SHA256 与备份一致）。
+- **行为回归**：`jcc-update.exe --version` exit 0 输出 `JoinCode v1.0.0.0`（未传 `--jcc-schema` 时原行为不变）；Debug CLI / NativeTui.Host 构建均 0 警告 0 错误。
+- **单测**：`dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj -v:q --nologo` → 25 通过 0 失败（新增 `ProtocolPeerTests` 4 例：高版本降级、等/低版本不降级、非法版本报错、`DiscoveryPolicy` 与 `PeerExeView` JSON 往返及线名）。
+- **构建与门禁**：`Build-AllDomains.ps1` 通过 244 项目（01:50.70）；Release AOT 构建 0 警告 0 错误（00:01:00.24）；`Verify-PrimitiveCatalog.py`（21 类 12791 处基线）、`Verify-FeatureFlagCatalog.py`（195 开关，多级 174/单级 21）、`Verify-EnvCatalog.py`（276 项）、`Verify-ToolSurface.py`、`Verify-BuildCoverage.py`（282 工程）、`Verify-ComponentReferences.py`、`Verify-StyleGate.py`（0）、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py` 全部 exit 0。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 共享协议入口 + 版本协商 + 生成器多 YAML 过滤 | `ProtocolEntry` / `ProtocolNegotiation` / `JccProtocol.Generator` / `ProtocolCommand` | 已实现：`--jcc-schema --jcc-protocol-version` 统一投影、高版本降级警告、非法版本 exit 3 | 已验收：jcc 与 jcc-gh 高版本降级 exit 0 + 警告；非法版本 exit 3；单测 4 例；jcc 原有 schema 投影回归通过 |
+| 6 个兄弟 exe 各自协议 YAML + Program 一行入口 | `resources/protocol/*.yaml` / 6 个 csproj / 6 个 Program / L0 引用 | 已实现：`jcc-update`/`jcchub`/`jccperception`/`jcc-sandbox`/`jcc-gh`/`jcc-rg` 协议模型与入口；`JoinCode.csproj` 补齐 updater/sandbox 运行时复制 | 已验收：6 个 exe `--jcc-schema` 均 exit 0 输出合法 JSON；`jcc-gh --path pr --depth 0` 投影通过；单源改 jcc-update 摘要同步到 `--jcc-exes` |
+| 跨 exe 发现 `discovery.exes` + `--jcc-exes` + 开关 | `DiscoveryPolicy` / `ProtocolCompiler.ValidateDiscovery` / `ProtocolDiscoveryRunner` / `ProtocolDiscoveryCommand` / `JccProtocolPeer` | 已实现：同目录兄弟 exe 白名单探测、JSON 信封、超时/失败降级、开关保护 | 已验收：`jcc --jcc-exes` 6 项全部 available 且命令列表正确；开关关→开 exit 3→0（日志留档） |
+| 跨 exe 补全 `--jcc-complete --exe` | `ProtocolCompletionCommand` / `ProtocolDiscoveryRunner.LoadPeerProtocolAsync` | 已实现：按目标 exe 协议模型补全静态命令/参数；未知/不可用目标降级 exit 0 | 已验收：`jcc-gh` 补全 `pr/project`；`jcc-update` 补全 `--wait-pid/--wait-seconds`；`--exe nope` 降级空候选 |
+| TUI `/config` 键候选并集 codingMap | `NativeTui.Host` / `ArgumentCompletionAssembly.LoadConfigKeys` | 已实现：同一份 jcc.yaml 生成模型并入 `/config` 候选键（并集去重） | 已实现并通过编译（0 警告）；交互式 Tab 未录制真机截图（见边界） |
+
+### 边界（后续期处理）
+
+- TUI `/config` 参数 Tab 候选已并入 codingMap 键（编译通过），但未做交互式界面真机截图；slash 命令的模型/顾问/MCP/插件等动态值仍由引擎服务投影，尚未迁入协议 YAML。
+- jcc-gh 协议目前只覆盖 32 个顶层分组命令（供枚举与首级补全），各分组下具体 action/参数仍由 `jcc-gh` 现有工具 schema/别名数据驱动，尚未逐一迁入协议 YAML；jcc-rg 覆盖常用根参数，未覆盖全部内部兼容开关。
+- 子 exe 各自的 `--jcc-complete`/`--jcc-config`/`--jcc-object`/`--help` 消费点未铺开，当前仅统一 `--jcc-schema` 与版本协商；跨 exe 对象存储归属/共享未实现（对象存储仍在本机用户目录）。
+- 跨 exe 发现限定同目录 `Environment.ProcessPath` 所在文件夹与 `discovery.exes` 白名单，不含 PATH 扫描或远程发现；协议主版本 2.0 的实际 wire 演化尚未开始，当前只验证高版本请求降级路径。
+
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 
-1. **exe 范围**：P1 只接 `jcc`；其余 exe 放 P7，清单届时确认。
+1. **exe 范围**：P7 定为 7 个生产 exe：`jcc`、`jcc-update`、`jcchub`、`jccperception`、`jcc-sandbox`、`jcc-gh`、`jcc-rg`；其它构建/测试探针 exe 未纳入。
 2. **特性 vs YAML**：P2 起 `jcc.yaml` 成为 CLI 参数/子命令唯一真相，现有 `[CliOption]`/`[SubCommandInfo]` 声明随对应期删除；P1 不触碰。
 3. **objectId 线上格式**：P6 定为 Entity `ObjectId` 的 `Type:Sequence:UniqueId` 文本（如 `Session:1:session-444fea32`），协议对象经 `ProtocolObjectEntity` 注册进 `EntityResolver` 并持久化到 `~/.jcc/protocol-objects.json`；跨 exe 归属仍留 P7。
 4. **codingMap 覆盖**：P5 先覆盖 settings 键与可写配置面，feature_flags 开关参数是否并入届时按门禁成本定。
 5. **`--help` 替换边界**：P3 整体切到协议渲染，旧生成帮助退役。
 6. **构建期形态**：见 §4.5 决策（生成器内嵌 JSON 常量）。
 7. **动态候选源沙箱**：P4 定（默认走 exe 自身 spawn + 超时 + 协议显式白名单）。
-8. **补全首期入口**：P4 先 CLI `--jcc-complete`，再接 TUI。
+8. **补全入口**：P4 先 CLI `--jcc-complete`；P7 新增 `--exe <name>` 跨 exe 补全与 TUI `/config` 候选键并入 codingMap；TUI 其它 slash 动态值仍由引擎服务投影。

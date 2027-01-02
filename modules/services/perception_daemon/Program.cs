@@ -6,6 +6,7 @@ internal static class Program {
     /// <param name="args">启动参数。</param>
     /// <returns>退出码。</returns>
     private static async Task<int> Main(string[] args) {
+        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode)) return protocolExitCode;
         Console.OutputEncoding = Encoding.UTF8;
         PerceptionDaemonOptions options;
         try {

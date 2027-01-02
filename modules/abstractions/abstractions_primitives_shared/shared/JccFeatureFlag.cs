@@ -581,4 +581,6 @@ public enum JccFeatureFlag {
     JccProtocolConfig,
     /// <summary>JCC 协议 --jcc-object 对象空间入口子开关（<c>JCC_UNIFIED_PROTOCOL_OBJECT</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
     JccProtocolObject,
+    /// <summary>JCC 协议跨 exe 发现与补全子开关（<c>JCC_UNIFIED_PROTOCOL_PEER</c>，默认启用；挂在 JccProtocol 下，关闭时 --jcc-exes 与 --jcc-complete --exe 落回未知参数路径）。</summary>
+    JccProtocolPeer,
 }

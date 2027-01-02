@@ -3,6 +3,7 @@ namespace JoinCode.Updater;
 /// <summary>jcc-update.exe 入口 — 独立于宿主进程的整包更新器（ADR 0254）。</summary>
 internal static class Program {
     private static async Task<int> Main(string[] args) {
+        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode)) return protocolExitCode;
         if (args.Contains("--version")) {
             Console.WriteLine($"JoinCode v{typeof(Program).Assembly.GetName().Version}");
             return 0;

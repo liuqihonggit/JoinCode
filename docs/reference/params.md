@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **194** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -223,6 +223,7 @@
 | `JccProtocolComplete` | true | `JCC_UNIFIED_PROTOCOL_COMPLETE` | JCC 协议 --jcc-complete 补全入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径） |
 | `JccProtocolConfig` | true | `JCC_UNIFIED_PROTOCOL_CONFIG` | JCC 协议 --jcc-config 配置空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径） |
 | `JccProtocolObject` | true | `JCC_UNIFIED_PROTOCOL_OBJECT` | JCC 协议 --jcc-object 对象空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径） |
+| `JccProtocolPeer` | true | `JCC_UNIFIED_PROTOCOL_PEER` | JCC 协议跨 exe 发现与补全子开关（默认启用；挂在 JccProtocol 下，关闭时 --jcc-exes 与 --jcc-complete --exe 不被拦截） |
 
 ## 安全阈值（thresholds）
 

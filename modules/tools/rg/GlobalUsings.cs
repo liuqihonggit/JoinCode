@@ -20,6 +20,7 @@ global using Infrastructure.Utils.Cpu;
 global using Infrastructure.Utils.Text;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models.Search;
+global using JoinCode.Abstractions.Protocol;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils.Path;
 global using JoinCode.Abstractions.Utils;

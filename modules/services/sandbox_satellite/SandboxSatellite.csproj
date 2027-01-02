@@ -21,6 +21,13 @@
 
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Protocol" Version="$(JccComponentPackageVersion)" />
+    <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc-sandbox.yaml" />
   </ItemGroup>
 
 </Project>

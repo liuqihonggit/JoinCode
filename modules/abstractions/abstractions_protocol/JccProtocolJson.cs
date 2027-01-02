@@ -36,6 +36,10 @@ public static class JccProtocolJson {
     public static string Serialize(ProtocolObjectStoreFile store) =>
         RelaxedJsonSerializer.Serialize(store, JccProtocolJsonContext.Default);
 
+    /// <summary>把跨 exe 发现列表视图序列化为 JSON 文本。</summary>
+    public static string Serialize(DiscoveryListView view) =>
+        RelaxedJsonSerializer.Serialize(view, JccProtocolJsonContext.Default);
+
     /// <summary>从 JSON 文本解析对象存储文件（为空或非法返回 null）。</summary>
     public static ProtocolObjectStoreFile? ParseObjectStore(string text) =>
         RelaxedJsonSerializer.Deserialize<ProtocolObjectStoreFile>(text, JccProtocolJsonContext.Default);

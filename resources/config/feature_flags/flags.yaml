@@ -1487,3 +1487,12 @@ flags:
     parent: JccProtocol
     description: "JCC 协议 --jcc-object 对象空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径）"
 
+  - key: JccProtocolPeer
+    env: JCC_UNIFIED_PROTOCOL_PEER
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: JccProtocol
+    description: "JCC 协议跨 exe 发现与补全子开关（默认启用；挂在 JccProtocol 下，关闭时 --jcc-exes 与 --jcc-complete --exe 不被拦截）"
+

@@ -18,5 +18,7 @@ namespace JoinCode.Abstractions.Protocol;
 [JsonSerializable(typeof(ObjectDetailView))]
 [JsonSerializable(typeof(ObjectCreateResult))]
 [JsonSerializable(typeof(ProtocolObjectStoreFile))]
+[JsonSerializable(typeof(PeerExeView))]
+[JsonSerializable(typeof(DiscoveryListView))]
 public partial class JccProtocolJsonContext : JsonSerializerContext {
 }

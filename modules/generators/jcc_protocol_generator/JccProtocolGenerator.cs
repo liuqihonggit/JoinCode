@@ -39,7 +39,7 @@ public sealed partial class JccProtocolGenerator : IIncrementalGenerator {
 
     public void Initialize(IncrementalGeneratorInitializationContext context) {
         var inputs = context.AdditionalTextsProvider
-            .Where(static file => string.Equals(Path.GetFileName(file.Path), "jcc.yaml", StringComparison.OrdinalIgnoreCase))
+            .Where(static file => IsProtocolFile(file.Path))
             .Select(static (file, cancellationToken) => new ProtocolInput(file.Path, file.GetText(cancellationToken)?.ToString() ?? string.Empty))
             .Collect();
 
@@ -48,6 +48,16 @@ public sealed partial class JccProtocolGenerator : IIncrementalGenerator {
                 provider.GlobalOptions.TryGetValue("build_property.JccProtocolEnumTarget", out var value) ? value : string.Empty);
 
         context.RegisterSourceOutput(inputs.Combine(target), static (spc, pair) => EmitFor(spc, pair.Left, pair.Right));
+    }
+
+    private static bool IsProtocolFile(string sourceFile) {
+        var fileName = Path.GetFileName(sourceFile);
+        if (string.Equals(fileName, "jcc.yaml", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!string.Equals(Path.GetExtension(fileName), ".yaml", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var directory = Path.GetFileName(Path.GetDirectoryName(sourceFile));
+        return string.Equals(directory, "protocol", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EmitFor(SourceProductionContext spc, ImmutableArray<ProtocolInput> files, string target) {

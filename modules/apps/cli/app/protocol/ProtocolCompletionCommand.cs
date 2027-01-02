@@ -17,6 +17,7 @@ internal static class ProtocolCompletionCommand {
 
         string? route = null;
         string? partial = null;
+        string? targetExe = null;
         for (var i = 0; i < args.Length; i++) {
             var arg = args[i];
             if (arg == "--path") {
@@ -27,12 +28,31 @@ internal static class ProtocolCompletionCommand {
                 if (i + 1 >= args.Length)
                     return Fail("--partial 缺少值");
                 partial = args[++i];
+            } else if (arg == "--exe") {
+                if (i + 1 >= args.Length)
+                    return Fail("--exe 缺少值");
+                targetExe = args[++i];
             }
         }
 
         var protocol = ProtocolRuntime.Model;
-        var outcome = await ProtocolCompletion.CompleteAsync(
+        if (!string.IsNullOrEmpty(targetExe) && !string.Equals(targetExe, protocol.Exe.Name, StringComparison.OrdinalIgnoreCase)) {
+            if (!JccFeatureFlags.JccProtocolPeerEnabled)
+                return Fail("--exe 需要启用 JccProtocolPeer");
+            var peer = await ProtocolDiscoveryRunner.LoadPeerProtocolAsync(protocol, targetExe).ConfigureAwait(false);
+            if (peer is null) {
+                Console.Error.WriteLine("无法发现目标 exe 协议: " + targetExe);
+                return (int)ExitCode.Success;
+            }
+            return await CompleteAsync(peer, route, partial, null).ConfigureAwait(false);
+        }
+        return await CompleteAsync(
             protocol, route, partial, source => DynamicCompletionRunner.ResolveAsync(protocol, source)).ConfigureAwait(false);
+    }
+
+    private static async Task<int> CompleteAsync(
+        JccProtocol protocol, string? route, string? partial, Func<DynamicSource, Task<CompletionOutcome>>? dynamicResolver) {
+        var outcome = await ProtocolCompletion.CompleteAsync(protocol, route, partial, dynamicResolver).ConfigureAwait(false);
         foreach (var candidate in outcome.Candidates ?? [])
             Console.Out.WriteLine(candidate);
         return (int)ExitCode.Success;

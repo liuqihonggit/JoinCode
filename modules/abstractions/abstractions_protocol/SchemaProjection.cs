@@ -64,6 +64,7 @@ public static class SchemaProjection {
             ExitCodes = source.ExitCodes,
             EnvVars = source.EnvVars,
             Completion = source.Completion,
+            Discovery = source.Discovery,
         });
     }
 

@@ -30,6 +30,15 @@ public sealed class JccProtocol {
 
     /// <summary>补全策略（动态候选源白名单与默认超时）。</summary>
     public CompletionPolicy? Completion { get; init; }
+
+    /// <summary>跨 exe 发现策略（本 exe 已知的同目录兄弟 exe 名单；P7）。</summary>
+    public DiscoveryPolicy? Discovery { get; init; }
+}
+
+/// <summary>跨 exe 发现策略 — 只列可发现的同目录 exe 名（不含路径）。</summary>
+public sealed class DiscoveryPolicy {
+    /// <summary>兄弟 exe 名称白名单（如 jcc-update / jcc-gh）。</summary>
+    public string[] Exes { get; init; } = [];
 }
 
 /// <summary>补全策略 — 动态候选源只允许显式白名单内的可执行名。</summary>

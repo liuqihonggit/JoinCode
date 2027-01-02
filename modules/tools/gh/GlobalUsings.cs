@@ -56,6 +56,7 @@ global using JoinCode.Abstractions.Mcp.Protocol;
 global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Network;
 global using JoinCode.Abstractions.Pipeline;
+global using JoinCode.Abstractions.Protocol;
 global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;

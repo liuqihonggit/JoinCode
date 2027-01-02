@@ -45,7 +45,7 @@ public sealed class PermissionRequestItemReasonTests
     {
         var item = new PermissionRequestItem(BeginCoordinator("WebFetch", "是否允许访问？", "domain:example.com"));
 
-        Assert.Equal(15, item.MeasureHeight(width: 60));
+        Assert.Equal(16, item.MeasureHeight(width: 60));
     }
 
     /// <summary>原因区与 Bash 形态共存 — 命令区之后才是原因区（形态数据优先，原因是补充说明）。</summary>
@@ -70,7 +70,7 @@ public sealed class PermissionRequestItemReasonTests
     {
         var item = new PermissionRequestItem(BeginCoordinator("WebFetch", "是否允许访问？", string.Empty));
 
-        Assert.Equal(13, item.MeasureHeight(width: 60));
+        Assert.Equal(14, item.MeasureHeight(width: 60));
     }
 
     /// <summary>无规则内容 — 不渲染任何原因字样，问题行回到骨架位置 row7。</summary>

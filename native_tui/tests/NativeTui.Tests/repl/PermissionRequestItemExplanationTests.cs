@@ -37,7 +37,7 @@ public sealed class PermissionRequestItemExplanationTests
 
         using var screen = Render(coordinator, rows: 15);
 
-        Assert.Equal(15, new PermissionRequestItem(coordinator).MeasureHeight(width: 60));
+        Assert.Equal(16, new PermissionRequestItem(coordinator).MeasureHeight(width: 60));
         Assert.Equal("   正在生成解释", RowText.Of(screen, 7, 0, 60).TrimEnd());
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 9, 0, 15));
     }
@@ -89,7 +89,7 @@ public sealed class PermissionRequestItemExplanationTests
         var item = new PermissionRequestItem(coordinator);
         using var screen = Render(coordinator, rows: 19);
 
-        Assert.Equal(19, item.MeasureHeight(width: 60));
+        Assert.Equal(20, item.MeasureHeight(width: 60));
         Assert.Equal("   抓取该页面正文", RowText.Of(screen, 7, 0, 60).TrimEnd());
         Assert.Equal("   我需要页面内容来回答问题", RowText.Of(screen, 9, 0, 60).TrimEnd());
         Assert.Equal("   低风险: 只读网络请求，不会改动本地文件", RowText.Of(screen, 11, 0, 60).TrimEnd());
@@ -131,7 +131,7 @@ public sealed class PermissionRequestItemExplanationTests
     {
         var coordinator = BeginCoordinator();
 
-        Assert.Equal(13, new PermissionRequestItem(coordinator).MeasureHeight(width: 60));
+        Assert.Equal(14, new PermissionRequestItem(coordinator).MeasureHeight(width: 60));
     }
 
     /// <summary>提示行随状态变化 — 未展开说「ctrl+e 解释」，展开后说「ctrl+e 收起解释」。</summary>

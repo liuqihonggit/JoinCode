@@ -23,6 +23,10 @@ public static partial class MessageRenderer
     /// <summary>TASK422 — 选择器/对话框内部左右 padding 列数（0 = 旧全出血布局；读 <see cref="TuiSpacing.DialogPaddingX"/>）。</summary>
     internal static int DialogPadX => TuiSpacing.DialogPaddingX;
 
+    /// <summary>TASK423 — 阻塞式对话框/选择器长文本折行开关（1 = 描述句/题干/选项标签/关键提示/模型描述/列表关键文本按可用列宽折行并同步测高；0 = 旧单行右缘裁剪）。
+    /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。</summary>
+    internal static bool WrapLongTextEnabled => TuiParams.GetInt("Dialog.WrapLongText") == 1;
+
     /// <summary>TASK418 — 焦点行整行铺 SelectionBg 背景（frame.X..Right-1 空白单元同底色；返回背景样式 id）。</summary>
     internal static int FillPickerRowBackground(Screen screen, Rect frame, Theme theme)
     {

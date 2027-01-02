@@ -101,3 +101,25 @@
 - `jcc-gh` 动作节点的参数、别名与执行映射仍由工具 handler 上的 `[McpTool]`/`[McpToolParameter]` 与 `resources/tools/gh_cli.yml` 驱动；`jcc-gh pr view --help` 等叶子帮助仍是旧工具帮助，动作参数尚未迁入 `jcc-gh.yaml`。
 - 分组/子分组的协议帮助使用的是动作名与摘要；动作参数的补全仍依赖旧链路或后续把参数迁入协议后由 `ProtocolCompletion` 统一提供。
 - `gh_ci_alerts` 未发现 CLI 分组入口，暂未纳入协议动作树。
+
+## 6. P9 续：jcc-rg 全参数清理（2027-01-03）
+
+### 6.1 实现
+
+- `resources/protocol/jcc-rg.yaml` 根参数从 30 项补齐到 65 项，覆盖 `RgSubCommand` 已解析的全部长选项（含 `--multiline`/`--stream`/`--content`/`--invert-match`/`--line-regexp`/`--unrestricted`/`--file`/`--regex-file`/`--regexp`/`--max-filesize`/`--sortr`/`--color`/`--type-add`/`--ignore-file`/`--max-depth`/`--max-columns`/`--path-separator`/`--encoding` 等），并为已有长选项补充 `shortName`（`-i`/`-S`/`-w`/`-o`/`-n`/`-F`/`-c`/`-l`/`-g`/`-t`/`-T`/`-m`/`-j`/`-B`/`-A`/`-C`/`-r`）。
+- 帮助、补全、schema 三个出口继续只读同一份 YAML；`jcc-rg --help` 选项表与补全候选同步扩展。
+
+### 6.2 验收
+
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore` → 0 警告 / 0 错误。
+- `jcc-rg --help` exit 0，输出 65 个选项（含 `-U, --multiline`、`-e, --regexp <string> [可重复]`、`-E, --encoding <string>` 等）。
+- `jcc-rg --jcc-complete --path '' --partial --ma` → `--max-count`/`--max-filesize`/`--max-depth`/`--max-columns`；`--partial --reg` → `--regex-file`/`--regexp`（exit 0）。
+- `jcc-rg --jcc-schema` 的 `root.parameters` 为 65 项。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `jcc-rg.yaml` 全参数与短名登记 | `resources/protocol/jcc-rg.yaml` / 协议生成器 | 已实现：65 项参数 | 已验收：help 选项表、补全候选、schema 参数数一致 |
+
+### 6.3 边界
+
+- `RgSubCommand` 中未在长选项 switch 出现的内部短开关（如 `-0`/`-a`/`-L`/`-z`/`-P`）保持兼容行为，暂不进入协议参数表；`--help` 等早期入口仍由 ProtocolEntry 处理。

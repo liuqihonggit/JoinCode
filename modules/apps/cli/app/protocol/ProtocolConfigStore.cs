@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
-/// <summary>配置层解析结果 — 层级定义与已解析的物理文件绝对路径（默认层或无项目根时为 null）。</summary>
-internal sealed class ProtocolConfigLayerFile {
+/// <summary>宿主配置层解析结果 — 层级定义与已解析的物理文件绝对路径（默认层或无项目根时为 null）。</summary>
+internal sealed class HostConfigLayerFile {
     /// <summary>协议声明的配置层。</summary>
     public ConfigLayer Layer { get; init; } = new();
 
@@ -9,8 +9,8 @@ internal sealed class ProtocolConfigLayerFile {
     public string? File { get; init; }
 }
 
-/// <summary>单层配置命中的值 — 值文本与 1 起行号。</summary>
-internal sealed class ProtocolConfigHit {
+/// <summary>宿主单层配置命中的值 — 值文本与 1 起行号。</summary>
+internal sealed class HostConfigHit {
     /// <summary>标量值文本。</summary>
     public string Value { get; init; } = "";
 
@@ -24,11 +24,11 @@ internal sealed class ProtocolConfigHit {
 /// </summary>
 internal static class ProtocolConfigStore {
     /// <summary>解析层级到物理文件路径（default 层无文件；缺失项目根/用户目录时为 null）。</summary>
-    public static ProtocolConfigLayerFile[] ResolveLayers(JccProtocol protocol) {
+    public static HostConfigLayerFile[] ResolveLayers(JccProtocol protocol) {
         var root = FindProjectRoot();
         var home = ResolveHome();
         var layers = protocol.CodingMap.Layers ?? [];
-        var list = new List<ProtocolConfigLayerFile>(layers.Length);
+        var list = new List<HostConfigLayerFile>(layers.Length);
         foreach (var layer in layers.OrderBy(static l => l.Rank)) {
             string? file = null;
             var origin = layer.Origin ?? string.Empty;
@@ -40,13 +40,13 @@ internal static class ProtocolConfigStore {
                 else if (Path.IsPathRooted(origin))
                     file = origin;
             }
-            list.Add(new ProtocolConfigLayerFile { Layer = layer, File = file });
+            list.Add(new HostConfigLayerFile { Layer = layer, File = file });
         }
         return list.ToArray();
     }
 
     /// <summary>读取单层文件中的键路径值；文件/键不存在返回 null。</summary>
-    public static ProtocolConfigHit? TryRead(string? file, string key) {
+    public static HostConfigHit? TryRead(string? file, string key) {
         if (string.IsNullOrEmpty(file) || !File.Exists(file))
             return null;
         try {
@@ -60,10 +60,10 @@ internal static class ProtocolConfigStore {
     }
 
     /// <summary>从文本按 YAML 解析键路径；标量值附带 1 起行号。</summary>
-    public static ProtocolConfigHit? TryReadText(string text, string key) {
+    public static HostConfigHit? TryReadText(string text, string key) {
         var node = FindNode(text, key);
         if (node is YamlScalarNode value)
-            return new ProtocolConfigHit { Value = value.Value ?? string.Empty, Line = (int)node.Start.Line };
+            return new HostConfigHit { Value = value.Value ?? string.Empty, Line = (int)node.Start.Line };
         return null;
     }
 

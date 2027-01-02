@@ -8,6 +8,8 @@ exe:
   - schema
   - help
   - complete
+  - config-read
+  - config-write
 root:
   name: jcc-gh
   summary: JoinCode GitHub 工具根命令
@@ -1281,7 +1283,26 @@ root:
   - description: 只读列出 issue（JSON 输出）
     commandLine: jcc-gh issue list --repo owner/name --json
 codingMap:
-  layers: []
-  entries: []
+  layers:
+    - name: default
+      priority: 0
+      location: "embedded:protocol.codingMap"
+      writable: false
+    - name: gh-config
+      priority: 10
+      location: "%APPDATA%/GitHub CLI/config.yml"
+      writable: true
+    - name: gh-hosts
+      priority: 10
+      location: "%APPDATA%/GitHub CLI/hosts.yml"
+      writable: true
+  entries:
+    - key: git_protocol
+      type: String
+      summary: "gh 读写协议（https/ssh），来自 config.yml 顶层"
+    - key: github.com.oauth_token
+      type: String
+      summary: "GitHub 主机访问令牌（敏感项，读取脱敏、禁止命令行回写）"
+      isSecret: true
 registry:
   types: []

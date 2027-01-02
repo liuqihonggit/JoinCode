@@ -1,9 +1,9 @@
 namespace JoinCode.Abstractions.Protocol;
 
 /// <summary>
-/// 统一协议入口（P1/P7/P8）— 共享 `--jcc-schema` 与兄弟 exe 的 `--help`/`--jcc-complete` 实现：
-/// 解析入口参数并全部从同一份协议 JSON 投影；开关关闭时返回 false 落回原路径。
-/// <para>jcc 宿主的富帮助与动态补全由宿主既有消费点处理，调用时保持 <c>includeHelpAndCompletion=false</c>。</para>
+/// 统一协议入口（P1/P7/P8/P11）— 共享 `--jcc-schema`、兄弟 exe 的 `--help`/`--jcc-complete` 与
+/// `--jcc-config`/`--jcc-object` 消费面：全部从同一份协议 JSON 投影；开关关闭时返回 false 落回原路径。
+/// <para>jcc 宿主的富帮助、动态补全与宿主自有配置/对象存储由宿主既有消费点处理，调用时保持对应开关参数 false。</para>
 /// </summary>
 public static class ProtocolEntry {
     /// <summary>协议入口参数名。</summary>
@@ -17,13 +17,18 @@ public static class ProtocolEntry {
     /// 识别并处理协议入口；返回 true 时 exitCode 即进程退出码。
     /// <paramref name="includeHelpAndCompletion"/> 为 true 时同时处理 `--help`/`-h` 与 `--jcc-complete --path --partial`
     /// （兄弟 exe 一行接入；jcc 宿主保留自身富帮助与动态补全路径）。
+    /// <paramref name="includeConfigAndObject"/> 为 true 时同时处理 `--jcc-config`/`--jcc-object`
+    /// （兄弟 exe 接入 L0 共享运行时与轻量文件适配；jcc 宿主保留自有存储适配）。
     /// </summary>
-    public static bool TryHandle(string[] args, string protocolText, out int exitCode, bool includeHelpAndCompletion = false) {
+    public static bool TryHandle(string[] args, string protocolText, out int exitCode,
+        bool includeHelpAndCompletion = false, bool includeConfigAndObject = false) {
         exitCode = 0;
         var hasSchema = Contains(args, SchemaFlag);
         var hasComplete = includeHelpAndCompletion && Contains(args, CompleteFlag);
         var hasHelp = includeHelpAndCompletion && (Contains(args, HelpLongFlag) || Contains(args, HelpShortFlag));
-        if (!hasSchema && !hasComplete && !hasHelp)
+        var hasConfig = includeConfigAndObject && Contains(args, ProtocolConfigRuntime.ConfigFlag);
+        var hasObject = includeConfigAndObject && Contains(args, ProtocolObjectRuntime.ObjectFlag);
+        if (!hasSchema && !hasComplete && !hasHelp && !hasConfig && !hasObject)
             return false;
         if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocol))
             return false;
@@ -32,10 +37,35 @@ public static class ProtocolEntry {
         if (hasComplete && !FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolComplete))
             return false;
 
-        var protocol = JccProtocolJson.Parse(protocolText);
-        if (hasSchema) return HandleSchema(args, protocol, out exitCode);
-        if (hasComplete) return HandleComplete(args, protocol, out exitCode);
-        return HandleHelp(args, protocol, out exitCode);
+        if (hasConfig && FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolConfig)) {
+            if (TryParse(protocolText, out var protocol)) {
+                if (ProtocolConfigRuntime.TryHandle(args, protocol, ProtocolFileConfigStore.Default, out exitCode))
+                    return true;
+            }
+        }
+        if (hasObject && FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolObject)) {
+            if (TryParse(protocolText, out var protocol)) {
+                if (ProtocolObjectRuntime.TryHandle(args, protocol, ProtocolFileObjectStore.Default, out exitCode))
+                    return true;
+            }
+        }
+        if (hasConfig || hasObject)
+            return false;
+
+        var protocolModel = JccProtocolJson.Parse(protocolText);
+        if (hasSchema) return HandleSchema(args, protocolModel, out exitCode);
+        if (hasComplete) return HandleComplete(args, protocolModel, out exitCode);
+        return HandleHelp(args, protocolModel, out exitCode);
+    }
+
+    private static bool TryParse(string protocolText, out JccProtocol protocol) {
+        try {
+            protocol = JccProtocolJson.Parse(protocolText);
+            return true;
+        } catch (JsonException) {
+            protocol = new JccProtocol();
+            return false;
+        }
     }
 
     private static bool HandleSchema(string[] args, JccProtocol protocol, out int exitCode) {

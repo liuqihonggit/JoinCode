@@ -1,0 +1,38 @@
+# JCC 统一协议 — jcc 的唯一真相（ADR 0271 / TASK422）
+# 改这里一处，--jcc-schema / --jcc-complete / --jcc-config / --jcc-object / --help 全部自动一致。
+# 规则：字段顺序固定、枚举值全小写、禁止 anchor/alias、每条命令至少一个 example。
+protocolVersion: "1.1"
+exe:
+  name: jcc
+  version: 1.0.0
+  summary: JoinCode AI 编程助手命令行
+  capabilities: [schema]
+root:
+  name: jcc
+  summary: JoinCode CLI 根命令
+  parameters:
+    - name: --jcc-schema
+      type: Bool
+      summary: 输出本 exe 的 JCC 协议描述（JSON）
+    - name: --path
+      type: String
+      summary: 配合 --jcc-schema 裁剪到指定命令路径（点分或空格分隔，可省略根命令名）
+    - name: --depth
+      type: Int
+      summary: 配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）
+  examples:
+    - description: 输出完整协议
+      commandLine: jcc --jcc-schema
+    - description: 只保留根节点自身
+      commandLine: jcc --jcc-schema --depth 0
+  subCommands:
+    - name: schema
+      summary: 输出 CLI 参数定义 JSON, 供 Agent 动态查询
+      examples:
+        - description: 查看现有 CLI 参数定义
+          commandLine: jcc schema
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

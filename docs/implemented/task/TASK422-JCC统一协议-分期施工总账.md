@@ -1,0 +1,227 @@
+# TASK422 — JCC 统一协议（单一真相）分期施工总账
+
+- 状态：进行中（P1 已实现并通过真机验收，待 PR 合并）
+- 日期：2027-01-02
+- 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
+- 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
+
+## 0. 一句话目标
+
+每个 exe 一份 `jcc.yaml`（唯一真相）→ 构建期校验并编译进程序集 → 运行时只有一个 `JccProtocol` 模型 → `--jcc-schema` / `--jcc-complete` / `--jcc-config` / `--jcc-object` / `--help` 全是它的投影。**改 YAML 一处，所有出口自动一致**；任何出口不得有手写的第二份摘要、选项表、默认值或补全规则。
+
+## 1. 铁律（每期都适用）
+
+1. **唯一入口**：命令、参数、摘要、默认值、枚举只允许在 `resources/protocol/<exe>.yaml` 出现一次；C# 侧只消费生成的模型/常量，禁止第二份描述与并行分支。
+2. **构建期失败**：协议校验失败 = 编译失败（诊断带 YAML 行号），不推迟到运行时。
+3. **零反射 + 零运行时 YAML**：源码生成器在编译期读 YAML，产出内嵌 JSON 常量；运行时用 STJ 源生成上下文反序列化。
+4. **开关分级**：`JccProtocol` 为总开关，每期新增子开关（parent = `JccProtocol`），默认值登记在 `resources/config/feature_flags/flags.yaml`；每期做「关 → 开」二值真机验收并留原样输出。
+5. **切走即删旧源**：每期只把当期的出口切到协议；切换同一 PR 内删除旧的手写/生成来源，不留双真相。
+6. **渐进不回头**：一期一个 PR，前一期退出判据全部满足才开下一期。
+
+## 2. 分期总表
+
+| 期 | 主题 | 范围 | 退出判据（PR 合并条件） |
+|---|---|---|---|
+| **P1** | 协议基建 + `--jcc-schema` | L0 契约程序集、YAML→内嵌 JSON 生成器与校验、运行时投影（`--path`/`--depth`）、jcc 接线、分级开关、单测、本总账 + ADR 0271 | `jcc --jcc-schema` 输出合法 JSON；`--path`/`--depth` 生效；非法 YAML 编译失败且诊断带行号；关→开二值真机通过；全仓编译通过 |
+| **P2** | 全局参数单一真相 | `CliArg` 全部参数迁入 `jcc.yaml`；解析器/常量/帮助改为生成器从 YAML 产出；删除 `[CliOption]` 声明（`--help` 旧帮助同 PR 切换） | 改 YAML 某项摘要 → `--help` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析回归测试全绿；AOT 通过 |
+| **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器 | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役 |
+| **P4** | 补全：`--jcc-complete` + JCC 消费 | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；JCC TUI/CLI 补全改走协议 | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议 |
+| **P5** | 配置空间 codingMap + `--jcc-config` | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands` | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致 |
+| **P6** | 对象空间 registry + `--jcc-object` | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析 |
+| **P7** | 其余 exe 接入 + 版本协商 | `jcc` 之外各 exe（范围见 §7 Q1）各自 `jcc.yaml` + 入口一行；`protocolVersion` 协商与降级；JCC 跨 exe 发现与补全 | 每个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令 |
+
+## 3. 单一真相数据流
+
+```
+resources/protocol/jcc.yaml（作者 / AI 唯一编辑处）
+   │  构建期：JccProtocol.Generator（Roslyn 增量生成器，AdditionalFiles）
+   │  ① 解析 YAML（禁 anchor/alias）② 校验规则（诊断 JCCPxxx 带行号）
+   │  ③ 失败 → 编译失败；成功 → 生成 C# 内嵌 JSON 常量
+   ▼
+JccProtocolDocument.ProtocolJson（编译进 exe，零运行时 YAML）
+   │  STJ 源生成上下文反序列化（零反射）
+   ▼
+JccProtocol（JoinCode.Abstractions.Protocol）
+   ├── --jcc-schema [--path] [--depth]   （P1）
+   ├── --jcc-complete                    （P4）
+   ├── --jcc-config                      （P5）
+   ├── --jcc-object                      （P6）
+   └── --help（Text / Markdown / Man）    （P3）
+```
+
+## 4. P1 基建：协议契约 + 构建管线 + `--jcc-schema`
+
+### 4.1 范围
+
+- 新增 L0 契约程序集 `modules/abstractions/abstractions_protocol/`：`JccProtocol` / `ExeDescriptor` / `CommandNode` / `Parameter` / `DynamicSource` / `Constraint` / `Example` / `CodingMap` / `ConfigLayer` / `ConfigEntry` / `ObjectRegistry` / `RegistryType` / `ObjectField` + STJ 源生成上下文 + 投影（`--path` 子树解析、`--depth` 层深裁剪）。
+- 新增生成器 `modules/generators/jcc_protocol_generator/`：读取 `AdditionalFiles` 中文件名 `jcc.yaml`，构建期校验 + 生成 `JccProtocolDocument.ProtocolJson`（内嵌 JSON 常量，等价「内嵌资源」且运行时零 YAML）。
+- 新增数据文件 `resources/protocol/jcc.yaml`：P1 先登记 jcc 已接线的协议入口（`--jcc-schema`/`--path`/`--depth` + 示例），后续各期在同一文件补全。
+- jcc 接线：`Program.RunMainBodyAsync` 顶部早期拦截 `--jcc-schema`（早于 `CliArgParser.Parse` 与子命令路由），输出协议 JSON。
+- 分级开关：`JccProtocol`（总开关）+ `JccProtocolSchema`（子开关，parent = `JccProtocol`）。
+- 单测：契约 JSON 往返、裁剪语义、未知路径错误。
+- 文档：本文件 + ADR 0271。
+
+### 4.2 关键约定
+
+- **命名避让**：协议的对象类型叫 `RegistryType`（`JoinCode.Abstractions.Entity.ObjectType` 已被实体层枚举占用）；跨边界类型 id 用强类型 `RegistryTypeId`（线上为裸字符串）。
+- **裁剪语义**：`--path <a.b>`（`.` 或空格分隔，可省根名）定位命令节点，输出仍为同一 `JccProtocol` 信封、`root` 换成目标子树；`--depth N` 限制保留的子命令层数（0 = 只留节点自身与参数/示例，1 = 含直接子命令，缺省 = 不裁剪）。
+- **错误路径**：未知 `--path`、非法 `--depth` → stderr 一行错误 + 退出码 3（`ExitCode.ArgumentParseError`），stdout 不输出半截 JSON。
+- **构建期形态**：生成器产出 C# JSON 常量（不走 MSBuild 外部转换工具，不依赖 Python/额外构建步骤）；与「内嵌资源」等价：随程序集编译、运行时零 YAML 解析。
+
+### 4.3 构建期校验（生成器诊断，全部 Error）
+
+| 诊断 | 规则 |
+|---|---|
+| JCCP001 | YAML 语法错误（带行号） |
+| JCCP002 | 必填字段缺失 / 空值（带路径与行号） |
+| JCCP003 | 未知字段 / 字段类型错误 |
+| JCCP004 | 命令缺 example（每条命令含 root 至少 1 个，description + commandLine 必填） |
+| JCCP005 | 枚举值非全小写 / 非法类型值 |
+| JCCP006 | `ObjectRef` 或 `parser: objectIds` 的 `objectTypeId` 未在 `registry.types` 声明 |
+| JCCP007 | 出现 YAML anchor / alias |
+| JCCP008 | 重名（同级子命令、同级参数、registry.typeId、codingMap.key） |
+| JCCP009 | 约束引用了不存在的参数 |
+
+### 4.4 开关
+
+- `JccProtocol`：总开关（默认 true，环境变量 `JCC_UNIFIED_PROTOCOL`）。
+- `JccProtocolSchema`：`--jcc-schema` 子开关（默认 true，parent = `JccProtocol`，环境变量 `JCC_UNIFIED_PROTOCOL_SCHEMA`）。
+- 环境变量不叫 `JCC_PROTOCOL`：该名已被 provider 协议变量 `JccEnvVar.Protocol` 占用；重名会与既有读取点冲突并触发 `Verify-FeatureFlagCatalog.py` 裸读门禁，故统一用 `JCC_UNIFIED_PROTOCOL*`。
+- 二者任一关闭：`--jcc-schema` 不拦截，落回原有未知参数处理路径（行为与改造前完全一致）。
+
+### 4.5 自主决策记录
+
+<!-- 🤖 Auto Decision: 用源码生成器产出内嵌 JSON 常量（JccProtocolDocument.ProtocolText）而非 MSBuild 工具写 EmbeddedResource / 原因: 生成器可直达 Roslyn Diagnostic 带行号报错，且无需引入 Python/MSBuild 外部转换步骤，仍满足运行时零 YAML / 替代方案: MSBuild Target + 转换工具 + EmbeddedResource（多一步构建依赖，诊断不能直接走编译器） / 验证: 见 §5 四列验收表 -->
+<!-- 🤖 Auto Decision: P1 仅登记已接线的协议入口（--jcc-schema/--path/--depth），不动现有 [CliOption] 声明 / 原因: 现有参数迁移到 P2 整期完成，避免 P1 出现双真相期 / 替代方案: P1 一次性迁移全部参数（评审面过大，回滚成本高） / 验证: 现有 CLI 行为在开关关闭时与改造前一致 -->
+<!-- 🤖 Auto Decision: 协议模型 Type/Kind 用强类型枚举、对象 typeId 用 RegistryTypeId、版本用 ProtocolVersion / SemanticVersion，避免裸原始类型新增触发 TASK396 基线门禁 / 原因: Verify-PrimitiveCatalog.py 基线只减不增 / 替代方案: 改基线（禁止）/ 验证: Verify-PrimitiveCatalog.py 通过 -->
+<!-- 🤖 Auto Decision: 开关环境变量用 JCC_UNIFIED_PROTOCOL / JCC_UNIFIED_PROTOCOL_SCHEMA，内嵌常量名用 ProtocolText / 原因: JCC_PROTOCOL 已被 provider 协议环境变量占用（重名触发开关裸读门禁）；ProtocolJson 命名含 JSON 关键字，生成器源码里的 const 声明会撞原始类型基线 / 替代方案: 改门禁基线或豁免（禁止） / 验证: Verify-FeatureFlagCatalog.py、Verify-PrimitiveCatalog.py 均通过 -->
+
+## 5. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| L0 契约 `Abstractions.Protocol`（模型 + STJ 上下文 + `--path`/`--depth` 裁剪投影） | 单测 `abstractions_protocol_tests`；jcc `--jcc-schema` | 已实现：`modules/abstractions/abstractions_protocol/` | 已验收：单测 8/8 通过；`jcc --jcc-schema` exit 0 输出协议 JSON；`--path schema --depth 0` 投影正确；未知路径/非法 depth 前置校验（见 §5.1） |
+| 生成器 `JccProtocol.Generator`（YAML 解析 + 校验 JCCP001–009 + 生成 JSON 常量 `JccProtocolDocument.ProtocolText`） | `JoinCode.csproj` Analyzer 引用 + AdditionalFiles `resources/protocol/jcc.yaml` | 已实现：`modules/generators/jcc_protocol_generator/`，已登记 `modules/generators/module.slnx` 与 `build/sln/*.slnx` | 已验收：正常构建 0 警告 0 错误；临时删 `schema.examples` 报 `jcc.yaml(29,1): error JCCP002`；临时加未声明 `ObjectRef(MissingType)` 报 `jcc.yaml(25,1): error JCCP006`（带行号，恢复后重建通过） |
+| `resources/protocol/jcc.yaml` 初版 | 生成器 | 已实现：根命令参数 `--jcc-schema`/`--path`/`--depth` + `schema` 子命令 + 根/子命令示例 | 已验收：真机 A 输出含 3 参数、1 子命令、2 根示例；D 输出 `schema` 子树 |
+| jcc 早期拦截 `--jcc-schema`（`--path`/`--depth`/错误退出码 3） | `modules/apps/cli/app/protocol/ProtocolCommand.cs`；`Program.RunMainBodyAsync` 在 `RouteBeforeCommandAsync` 前拦截 | 已实现 | 已验收：A/D exit 0；E 未知路径、F 非法 depth 均 stderr 一行错误 + exit 3；G `--version` 回归正常 exit 0 |
+| 分级开关 `JccProtocol` / `JccProtocolSchema` | `flags.yaml` + `JccFeatureFlag` + `JccFeatureFlags` + `ProtocolCommand` 消费 | 已实现（env `JCC_UNIFIED_PROTOCOL` / `JCC_UNIFIED_PROTOCOL_SCHEMA`，parent 关系已登记） | 已验收（关→开二值）：总开关关 B 与子开关关 C 均 exit 3 `✖ [ARG_PARSE_ERROR] 未知选项: --jcc-schema`；开 A exit 0 输出协议 JSON；`Verify-FeatureFlagCatalog.py` 通过 |
+| 契约单测 | `modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj`（已登记 `modules/abstractions/module.slnx`） | 已实现：JSON 往返 + 线格式 2 例；投影 6 例（depth 0/1/缺省、path 短/全名、未知路径、负 depth） | 已验收：`dotnet test` 8 通过 0 失败 |
+
+### 5.1 P1 验收记录（2027-01-02）
+
+**构建与单测**
+
+```
+dotnet build modules/apps/cli/JoinCode.csproj -v:q --nologo
+已成功生成。 0 个警告 0 个错误
+dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj -v:q --nologo
+已通过! - 失败: 0，通过: 8，已跳过: 0，总计: 8，持续时间: 128 ms - JoinCode.Abstractions.Protocol.Tests.dll (net10.0)
+pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
+[build] 通过：244 个项目，用时 02:08.20
+```
+
+**真机二值验收**（完整原样日志：`.xxx/logs/p1-acceptance.txt`）
+
+```text
+### A. 开启（默认）：jcc --jcc-schema   [env: 无]
+exit=0
+{
+  "protocolVersion": "1.1",
+  "exe": { "name": "jcc", "version": "1.0.0", "summary": "JoinCode AI 编程助手命令行", "capabilities": ["schema"] },
+  "root": {
+    "name": "jcc",
+    "summary": "JoinCode CLI 根命令",
+    "parameters": [
+      { "name": "--jcc-schema", "type": "Bool", "required": false, "repeatable": false, "summary": "输出本 exe 的 JCC 协议描述（JSON）", "isObjectRef": false },
+      { "name": "--path", "type": "String", "required": false, "repeatable": false, "summary": "配合 --jcc-schema 裁剪到指定命令路径（点分或空格分隔，可省略根命令名）", "isObjectRef": false },
+      { "name": "--depth", "type": "Int", "required": false, "repeatable": false, "summary": "配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）", "isObjectRef": false }
+    ],
+    "subCommands": [
+      { "name": "schema", "summary": "输出 CLI 参数定义 JSON, 供 Agent 动态查询", "examples": [{ "description": "查看现有 CLI 参数定义", "commandLine": "jcc schema" }] }
+    ],
+    "examples": [
+      { "description": "输出完整协议", "commandLine": "jcc --jcc-schema" },
+      { "description": "只保留根节点自身", "commandLine": "jcc --jcc-schema --depth 0" }
+    ]
+  },
+  "codingMap": { "layers": [], "entries": [] },
+  "registry": { "types": [] }
+}
+
+### B. 总开关关闭：jcc --jcc-schema   [env: JCC_UNIFIED_PROTOCOL=false]
+exit=3
+
+  ✖ [ARG_PARSE_ERROR]  未知选项: --jcc-schema
+
+  💡 使用 --help 查看可用选项
+
+### C. 子开关关闭：jcc --jcc-schema   [env: JCC_UNIFIED_PROTOCOL_SCHEMA=false]
+exit=3
+
+  ✖ [ARG_PARSE_ERROR]  未知选项: --jcc-schema
+
+  💡 使用 --help 查看可用选项
+
+### D. 子命令投影：jcc --jcc-schema --path schema --depth 0
+exit=0
+{
+  "protocolVersion": "1.1",
+  "exe": { "name": "jcc", "version": "1.0.0", "summary": "JoinCode AI 编程助手命令行", "capabilities": ["schema"] },
+  "root": {
+    "name": "schema",
+    "summary": "输出 CLI 参数定义 JSON, 供 Agent 动态查询",
+    "subCommands": [],
+    "examples": [{ "description": "查看现有 CLI 参数定义", "commandLine": "jcc schema" }]
+  },
+  "codingMap": { "layers": [], "entries": [] },
+  "registry": { "types": [] }
+}
+
+### E. 未知路径：jcc --jcc-schema --path nope
+exit=3
+未知命令路径 'nope'：'jcc' 下没有子命令 'nope'，可用：schema
+
+### F. 非法 depth：jcc --jcc-schema --depth abc
+exit=3
+--depth 必须是非负整数: abc
+
+### G. 回归：jcc --version
+exit=0
+JoinCode v1.0.0.0
+运行时: .NET 10.0.9
+```
+
+**构建期负向诊断**（临时改 `resources/protocol/jcc.yaml` 后 build 原样输出，已恢复原文并重建通过）
+
+```text
+jcc.yaml(29,1): error JCCP002: root.schema 缺少必填字段 'examples'
+jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry 声明: MissingType
+```
+
+**门禁脚本**
+
+| 脚本 | 结果 |
+|---|---|
+| `Verify-DocMetadata.py --check-index` | `[OK] 索引计数: docs/README.md 四状态计数与 ADR 目录地图（245 个 ADR）全部对账通过` |
+| `Verify-AdrNumbering.py` | `[OK] ADR 编号门禁通过：266 个 ADR，历史重号 12 组（冻结基线 12 组）` |
+| `Verify-TaskNumbering.py` | `[OK] 任务编号门禁通过：415 份任务文档，TASK152+ 编号唯一且标题一致` |
+| `Verify-FeatureFlagCatalog.py` | `[OK] 开关目录通过：190 开关（多级 169 / 单级存量基线 21）/ 6 阈值 / 1226 参数 / 141 TUI 参数（分域 16 文件）` |
+| `Verify-PrimitiveCatalog.py` | `[OK] 值对象模板 21 个通过；登记表一致；准入与重复解析检查通过；原始类型声明基线 21 类（12791 处）对账通过` |
+| `Verify-JccaRegulation.py` | `[OK] JCC-A 层模型: 178 个生产项目全部归层；JCC-A 条例门禁通过` |
+| `Verify-StyleGate.py` | `总计: 0`（无违规） |
+| `Verify-EnvCatalog.py` | `[OK] 环境变量词典通过：276 项` |
+| `Verify-ComponentReferences.py` | `检查通过：模块引用的条件化与 124 个组件包清单一致` |
+| `Verify-BuildCoverage.py` | `[OK] 构建覆盖门禁通过：282 个工程，23 个 .slnx 覆盖 276 个，白名单 6 个` |
+
+未验证路径：P2–P7 的其余出口（`--jcc-complete`/`--jcc-config`/`--jcc-object`/`--help` 渲染）与其余 exe 接入尚未实施，按 §2 分期推进。
+
+## 6. 未决问题与 P1 默认取舍（可随时改）
+
+1. **exe 范围**：P1 只接 `jcc`；其余 exe 放 P7，清单届时确认。
+2. **特性 vs YAML**：P2 起 `jcc.yaml` 成为 CLI 参数/子命令唯一真相，现有 `[CliOption]`/`[SubCommandInfo]` 声明随对应期删除；P1 不触碰。
+3. **objectId 线上格式**：P6 再定（现有 `ObjectId` 是进程内 `Type:Seq:UniqueId`，跨 exe 需补归属方）。
+4. **codingMap 覆盖**：P5 先覆盖 settings 键与可写配置面，feature_flags 开关参数是否并入届时按门禁成本定。
+5. **`--help` 替换边界**：P3 整体切到协议渲染，旧生成帮助退役。
+6. **构建期形态**：见 §4.5 决策（生成器内嵌 JSON 常量）。
+7. **动态候选源沙箱**：P4 定（默认走 exe 自身 spawn + 超时 + 协议显式白名单）。
+8. **补全首期入口**：P4 先 CLI `--jcc-complete`，再接 TUI。

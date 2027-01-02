@@ -1,0 +1,102 @@
+namespace JoinCode.Abstractions.Protocol;
+
+/// <summary>命令节点 — 递归描述一个子命令（含参数、约束、示例与子命令）。</summary>
+public sealed class CommandNode {
+    /// <summary>命令名。</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>一句话摘要。</summary>
+    public string Summary { get; init; } = "";
+
+    /// <summary>可选长描述。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>本命令的参数列表。</summary>
+    public Parameter[] Parameters { get; init; } = [];
+
+    /// <summary>子命令（递归）。</summary>
+    public CommandNode[] SubCommands { get; init; } = [];
+
+    /// <summary>参数约束。</summary>
+    public Constraint[] Constraints { get; init; } = [];
+
+    /// <summary>完整调用示例（每个命令至少一个）。</summary>
+    public Example[] Examples { get; init; } = [];
+}
+
+/// <summary>命令参数描述。</summary>
+public sealed class Parameter {
+    /// <summary>参数名（如 --env）。</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>短名（如 -e）。</summary>
+    public string? ShortName { get; init; }
+
+    /// <summary>取值类型。</summary>
+    public ProtocolValueType Type { get; init; }
+
+    /// <summary>是否必填。</summary>
+    public bool Required { get; init; }
+
+    /// <summary>是否可重复出现。</summary>
+    public bool Repeatable { get; init; }
+
+    /// <summary>默认值文本。</summary>
+    public string? DefaultValue { get; init; }
+
+    /// <summary>枚举取值（type = Enum 时必填，全小写）。</summary>
+    public string[] EnumValues { get; init; } = [];
+
+    /// <summary>一句话摘要。</summary>
+    public string Summary { get; init; } = "";
+
+    /// <summary>可选长描述。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>动态候选源（补全时由运行时命令产出候选）。</summary>
+    public DynamicSource? DynamicSource { get; init; }
+
+    /// <summary>是否接收 objectId（type = ObjectRef）。</summary>
+    public bool IsObjectRef { get; init; }
+
+    /// <summary>ObjectRef 指向的 registry 类型 id。</summary>
+    public RegistryTypeId? ObjectTypeId { get; init; }
+}
+
+/// <summary>动态候选源 — 参数候选值来自一条运行时命令的输出。</summary>
+public sealed class DynamicSource {
+    /// <summary>要执行的命令（仅允许协议显式声明的来源）。JSON 名 command。</summary>
+    [JsonPropertyName("command")]
+    public string Runner { get; init; } = "";
+
+    /// <summary>命令参数。</summary>
+    public string[] Args { get; init; } = [];
+
+    /// <summary>输出解析方式。</summary>
+    public DynamicParser Parser { get; init; }
+
+    /// <summary>超时毫秒数（超时降级为空候选）。JSON 名 timeoutMs。</summary>
+    [JsonPropertyName("timeoutMs")]
+    public int CutoffMs { get; init; }
+
+    /// <summary>parser = objectIds 时指向的 registry 类型 id。</summary>
+    public RegistryTypeId? ObjectTypeId { get; init; }
+}
+
+/// <summary>参数约束 — 互斥 / 依赖 / 至少其一。</summary>
+public sealed class Constraint {
+    /// <summary>约束种类。</summary>
+    public ConstraintKind Kind { get; init; }
+
+    /// <summary>参与约束的参数名（只能引用本命令声明的参数）。</summary>
+    public string[] Parameters { get; init; } = [];
+}
+
+/// <summary>完整调用示例。</summary>
+public sealed class Example {
+    /// <summary>示例说明。</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>完整命令行文本。</summary>
+    public CommandLine CommandLine { get; init; }
+}

@@ -44,6 +44,12 @@
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/generators/cli_option_generator/CliOption.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/generators/app_module_generator/AppModule.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- JCC 统一协议契约 + 唯一真相 jcc.yaml（ADR 0271 / TASK422）：生成器把 jcc.yaml 校验并内嵌为 JccProtocolDocument.ProtocolText -->
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
   </ItemGroup>
 
   <!-- AppModule.Generator 的显式顺序表：模块启动顺序按注册类名在这里声明 -->
@@ -51,6 +57,8 @@
     <AdditionalFiles Include="$(RepoRoot)resources/app/modules.yaml" />
     <!-- 服务装配清单（ADR 0180）：本程序集的服务注册由 services/*.yaml 的 id+type+lifetime 生成。 -->
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
+    <!-- JCC 统一协议唯一真相（ADR 0271）：JccProtocol.Generator 读入并生成内嵌 JSON。 -->
+    <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc.yaml" />
   </ItemGroup>
 
   <ItemGroup>

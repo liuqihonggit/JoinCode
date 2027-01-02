@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **190** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -217,6 +217,8 @@
 | `CompactKeepFirstUserSkipSummary` | true | `JCC_COMPACT_KEEP_FIRST_USER_SKIP_SUMMARY` | 保留首条用户消息时是否跳过既往压缩摘要消息（总开关 CompactKeepFirstUser 下；默认开启跳过摘要、继续找下一条合格用户消息；关闭时摘要消息也可作为置顶候选，仅跳过 system/tool/空文本） |
 | `DiffMultiRepo` | false | `JCC_DIFF_MULTI_REPO` | /diff 多仓库标签页总开关（默认关闭；开启后交互式 /diff 为工作区附加目录中识别出的其它 Git 仓库各生成一个来源 tab，切换到对应 tab 时按该仓库目录取 diff；关闭时来源集合、渲染与左右键切换与旧版逐字一致） |
 | `DiffMultiRepoLabel` | true | `JCC_DIFF_MULTI_REPO_LABEL` | /diff 多仓库标签行子开关（默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染「  仓库: {标签}」行，关闭只隐藏标签行、Repo 来源 tab 与按仓库取 diff 仍生效） |
+| `JccProtocol` | true | `JCC_UNIFIED_PROTOCOL` | JCC 统一协议总开关（ADR 0271；默认启用；关闭时 --jcc-schema/--jcc-complete/--jcc-config/--jcc-object 入口全部不拦截，行为与改造前逐字一致） |
+| `JccProtocolSchema` | true | `JCC_UNIFIED_PROTOCOL_SCHEMA` | JCC 协议 --jcc-schema 子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径） |
 
 ## 安全阈值（thresholds）
 

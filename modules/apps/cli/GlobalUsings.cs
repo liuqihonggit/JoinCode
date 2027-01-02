@@ -89,6 +89,7 @@ global using JoinCode.Abstractions.Onboarding;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Prompts;
 global using JoinCode.Abstractions.Prompts.ToolPrompts;
+global using JoinCode.Abstractions.Protocol;
 global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.Security.Shell;

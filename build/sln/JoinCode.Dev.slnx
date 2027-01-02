@@ -6,6 +6,7 @@
     <Project Path="../../modules/generators/app_module_generator/AppModule.Generator.csproj" />
     <Project Path="../../modules/generators/code_fixes/CodeFixes.csproj" />
     <Project Path="../../modules/generators/cli_option_generator/CliOption.Generator.csproj" />
+  <Project Path="../../modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" />
     <Project Path="../../modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" />
     <Project Path="../../modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
     <Project Path="../../modules/generators/prompt_section_generator/PromptSection.Generator.csproj" />
@@ -25,6 +26,7 @@
     <Project Path="../../modules/abstractions/abstractions_primitives_exceptions/Abstractions.Primitives.Exceptions.csproj" />
     <Project Path="../../modules/abstractions/abstractions_primitives_http/Abstractions.Primitives.Http.csproj" />
     <Project Path="../../modules/abstractions/abstractions_primitives_tools/Abstractions.Primitives.Tools.csproj" />
+  <Project Path="../../modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
     <Project Path="../../modules/abstractions/abstractions_primitives_localization/Abstractions.Primitives.Localization.csproj" />
     <Project Path="../../modules/abstractions/abstractions_primitives_shell/Abstractions.Primitives.Shell.csproj" />
     <Project Path="../../modules/abstractions/abstractions_primitives_configuration/Abstractions.Primitives.Configuration.csproj" />

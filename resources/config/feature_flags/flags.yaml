@@ -1433,3 +1433,21 @@ flags:
     group: behavior
     parent: DiffMultiRepo
     description: "/diff 多仓库标签行子开关（默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染「  仓库: {标签}」行，关闭只隐藏标签行、Repo 来源 tab 与按仓库取 diff 仍生效）"
+
+  - key: JccProtocol
+    env: JCC_UNIFIED_PROTOCOL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "JCC 统一协议总开关（ADR 0271；默认启用；关闭时 --jcc-schema/--jcc-complete/--jcc-config/--jcc-object 入口全部不拦截，行为与改造前逐字一致）"
+
+  - key: JccProtocolSchema
+    env: JCC_UNIFIED_PROTOCOL_SCHEMA
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: JccProtocol
+    description: "JCC 协议 --jcc-schema 子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径）"
+

@@ -109,6 +109,8 @@ partial class Program {
         await using var earlyAwaitTimer = StartEarlyAwaitTimer(args);
         Cli.TerminalHelper.Init();
         JoinCode.Abstractions.Shell.CommandTerminal.SetConsole(new CliCommandConsole());
+        // JCC 统一协议入口（ADR 0271 / TASK422）：早于参数解析与子命令路由拦截 --jcc-schema
+        if (App.Protocol.ProtocolCommand.TryHandle(args, out var protocolExitCode)) return protocolExitCode;
         var routeResult = await RouteBeforeCommandAsync(args, ctx).ConfigureAwait(false);
         if (routeResult is not null) return routeResult.Value;
         if (ctx.Options is not { } options) throw new InvalidOperationException("CommandLineOptions was not initialized");

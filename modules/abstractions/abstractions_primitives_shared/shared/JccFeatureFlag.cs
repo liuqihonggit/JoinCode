@@ -569,4 +569,8 @@ public enum JccFeatureFlag {
     CompactKeepFirstUser,
     /// <summary>/config list 已知配置项分组折叠密度（<c>JCC_CONFIG_LIST_FOLD</c>，默认关闭；开启后 /config list 按前缀分组折叠，/config list all 展开完整清单）。</summary>
     ConfigListFold,
+    /// <summary>JCC 统一协议总开关（<c>JCC_PROTOCOL</c>，默认启用；ADR 0271；关闭时所有 --jcc-* 协议入口不拦截，行为回到改造前）。</summary>
+    JccProtocol,
+    /// <summary>JCC 协议 --jcc-schema 入口子开关（<c>JCC_PROTOCOL_SCHEMA</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolSchema,
 }

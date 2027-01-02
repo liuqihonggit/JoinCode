@@ -239,7 +239,7 @@ public static class ProtocolHelpRenderer {
         return sb.ToString();
     }
 
-    /// <summary>按路由渲染命令子树概览；根返回概览，非根节点要求仍有子命令，叶子返回 null 交回旧帮助。</summary>
+    /// <summary>按路由渲染命令子树概览；根返回概览；叶子节点在协议中声明了参数时渲染协议帮助，否则返回 null 交回旧帮助。</summary>
     public static string? RenderCommand(JccProtocol protocol, string? route, HelpFormat format) {
         var segments = (route ?? string.Empty)
             .Split([' ', '\t', '/', '.'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -255,7 +255,7 @@ public static class ProtocolHelpRenderer {
         }
         if (node == protocol.Root)
             return RenderOverview(protocol, format);
-        if ((node.SubCommands ?? []).Length == 0)
+        if ((node.SubCommands ?? []).Length == 0 && (node.Parameters ?? []).Length == 0)
             return null;
         var displayName = protocol.Exe.Name + " " + string.Join(" ", path);
         return format switch {

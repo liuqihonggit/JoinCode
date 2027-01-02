@@ -11,4 +11,12 @@ public static class JccProtocolJson {
     /// <summary>把协议模型序列化为 JSON 文本（真实中文、camelCase、缩进）。</summary>
     public static string Serialize(JccProtocol protocol) =>
         RelaxedJsonSerializer.Serialize(protocol, JccProtocolJsonContext.Default);
+
+    /// <summary>把配置列表视图序列化为 JSON 文本。</summary>
+    public static string Serialize(ConfigListView view) =>
+        RelaxedJsonSerializer.Serialize(view, JccProtocolJsonContext.Default);
+
+    /// <summary>把配置写入 diff 序列化为 JSON 文本。</summary>
+    public static string Serialize(ConfigSetDiff diff) =>
+        RelaxedJsonSerializer.Serialize(diff, JccProtocolJsonContext.Default);
 }

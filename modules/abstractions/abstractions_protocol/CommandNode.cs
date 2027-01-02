@@ -104,6 +104,9 @@ public sealed class Parameter {
 
     /// <summary>是否由协议入口提前拦截、不进入常规参数解析器。</summary>
     public bool? Early { get; init; }
+
+    /// <summary>与本参数双向关联的配置 key（必须在 codingMap.entries 声明）。</summary>
+    public string[] RelatedConfigKeys { get; init; } = [];
 }
 
 /// <summary>动态候选源 — 参数候选值来自一条运行时命令的输出。</summary>

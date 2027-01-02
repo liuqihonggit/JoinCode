@@ -31,7 +31,7 @@ internal sealed class ProtocolCompiler {
     private static readonly string[] AliasKeys = { "id", "name", "summary" };
     private static readonly string[] ExitCodeKeys = { "id", "value", "summary", "category" };
     private static readonly string[] EnvVarKeys = { "id", "name", "summary", "category" };
-    private static readonly string[] ParameterKeys = { "name", "shortName", "type", "required", "repeatable", "defaultValue", "enumValues", "summary", "description", "dynamicSource", "isObjectRef", "objectTypeId", "id", "category", "riskLevel", "envVar", "example", "aliasOf", "aliasValue", "isNegation", "early" };
+    private static readonly string[] ParameterKeys = { "name", "shortName", "type", "required", "repeatable", "defaultValue", "enumValues", "summary", "description", "dynamicSource", "isObjectRef", "objectTypeId", "id", "category", "riskLevel", "envVar", "example", "aliasOf", "aliasValue", "isNegation", "early", "relatedConfigKeys" };
     private static readonly string[] DynamicKeys = { "command", "args", "parser", "timeoutMs", "objectTypeId" };
     private static readonly string[] ConstraintKeys = { "kind", "parameters" };
     private static readonly string[] ExampleKeys = { "description", "commandLine" };
@@ -46,6 +46,9 @@ internal sealed class ProtocolCompiler {
     private readonly List<ProtocolDiagnostic> _diags;
     private readonly Dictionary<string, YamlMapping> _types = new Dictionary<string, YamlMapping>(StringComparer.Ordinal);
     private readonly HashSet<string> _configKeys = new HashSet<string>(StringComparer.Ordinal);
+    private readonly HashSet<string> _commandNames = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<KeyValuePair<int, string>> _relatedConfigRefs = new List<KeyValuePair<int, string>>();
+    private readonly List<KeyValuePair<int, string>> _relatedCommandRefs = new List<KeyValuePair<int, string>>();
 
     private ProtocolCompiler(YamlMapping doc, List<ProtocolDiagnostic> diags) {
         _doc = doc;
@@ -83,6 +86,7 @@ internal sealed class ProtocolCompiler {
         ValidateExitCodes();
         ValidateEnvVars();
         ValidateCodingMap();
+        ValidateRelatedRefs();
         if (_diags.Count > 0)
             return null;
         return JsonTextEmitter.Emit(_doc);
@@ -203,6 +207,8 @@ internal sealed class ProtocolCompiler {
     private string? ValidateCommand(YamlMapping map, string where) {
         CheckKeys(map, where, CommandKeys);
         var commandName = Text(map, "name", where, true);
+        if (commandName != null)
+            _commandNames.Add(commandName);
         Text(map, "summary", where, true);
         Text(map, "description", where, false);
         var commandId = Text(map, "id", where, false);
@@ -260,6 +266,8 @@ internal sealed class ProtocolCompiler {
                         var aliasName = Text(aliasMap, "name", childWhere + ".aliases[]", true);
                         if (aliasName != null && !childNames.Add(aliasName))
                             Report("JCCP008", LineOf(aliasMap, "name"), where + " 子命令/别名重名: " + aliasName);
+                        if (aliasName != null)
+                            _commandNames.Add(aliasName);
                         Text(aliasMap, "summary", childWhere + ".aliases[]", true);
                     }
                 }
@@ -337,6 +345,11 @@ internal sealed class ProtocolCompiler {
         Text(map, "aliasValue", ctx, false);
         Flag(map, "isNegation", ctx, false, false);
         Flag(map, "early", ctx, false, false);
+        var relatedConfigKeys = TextItems(map, "relatedConfigKeys", ctx, false, false);
+        if (relatedConfigKeys != null) {
+            foreach (var relatedKey in relatedConfigKeys)
+                _relatedConfigRefs.Add(new KeyValuePair<int, string>(LineOf(map, "relatedConfigKeys"), relatedKey));
+        }
         var dynamicNode = Find(map, "dynamicSource");
         if (dynamicNode != null)
             ValidateDynamicSource(dynamicNode, ctx);
@@ -500,6 +513,17 @@ internal sealed class ProtocolCompiler {
             ValidateConfigEntries(entries, "codingMap.entries");
     }
 
+    private void ValidateRelatedRefs() {
+        foreach (var pair in _relatedConfigRefs) {
+            if (!_configKeys.Contains(pair.Value))
+                Report("JCCP009", pair.Key, "relatedConfigKeys 引用了未声明的配置 key: " + pair.Value);
+        }
+        foreach (var pair in _relatedCommandRefs) {
+            if (!_commandNames.Contains(pair.Value))
+                Report("JCCP009", pair.Key, "relatedCommands 引用了未声明的命令: " + pair.Value);
+        }
+    }
+
     private void ValidateConfigEntries(IList<YamlNode> items, string where) {
         foreach (var item in items) {
             var map = item as YamlMapping;
@@ -521,7 +545,11 @@ internal sealed class ProtocolCompiler {
             ValidateEnumValues(valueKind, enumValues, map, ctx);
             Flag(map, "isSecret", ctx, false, false);
             Text(map, "deprecatedBy", ctx, false);
-            TextItems(map, "relatedCommands", ctx, false, false);
+            var relatedCommands = TextItems(map, "relatedCommands", ctx, false, false);
+            if (relatedCommands != null) {
+                foreach (var command in relatedCommands)
+                    _relatedCommandRefs.Add(new KeyValuePair<int, string>(LineOf(map, "relatedCommands"), command));
+            }
             var isObjectRef = Flag(map, "isObjectRef", ctx, false, false);
             ValidateObjectRef(valueKind, isObjectRef, map, ctx);
             var children = Items(map, "children", ctx, false);

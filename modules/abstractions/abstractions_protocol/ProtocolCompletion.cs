@@ -45,6 +45,58 @@ public static class ProtocolCompletion {
         return CompleteNode(node, partial ?? string.Empty);
     }
 
+    /// <summary>按协议补全（异步动态源版本）：route 定位命令或参数，partial 为前缀。</summary>
+    public static async Task<CompletionOutcome> CompleteAsync(
+        JccProtocol protocol, string? route, string? partial, Func<DynamicSource, Task<CompletionOutcome>>? dynamicResolver = null) {
+        var segments = (route ?? string.Empty).Split(RouteSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var node = protocol.Root;
+        var start = segments.Length > 0 && string.Equals(segments[0], protocol.Root.Name, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        for (var i = start; i < segments.Length; i++) {
+            var segment = segments[i];
+            var parameter = FindParameter(node, segment);
+            if (parameter is not null && i == segments.Length - 1)
+                return await CompleteParameterAsync(parameter, partial ?? string.Empty, dynamicResolver).ConfigureAwait(false);
+            var child = FindSubCommand(node, segment);
+            if (child is null)
+                return new CompletionOutcome { Reason = "未知路径: " + segment };
+            node = child;
+        }
+        return CompleteNode(node, partial ?? string.Empty);
+    }
+
+    private static async Task<CompletionOutcome> CompleteParameterAsync(
+        Parameter parameter, string partial, Func<DynamicSource, Task<CompletionOutcome>>? dynamicResolver) {
+        var candidates = StaticParameterCandidates(parameter, partial);
+        if (parameter.DynamicSource is null)
+            return CompletionOutcome.Ok(Distinct(candidates));
+        if (dynamicResolver is null)
+            return CompletionOutcome.DegradedOutcome("未配置动态候选执行器", Distinct(candidates));
+        CompletionOutcome dynamic;
+        try {
+            dynamic = await dynamicResolver(parameter.DynamicSource).ConfigureAwait(false);
+        } catch (Exception ex) {
+            return CompletionOutcome.DegradedOutcome("动态候选执行失败: " + ex.Message, Distinct(candidates));
+        }
+        foreach (var value in dynamic.Candidates ?? [])
+            AddIfMatch(candidates, value, partial);
+        return new CompletionOutcome {
+            Candidates = Distinct(candidates),
+            Degraded = dynamic.Degraded,
+            Reason = dynamic.Reason,
+        };
+    }
+
+    private static List<string> StaticParameterCandidates(Parameter parameter, string partial) {
+        var candidates = new List<string>();
+        foreach (var value in parameter.EnumValues ?? [])
+            AddIfMatch(candidates, value, partial);
+        if (parameter.Type == ProtocolValueType.Bool) {
+            AddIfMatch(candidates, "true", partial);
+            AddIfMatch(candidates, "false", partial);
+        }
+        return candidates;
+    }
+
     private static CompletionOutcome CompleteNode(CommandNode node, string partial) {
         var candidates = new List<string>();
         if (partial.Length > 0 && partial[0] == '-') {

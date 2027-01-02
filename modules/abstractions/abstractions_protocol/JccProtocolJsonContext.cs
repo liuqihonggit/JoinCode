@@ -12,5 +12,7 @@ namespace JoinCode.Abstractions.Protocol;
     WriteIndented = true)]
 [JsonSerializable(typeof(JccProtocol))]
 [JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(ConfigListView))]
+[JsonSerializable(typeof(ConfigSetDiff))]
 public partial class JccProtocolJsonContext : JsonSerializerContext {
 }

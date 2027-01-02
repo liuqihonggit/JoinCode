@@ -577,4 +577,6 @@ public enum JccFeatureFlag {
     JccProtocolHelp,
     /// <summary>JCC 协议 --jcc-complete 补全入口子开关（<c>JCC_UNIFIED_PROTOCOL_COMPLETE</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
     JccProtocolComplete,
+    /// <summary>JCC 协议 --jcc-config 配置空间入口子开关（<c>JCC_UNIFIED_PROTOCOL_CONFIG</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolConfig,
 }

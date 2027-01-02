@@ -2,11 +2,8 @@ namespace JoinCode.App.Protocol;
 
 /// <summary>动态候选源执行器（ADR 0271 / TASK422 P4）— 白名单校验 + 超时强杀 + 非 0 退出/解析失败降级为空候选。</summary>
 internal static class DynamicCompletionRunner {
-    /// <summary>同步执行动态候选源（供早期协议入口调用）。</summary>
-    public static CompletionOutcome Resolve(JccProtocol protocol, DynamicSource source) =>
-        ResolveAsync(protocol, source).GetAwaiter().GetResult();
-
-    private static async Task<CompletionOutcome> ResolveAsync(JccProtocol protocol, DynamicSource source) {
+    /// <summary>异步执行动态候选源（供协议补全入口 await 调用）。</summary>
+    public static async Task<CompletionOutcome> ResolveAsync(JccProtocol protocol, DynamicSource source) {
         var runner = (source.Runner ?? string.Empty).Trim();
         if (runner.Length == 0)
             return CompletionOutcome.DegradedOutcome("动态候选源缺少命令");

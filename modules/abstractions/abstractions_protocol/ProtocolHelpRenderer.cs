@@ -76,6 +76,35 @@ public static class ProtocolHelpRenderer {
             : helper.ByCategory(category, null, hint);
     }
 
+    /// <summary>配置空间帮助（与 --jcc-config 同源：同一份 codingMap layers/entries）。</summary>
+    public static string RenderConfig(JccProtocol protocol, HelpFormat format) {
+        var layers = (protocol.CodingMap.Layers ?? []).OrderBy(static l => l.Rank).ToArray();
+        var entries = ProtocolConfigProjector.Flatten(protocol);
+        var sb = new StringBuilder(1024);
+        if (format == HelpFormat.Markdown) sb.AppendLine("## 配置空间（codingMap）").AppendLine();
+        if (format == HelpFormat.Man) sb.AppendLine(".SH CONFIG").AppendLine();
+        sb.AppendLine(format == HelpFormat.Text ? "配置层级（优先级低→高）:" : "配置层级（优先级低→高）:");
+        foreach (var layer in layers) {
+            var mode = layer.Writable ? "可写" : "只读";
+            if (format == HelpFormat.Text)
+                sb.AppendLine($"  {layer.Name,-10} priority={layer.Rank} {mode} {layer.Origin}");
+            else
+                sb.AppendLine($"- `{layer.Name}` priority={layer.Rank} {mode} {layer.Origin}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("配置项:");
+        foreach (var entry in entries) {
+            var secret = entry.IsSensitive ? " [敏感]" : "";
+            var related = entry.RelatedCommands.Length > 0 ? $" 关联命令: {string.Join(",", entry.RelatedCommands)}" : "";
+            var typeName = entry.Type == ProtocolValueType.EnumType ? "Enum" : entry.Type.ToString();
+            if (format == HelpFormat.Text)
+                sb.AppendLine($"  {entry.Key,-34} {typeName,-8} {entry.Summary}{secret}{related}");
+            else
+                sb.AppendLine($"- `{entry.Key}` ({typeName}) — {entry.Summary}{secret}{related}");
+        }
+        return sb.ToString();
+    }
+
     /// <summary>退出码帮助文本（按分类列出退出码与含义）。</summary>
     public static string RenderExitCodes(JccProtocol protocol, string? category, string? hint, HelpFormat format) {
         var entries = (protocol.ExitCodes ?? [])

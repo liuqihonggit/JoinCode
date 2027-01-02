@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1–P4 已实现并通过真机验收；P4 完成 CLI 协议补全入口与引擎，TUI 消费点留 P7；P5–P7 待施工，暂不开 PR）
+- 状态：进行中（P1–P5 已实现并通过真机验收；P4 补全消费点 TUI 留 P7；P6–P7 待施工，暂不开 PR）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -26,7 +26,7 @@
 | **P2** | 全局参数单一真相（**已完成**） | `CliArg` 39 个参数已迁入 `jcc.yaml`（`root.parameters`，加 `early: true` 的 3 个协议入口参数）；`CliOptionGenerator` 在带 `jcc.yaml` 的项目里改从 YAML 生成 `CliArg` 枚举/解析器/帮助/Schema/常量；`CliArg.cs` 的 39 条 `[CliOption]` 声明已随文件归档清零（子命令参数特性留 P3）；jcc 内部读取点改用生成的 `CliArgCliOptionConstants.*LongName` | 改 YAML 某项摘要 → `-h options` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析行为与改造前逐字一致；AOT 通过（结果见 §5.2） |
 | **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器（**已完成**） | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役（结果见 §5.3） |
 | **P4** | 补全：`--jcc-complete` + JCC 消费（**核心已完成**，TUI 消费点留 P7） | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；`--jcc-complete --path --partial` 返回候选；JCC TUI/CLI 补全改走协议（CLI 入口已完成，TUI Tab 接入留 P7） | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议（见 §5.4） |
-| **P5** | 配置空间 codingMap + `--jcc-config` | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands` | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致 |
+| **P5** | 配置空间 codingMap + `--jcc-config`（**已完成**） | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands`/`relatedConfigKeys`；`-h config` 与 `--jcc-config` 同源 | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致（见 §5.5） |
 | **P6** | 对象空间 registry + `--jcc-object` | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析 |
 | **P7** | 其余 exe 接入 + 版本协商 | `jcc` 之外各 exe（范围见 §7 Q1）各自 `jcc.yaml` + 入口一行；`protocolVersion` 协商与降级；JCC 跨 exe 发现与补全 | 每个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令 |
 
@@ -306,6 +306,43 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 
 - JCC TUI Tab 补全（`native_tui` 的 slash/输入补全）尚未接入 `--jcc-complete` / 协议模型，随 P7 其余 exe 接入统一处理；当前 `--jcc-complete` 已向 shell/TUI 提供稳定 CLI 契约。
 - `jcc.yaml` 暂未声明实际 `dynamicSource`（现有参数无合适无副作用数据源）；执行器已支持 `lines`/`json`/`csv`/`objectIds` 与超时/白名单，P5/P6 配置与对象空间接入时挂载真实来源。
+
+## 5.5 P5 配置空间 codingMap + `--jcc-config`（已完成，2027-01-02）
+
+### 实现
+
+- **协议模型**：`Parameter` 增 `relatedConfigKeys`（与 `ConfigEntry.relatedCommands` 构成参数↔配置双向关联）；`jcc.yaml` 根部新增 early 参数 `--jcc-config`/`--key`/`--set`/`--layer`，`exe.capabilities` 声明 `schema/config-read/config-write`；`codingMap.layers` 登记 4 层（`default` 只读嵌入默认值、`user` `~/.jcc/settings.yml`、`pro` `{projectRoot}/.jcc/settings.yml`、`local` `{projectRoot}/.jcc/settings.local.yml`，优先级 0/10/20/30）；`codingMap.entries` 登记 11 个真实配置项（`current.profile`/`current.debuglog`/`current.effortLevel`/`current.autoCompactEnabled`/`current.fastMode`/`current.autoMemoryEnabled`/`autoFetchModels`/`vendor.openai.endpoint`/`vendor.openai.apiKeyEnvVar`/`vendor.openai.model`/敏感项 `vendor.openai.apiKey`）；`--effort`/`--debuglog`/`--profile` 分别关联 `current.effortLevel`/`current.debuglog`/`current.profile`。
+- **构建期校验**：`ProtocolCompiler` 支持 `relatedConfigKeys` 字段并新增 `ValidateRelatedRefs`——`relatedConfigKeys` 必须命中 `codingMap.entries`、`relatedCommands` 必须命中已声明命令/别名，否则 `JCCP009` 带行号编译失败。
+- **投影与脱敏**：L0 新增 `ProtocolConfig.cs`（`ConfigSourceView`/`ConfigEntryView`/`ConfigListView`/`ConfigSetDiff`/`ResolvedConfigValue`/`ProtocolConfigProjector`）：展平 children、按层解析最高优先级值、未命中回退默认层；敏感项值一律替换为 `***`（投影器强制，调用方无法绕过）；`TryNormalizeValue` 按类型校验并规范化 Bool/Int/Float/Enum/ObjectRef。
+- **存储适配与 CLI 入口**：`ProtocolConfigStore` 将层 `location` 解析为物理文件（`~/` 展开用户目录、`{projectRoot}/` 向上找 `.git`/`.jcc`），用 YamlDotNet 读取 YAML/JSON 键路径并返回 1 起行号；`--set` 写入默认 `user` 层或 `--layer` 指定可写层（YAML 原位替换标量或按父块缩进追加嵌套键，JSON 经 JsonNode 重写）；`ProtocolConfigCommand.TryHandle` 在 `Program.RunMainBodyAsync` 早期拦截 `--jcc-config`（受开关 `JccProtocolConfig` 保护，环境变量 `JCC_UNIFIED_PROTOCOL_CONFIG`，默认 true，parent `JccProtocol`）：读取输出 `ConfigListView` JSON，`--key` 输出单项，`--set` 先检查 `config-write` capability、拒绝敏感项与未知 key、校验类型后写入并输出 `ConfigSetDiff`（before/after/changed/层级/文件/行号）。
+- **帮助同源**：`ProtocolHelpRenderer.RenderConfig` 直接投影同一 `codingMap`，`ApplicationBuilder.ShowHelp` 新增 `config` 主题（`jcc -h config [--help-format text|markdown|man]`），概览帮助主题增加 `jcc -h config`。
+
+### 验收
+
+- **真实用户配置读取（行号核对）**：`jcc --jcc-config --key current.profile` exit 0，输出 `value=deepseek`、`source.layer=user`、`source.file=C:\Users\54076\.jcc\settings.yml`、`source.line=45`（与 `Select-String` 实际行号 45 一致）；`--key current.effortLevel` 输出 `high/medium` 对应真实行号 57。
+- **敏感项脱敏**：临时 `USERPROFILE` 下 `settings.yml` 写入 `vendor.openai.apiKey: SUPER-SECRET-XYZ`，全量 `--jcc-config` 输出中 `secret-visible=False`，该项 `value="***"` 且保留来源 `layer=pro/file/line=8`；`--set vendor.openai.apiKey=SHOULDNEVERSHOW` exit 3 `敏感配置项禁止命令行回写: vendor.openai.apiKey`（值未出现在任何输出）。
+- **层级与 diff**：临时环境 `--jcc-config --key current.profile` 命中 `layer=user, line=2`；`--set current.profile=changed` exit 0 输出 `before=testprofile, after=changed, changed=true, line=2`；`--set vendor.openai.model=newmodel` 在既有 `vendor.openai:` 块内正确缩进追加（line 9）并 `changed=true`；`--set autoFetchModels=false` 追加顶层键（line 11）并 `changed=true`；`--set current.effortLevel=turbo` exit 3 `取值必须是: low/medium/high/max/xhigh/auto/unset`；`--key nope` exit 3 `未知配置 key: nope`。
+- **本地 JSON 层**：临时项目 `.jcc/settings.local.yml`（JSON）读取 `current.profile=localprof` 返回 `layer=local, line=3`；`--set current.profile=jsonchanged --layer local` exit 0，文件重写保持 JSON 缩进且其余字段保留；`--layer default` exit 3 `配置层级不可写或不可用: default`。
+- **单源同步（改 YAML 一处多出口一致）**：临时将 `codingMap.entries` 中 `current.profile` 摘要改为「P5单源配置档案」并重建（0 警告 0 错误）→ `jcc --jcc-config --key current.profile`、`jcc -h config`、`jcc --jcc-schema` 三处同时出现「P5单源配置档案」；恢复 YAML 重建后全部消失。
+- **capability 二值**：临时移除 `exe.capabilities` 中 `config-write` 并重建 → `jcc --jcc-config --set current.profile=changed` exit 3 `当前 exe 未声明 config-write 能力，拒绝写入配置`，目标文件未被修改（`file-unchanged=True`）；恢复 capability 重建后 `--set` 正常返回 diff（前项已验收）。
+- **开关二值**：`JCC_UNIFIED_PROTOCOL_CONFIG=false` 时 `jcc --jcc-config --key current.profile` exit 3 `✖ [ARG_PARSE_ERROR] 未知选项: --jcc-config`；`true` 时同输入 exit 0 输出 JSON。
+- **构建期校验**：临时把 `--effort` 的 `relatedConfigKeys` 改为不存在的 `current.nope` → 构建报 `resources/protocol/jcc.yaml(107,1): error JCCP009: relatedConfigKeys 引用了未声明的配置 key: current.nope`；恢复后重建 0 警告 0 错误。
+- **构建与门禁**：CLI Debug 构建 0 警告 0 错误；`Build-AllDomains.ps1` 通过 244 项目（02:00.15）；Release AOT 构建 0 警告 0 错误（01:05.11）；`Verify-EnvCatalog.py`（276 项）、`Verify-FeatureFlagCatalog.py`（193 开关，多级 172/单级 21）、`Verify-ToolSurface.py`、`Verify-PrimitiveCatalog.py`（21 类 12791 处基线对账）、`Verify-BuildCoverage.py`（282 工程）、`Verify-StyleGate.py`、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py` 全部 exit 0。
+- **单测**：协议单测 18/18 通过（新增 `ProtocolConfigTests` 3 例：有效值/来源/默认层/敏感脱敏、类型枚举校验、`RenderConfig` 与 JSON 视图同源及 `isSecret`/`changed` 线名）；另 P4 动态源执行器改为全异步 `ResolveAsync` 供 `ProtocolCompletionCommand.TryHandleAsync` await，消除同步阻塞并保证 `--jcc-complete` 回归通过（`mcp_call..mcp_serve` 5 行 exit 0）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `codingMap` layers/entries + 参数 `relatedConfigKeys` + 构建期引用校验 | `JccProtocol` / `ProtocolCompiler` / `resources/protocol/jcc.yaml` | 已实现：4 层、11 配置项、3 组参数↔配置关联、`ValidateRelatedRefs` | 已验收：`--jcc-schema` 含 codingMap；非法引用 JCCP009 带行号；单测 18/18 |
+| L0 配置投影与敏感脱敏 + 值类型校验 | `ProtocolConfig.cs` / `JccProtocolJsonContext` | 已实现：`ProtocolConfigProjector`、`ConfigListView`/`ConfigSetDiff` | 已验收：脱敏 `***` 且原值零泄露；类型/枚举校验 exit 3；单测通过 |
+| 层文件读取（层级/文件/行号）与写入适配 | `ProtocolConfigStore`（YamlDotNet 行号 + YAML/JSON 写） | 已实现：YAML 标量替换/嵌套追加、JSON JsonNode 重写 | 已验收：真实 settings 行号 45 一致；YAML/JSON 写入 diff 正确 |
+| `--jcc-config` 入口 + capability 控制 + 开关 | `ProtocolConfigCommand` / `Program` / `JccProtocolConfig`（`JCC_UNIFIED_PROTOCOL_CONFIG`） | 已实现：list/key/set/layer 与 capability 检查 | 已验收：关→开 exit 3→0；无 config-write 拒绝写入且文件不变；有 capability 返回 diff |
+| `-h config` 帮助章节同源 | `ProtocolHelpRenderer.RenderConfig` / `ApplicationBuilder` | 已实现：Text/Markdown/Man + 概览主题行 | 已验收：改 YAML 摘要 `-h config`/`--jcc-config`/`--jcc-schema` 同步 |
+
+### 边界（后续期处理）
+
+- `ObjectRef` 类型配置项的 `--set` 当前仅校验非空并写入 objectId 文本，完整引用校验与 `--jcc-object` 桥接留 P6。
+- `--set` 的 diff 以有效值为 before/after（若更高优先级层覆盖，则 `changed=false` 但目标层文件已更新）；分层覆盖详情随 P6/P7 按需扩展。
+- 配置读取按层文件文本直接解析，不替换现有 `IConfigurationService`/`ConfigurationRoot` 运行时；`--jcc-config` 是协议自省/脚本入口，`-h config` 仅展示 codingMap 声明。
 
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 

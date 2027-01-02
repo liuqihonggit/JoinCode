@@ -6,7 +6,7 @@ exe:
   name: jcc
   version: 1.0.0
   summary: JoinCode AI 编程助手命令行
-  capabilities: [schema]
+  capabilities: [schema, config-read, config-write]
 root:
   name: jcc
   summary: JoinCode CLI 根命令
@@ -31,6 +31,22 @@ root:
       type: String
       early: true
       summary: "补全前缀（--jcc-complete 使用）"
+    - name: "--jcc-config"
+      type: Bool
+      early: true
+      summary: "输出配置空间视图（有效值+来源层级/文件/行号）"
+    - name: "--key"
+      type: String
+      early: true
+      summary: "配置 key（配合 --jcc-config 读取单个配置项）"
+    - name: "--set"
+      type: String
+      early: true
+      summary: "写入配置项 key=value（需要 exe 声明 config-write 能力）"
+    - name: "--layer"
+      type: String
+      early: true
+      summary: "写入目标层级名（配合 --set，默认 user）"
     - id: Help
       name: "--help"
       shortName: "-h"
@@ -88,6 +104,7 @@ root:
       summary: "设置推理力度 (low/medium/high/max/xhigh/auto/unset)"
       category: "基础"
       envVar: "JCC_EFFORT_LEVEL"
+      relatedConfigKeys: ["current.effortLevel"]
       example: "jcc --effort high -p \"hello\""
     - id: Verbosity
       name: "--verbosity"
@@ -137,6 +154,7 @@ root:
       summary: "启用调试日志输出（[WIRE] [STEP] [READY] 等，等效于 JCC_DEBUGLOG=1）"
       category: "诊断"
       envVar: "JCC_DEBUGLOG"
+      relatedConfigKeys: ["current.debuglog"]
     - id: Continue
       name: "--continue"
       shortName: "-c"
@@ -277,6 +295,7 @@ root:
       summary: "指定运行时 Profile（如 base/headless/sdk/ci）"
       category: "基础"
       envVar: "JCC_NODE_PROFILE"
+      relatedConfigKeys: ["current.profile"]
   examples:
     - description: 输出完整协议
       commandLine: jcc --jcc-schema
@@ -1027,7 +1046,78 @@ envVars:
   - id: JevApiKey
     name: "JEV_API_KEY"
 codingMap:
-  layers: []
-  entries: []
+  layers:
+    - name: default
+      priority: 0
+      location: "embedded:protocol.codingMap"
+      writable: false
+    - name: user
+      priority: 10
+      location: "~/.jcc/settings.yml"
+      writable: true
+    - name: pro
+      priority: 20
+      location: "{projectRoot}/.jcc/settings.yml"
+      writable: true
+    - name: local
+      priority: 30
+      location: "{projectRoot}/.jcc/settings.local.yml"
+      writable: true
+  entries:
+    - key: current.profile
+      type: String
+      summary: "当前模型供应商配置档案"
+      relatedCommands: ["prompt"]
+    - key: current.debuglog
+      type: Bool
+      summary: "启用调试日志输出"
+      defaultValue: "false"
+      relatedCommands: ["prompt"]
+    - key: current.effortLevel
+      type: Enum
+      summary: "推理力度级别"
+      defaultValue: "medium"
+      enumValues: ["low", "medium", "high", "max", "xhigh", "auto", "unset"]
+      relatedCommands: ["prompt"]
+    - key: current.autoCompactEnabled
+      type: Bool
+      summary: "自动压缩上下文"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: current.fastMode
+      type: Bool
+      summary: "快速模式"
+      defaultValue: "false"
+      relatedCommands: ["prompt"]
+    - key: current.autoMemoryEnabled
+      type: Bool
+      summary: "自动记忆开关"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: autoFetchModels
+      type: Bool
+      summary: "自动拉取供应商模型列表"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.endpoint
+      type: String
+      summary: "OpenAI 兼容端点地址"
+      defaultValue: "https://api.openai.com/v1"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.apiKeyEnvVar
+      type: String
+      summary: "OpenAI API Key 的环境变量名"
+      defaultValue: "OPENAI_API_KEY"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.model
+      type: String
+      summary: "OpenAI 供应商默认模型"
+      defaultValue: "gpt-5.6-sol"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.apiKey
+      type: String
+      summary: "OpenAI API Key（敏感项：读取脱敏、禁止命令行回写）"
+      isSecret: true
+      relatedCommands: ["prompt"]
 registry:
   types: []

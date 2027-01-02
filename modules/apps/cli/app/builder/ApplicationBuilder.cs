@@ -362,6 +362,9 @@ public static class ApplicationBuilder {
             case "exit" or "exitcode" or "exitcodes":
             ShowExitCodes(format);
             break;
+            case "config" or "configs" or "configuration":
+            Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderConfig(ProtocolRuntime.Model, format));
+            break;
             case "examples" or "ex" or "example":
             if (format == HelpFormat.Text) Cli.TerminalHelper.WriteLine(CliArgParser.GetHelpText("examples"));
             else Cli.TerminalHelper.WriteLine(ProtocolHelpRenderer.RenderExamples(ProtocolRuntime.Model, format));
@@ -398,6 +401,7 @@ public static class ApplicationBuilder {
         Cli.TerminalHelper.WriteLine("  jcc -h sub         子命令(按分类分组)");
         Cli.TerminalHelper.WriteLine("  jcc -h env         环境变量");
         Cli.TerminalHelper.WriteLine("  jcc -h exit        退出码");
+        Cli.TerminalHelper.WriteLine("  jcc -h config      配置项与来源层级");
         Cli.TerminalHelper.WriteLine("  jcc -h examples    使用示例");
         Cli.TerminalHelper.NewLine();
         Cli.TerminalHelper.WriteLine("快捷方式:");

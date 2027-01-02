@@ -7,7 +7,7 @@ namespace NativeTui.Core.Markdown;
 ///（修复青蛙TUI 前缀只加一次的坑）；列表 2 空格/层缩进 + "- "/"N. " 前缀（TASK418 任务列表项开关接通时为 ☐/☑/▶ 前缀；
 ///（有序深度分级：0/1 数字、2 字母、3 罗马数字；项内续行对齐内容列，嵌套列表自带缩进前缀）；
 /// 代码块原文逐行；hr = "---"；表格列宽 = max(显示宽, 3) + "|" 分隔；
-/// 顶层块间空 1 行（基准 Box gap 视觉主路径），引用/列表内部子块连续不空行。
+/// 顶层块间空 <see cref="TuiSpacing.MarkdownBlockGap"/> 行（默认 1 = 基准 Box gap 视觉主路径），引用/列表内部子块连续不空行。
 /// </summary>
 public static class MarkdownLayout
 {
@@ -32,7 +32,7 @@ public static class MarkdownLayout
         return lines.ToResult();
     }
 
-    /// <summary>追加块序列 — 顶层块间空 1 行，引用/列表内子块连续（gapBetweenBlocks 由调用方决定）。</summary>
+    /// <summary>追加块序列 — 顶层块间插 <see cref="TuiSpacing.MarkdownBlockGap"/> 个空行（默认 1 = 既有节奏，0 = 块间紧贴），引用/列表内子块连续（gapBetweenBlocks 由调用方决定）。</summary>
     private static void AppendBlocks(
         IReadOnlyList<MarkdownBlock> blocks,
         int width,
@@ -47,7 +47,10 @@ public static class MarkdownLayout
         {
             if (gapBetweenBlocks && !first)
             {
-                lines.Add([]);
+                for (var gapIndex = 0; gapIndex < TuiSpacing.MarkdownBlockGap; gapIndex++)
+                {
+                    lines.Add([]);
+                }
             }
 
             AppendBlock(block, width, prefix, continuationPrefix, extraStyle, lines);

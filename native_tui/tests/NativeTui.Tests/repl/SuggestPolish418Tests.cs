@@ -12,25 +12,34 @@ public sealed class SuggestPolish418Tests
     private static List<CommandSuggestion> Items(int count, string description = "desc") =>
         Enumerable.Range(0, count).Select(i => new CommandSuggestion($"cmd{i}", description, [], IsHidden: false)).ToList();
 
-    /// <summary>TuiParam 环境变量作用域（用完恢复；与 BannerItemTests 同形态）。</summary>
+    /// <summary>TuiParam 环境变量作用域（用完恢复；与 BannerItemTests 同形态）。
+    /// TASK422：作用域内同时把 SuggestionPaddingX/Y 归零，回到旧布局基线，避免 418 列位断言受留白影响。</summary>
     private sealed class ParamScope : IDisposable
     {
         private readonly string? _iconsPrevious;
         private readonly string? _bgPrevious;
+        private readonly string? _padXPrevious;
+        private readonly string? _padYPrevious;
 
-        /// <summary>创建作用域 — null = 不覆盖该开关（读 yml 默认值）。</summary>
+        /// <summary>创建作用域 — null = 不覆盖该开关（读 yml 默认值）；padding 强制为 0。</summary>
         public ParamScope(int? typeIcons, int? focusBackground)
         {
             _iconsPrevious = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SUGGEST_TYPEICONS");
             _bgPrevious = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_PICKER_FOCUSROWBACKGROUND");
+            _padXPrevious = Environment.GetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"));
+            _padYPrevious = Environment.GetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"));
             Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SUGGEST_TYPEICONS", typeIcons?.ToString());
             Environment.SetEnvironmentVariable("JCC_TUI_PARAM_PICKER_FOCUSROWBACKGROUND", focusBackground?.ToString());
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"), "0");
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"), "0");
         }
 
         public void Dispose()
         {
             Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SUGGEST_TYPEICONS", _iconsPrevious);
             Environment.SetEnvironmentVariable("JCC_TUI_PARAM_PICKER_FOCUSROWBACKGROUND", _bgPrevious);
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"), _padXPrevious);
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"), _padYPrevious);
         }
     }
 
@@ -38,6 +47,7 @@ public sealed class SuggestPolish418Tests
     [Fact]
     public void Render_TypeIconsOn_IconColumnAndShiftedColumns()
     {
+        using var scope = new ParamScope(null, null);
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 0, nameColumnWidth: 12);
@@ -68,6 +78,7 @@ public sealed class SuggestPolish418Tests
     [Fact]
     public void Render_FocusRowBackground_FillsSelectedRowAcrossFrame()
     {
+        using var scope = new ParamScope(null, null);
         using var screen = new Screen(cols: 30, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 30, 6), Theme.Dark, Items(3), selectedIndex: 1, nameColumnWidth: 12);
@@ -109,6 +120,7 @@ public sealed class SuggestPolish418Tests
             new("src/util.cs", "fallback", [], IsHidden: false),
             new("auto", "fallback", [], IsHidden: false),
         };
+        using var scope = new ParamScope(null, null);
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, items, selectedIndex: 0, nameColumnWidth: 16, argumentMode: true);
@@ -125,6 +137,7 @@ public sealed class SuggestPolish418Tests
     [Fact]
     public void Render_NarrowFrame_ContentWithinRightBound()
     {
+        using var scope = new ParamScope(null, null);
         using var screen = new Screen(cols: 10, rows: 3);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 10, 3), Theme.Dark, Items(1), selectedIndex: 0, nameColumnWidth: 12);
@@ -138,6 +151,7 @@ public sealed class SuggestPolish418Tests
     [Fact]
     public void Render_OverflowHint_TextAndHeightUnchanged()
     {
+        using var scope = new ParamScope(null, null);
         var box = new SuggestionBox();
         Assert.Equal(7, box.MeasureHeight(10));
 
@@ -156,6 +170,7 @@ public sealed class SuggestPolish418Tests
     [Fact]
     public void Render_SelectedForegroundSuggestion_OthersDim()
     {
+        using var scope = new ParamScope(null, null);
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 1, nameColumnWidth: 12);

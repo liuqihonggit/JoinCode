@@ -40,7 +40,8 @@ public sealed class StartupLineRetireTests
 
         Assert.True(shell.TryRetireStartupLine(ReplShell.EngineStartingLine));
 
-        Assert.Equal(before - 1, shell.View.MeasureContentHeight(Cols));
+        // TASK422：撤除 StartupLineItem（高 1）并少一个消息项 → 项间 BlockGap 也少 1 行，共缩 2 行。
+        Assert.Equal(before - 2, shell.View.MeasureContentHeight(Cols));
         Assert.DoesNotContain(shell.View.Messages.Items, item => item is StartupLineItem);
     }
 

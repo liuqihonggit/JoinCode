@@ -188,13 +188,15 @@ public sealed class IdleReturnDialogTests
         dialog.Render(screen, new Rect(0, 0, 60, 12), Theme.Dark);
 
         // 行序：margin0 / 边框1 / 标题2 / 提示3 / 空4 / 选项5-7 / 空8 / footer9
+        // TASK422 pad=1：标题（RenderModelTitle）与 footer（RenderModelShortcuts）整体内缩 1 列；
+        // 提示行/选项行为本对话框本地渲染，列位不变。
         Assert.Equal(new string('─', 60), RowText.Of(screen, 1, 0, 60));
-        Assert.Equal(" 你已离开 1h 15m，此对话已 100k tokens。", RowText.Of(screen, 2, 0, 60).TrimEnd());
+        Assert.Equal("  你已离开 1h 15m，此对话已 100k tokens。", RowText.Of(screen, 2, 0, 60).TrimEnd());
         Assert.Equal(" 如果是新任务，清空上下文将节省用量并更快。", RowText.Of(screen, 3, 0, 60).TrimEnd());
         Assert.Equal("❯ 继续此对话", RowText.Of(screen, 5, 0, 60).TrimEnd());
         Assert.Equal("  作为新会话发送", RowText.Of(screen, 6, 0, 60).TrimEnd());
         Assert.Equal("  不再询问", RowText.Of(screen, 7, 0, 60).TrimEnd());
-        Assert.Equal(" ↑↓ 导航 · enter 确认 · esc 返回", RowText.Of(screen, 9, 0, 60).TrimEnd());
+        Assert.Equal("  ↑↓ 导航 · enter 确认 · esc 返回", RowText.Of(screen, 9, 0, 60).TrimEnd());
     }
 
     /// <summary>焦点行高亮 — ❯ 与选项文案 suggestion 色；非焦点行默认样式

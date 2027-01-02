@@ -20,6 +20,9 @@ public static partial class MessageRenderer
     /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。</summary>
     internal static bool FocusRowBackgroundEnabled => TuiParams.GetInt("Picker.FocusRowBackground") == 1;
 
+    /// <summary>TASK422 — 选择器/对话框内部左右 padding 列数（0 = 旧全出血布局；读 <see cref="TuiSpacing.DialogPaddingX"/>）。</summary>
+    internal static int DialogPadX => TuiSpacing.DialogPaddingX;
+
     /// <summary>TASK418 — 焦点行整行铺 SelectionBg 背景（frame.X..Right-1 空白单元同底色；返回背景样式 id）。</summary>
     internal static int FillPickerRowBackground(Screen screen, Rect frame, Theme theme)
     {
@@ -146,18 +149,22 @@ public static partial class MessageRenderer
         screen.WriteText(frame.Y, frame.X, " Esc 取消", dim, frame.Right);
     }
 
-    /// <summary>渲染模型选择器标题行 — 1 空格缩进 + bold permission 色（M7-6，基准 "Select model" remember bold）。</summary>
+    /// <summary>渲染模型选择器标题行 — 1 空格缩进 + bold permission 色（M7-6，基准 "Select model" remember bold）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public static void RenderModelTitle(Screen screen, Rect frame, Theme theme, string title)
     {
+        var pad = DialogPadX;
         var style = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = theme.Permission });
-        screen.WriteText(frame.Y, frame.X, $" {title}", style, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" {title}", style, frame.Right - pad);
     }
 
-    /// <summary>渲染模型选择器副标题行 — 1 空格缩进整行 dim（基准 "Switch between Claude models..."）。</summary>
+    /// <summary>渲染模型选择器副标题行 — 1 空格缩进整行 dim（基准 "Switch between Claude models..."）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public static void RenderModelSubtitle(Screen screen, Rect frame, Theme theme, string subtitle)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" {subtitle}", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" {subtitle}", dim, frame.Right - pad);
     }
 
     /// <summary>
@@ -168,6 +175,9 @@ public static partial class MessageRenderer
     /// </summary>
     public static void RenderModelListRow(Screen screen, Rect frame, Theme theme, int index, string displayName, bool isCurrent, bool focused, IReadOnlyList<int>? matchPositions = null)
     {
+        var pad = DialogPadX;
+        var left = frame.X + pad;
+        var right = frame.Right - pad;
         var bgOn = FocusRowBackgroundEnabled;
         if (focused)
         {
@@ -184,50 +194,56 @@ public static partial class MessageRenderer
                 FillPickerRowBackground(screen, frame, theme);
             }
 
-            screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
-            screen.WriteText(frame.Y, frame.X + 1, $" {index + 1}. ", dim, frame.Right);
-            var col = WritePickerMatchSegments(screen, frame, frame.X + 5, displayName, matchPositions, suggestionStyle, frame.Right);
+            screen[frame.Y, left] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
+            screen.WriteText(frame.Y, left + 1, $" {index + 1}. ", dim, right);
+            var col = WritePickerMatchSegments(screen, frame, left + 5, displayName, matchPositions, suggestionStyle, right);
             if (isCurrent)
             {
                 var successStyle = bgOn
                     ? PickerRowStyle(theme, new TextStyle { Foreground = theme.Success })
                     : new TextStyle { Foreground = theme.Success };
                 var success = screen.Styles.GetOrAdd(successStyle);
-                screen.WriteText(frame.Y, col, " ✓", success, frame.Right);
+                screen.WriteText(frame.Y, col, " ✓", success, right);
             }
 
             return;
         }
 
         var plain = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $"  {index + 1}. ", plain, frame.Right);
-        var nameCol = WritePickerMatchSegments(screen, frame, frame.X + 5, displayName, matchPositions, new TextStyle(), frame.Right);
+        screen.WriteText(frame.Y, left, $"  {index + 1}. ", plain, right);
+        var nameCol = WritePickerMatchSegments(screen, frame, left + 5, displayName, matchPositions, new TextStyle(), right);
         if (isCurrent)
         {
             var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Success });
-            screen.WriteText(frame.Y, nameCol, " ✓", success, frame.Right);
+            screen.WriteText(frame.Y, nameCol, " ✓", success, right);
         }
     }
 
-    /// <summary>渲染模型描述行 — 5 空格缩进（对齐名称行列起点）整行 dim（基准 description inactive 色）。</summary>
+    /// <summary>渲染模型描述行 — 5 空格缩进（对齐名称行列起点）整行 dim（基准 description inactive 色）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public static void RenderModelDescription(Screen screen, Rect frame, Theme theme, string description)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $"     {description}", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $"     {description}", dim, frame.Right - pad);
     }
 
-    /// <summary>渲染模型溢出行 — 1 空格缩进 dim "还有 N 条…"（基准 hiddenCount 折叠提示，中文界面不混英文）。</summary>
+    /// <summary>渲染模型溢出行 — 1 空格缩进 dim "还有 N 条…"（基准 hiddenCount 折叠提示，中文界面不混英文）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public static void RenderModelOverflow(Screen screen, Rect frame, Theme theme, int hiddenCount)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" 还有 {hiddenCount} 条…", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" 还有 {hiddenCount} 条…", dim, frame.Right - pad);
     }
 
-    /// <summary>渲染模型选择器快捷键行 — 1 空格缩进 dim（基准 Byline "Enter confirm · Esc exit"）。</summary>
+    /// <summary>渲染模型选择器快捷键行 — 1 空格缩进 dim（基准 Byline "Enter confirm · Esc exit"）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public static void RenderModelShortcuts(Screen screen, Rect frame, Theme theme, string shortcuts)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" {shortcuts}", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" {shortcuts}", dim, frame.Right - pad);
     }
 
     /// <summary>渲染模型选择器 effort 行（TASK066 D5 — 基准 ModelPicker.tsx:328 支持分支）：
@@ -235,9 +251,10 @@ public static partial class MessageRenderer
     /// 默认档尾缀 " (default)"（基准 displayEffort === focusedDefaultEffort）+ " ← → to adjust" 调节提示。</summary>
     public static void RenderModelEffortRow(Screen screen, Rect frame, Theme theme, PickerEffortLevel level, bool isDefault)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var defaultSuffix = isDefault ? "（默认）" : string.Empty;
-        screen.WriteText(frame.Y, frame.X, $" {level.ToSymbol()} {level.ToChineseName()}推理{defaultSuffix} · ← → 调节", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" {level.ToSymbol()} {level.ToChineseName()}推理{defaultSuffix} · ← → 调节", dim, frame.Right - pad);
     }
 
     /// <summary>渲染模型选择器 effort 不支持行（TASK066 D5 — 基准 ModelPicker.tsx:328 else 分支）：
@@ -245,9 +262,10 @@ public static partial class MessageRenderer
     ///（基准 EffortLevelIndicator effort=undefined → low 符号 ○；模型名缺省省略 for 短语）。</summary>
     public static void RenderModelEffortUnsupportedRow(Screen screen, Rect frame, Theme theme, string? focusedModelName)
     {
+        var pad = DialogPadX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var forSuffix = string.IsNullOrEmpty(focusedModelName) ? string.Empty : $"（{focusedModelName}）";
-        screen.WriteText(frame.Y, frame.X, $" {PickerEffortLevel.Low.ToSymbol()} 当前模型不支持推理力度调节{forSuffix}", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" {PickerEffortLevel.Low.ToSymbol()} 当前模型不支持推理力度调节{forSuffix}", dim, frame.Right - pad);
     }
 
     /// <summary>

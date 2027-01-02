@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **141**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **150**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1610,6 +1610,15 @@
 | `SelectionState.MultiClickDistance` | int | 1 | 多击判定距离窗（cell 容差）— 基准 MULTI_CLICK_DISTANCE（App.tsx:93）。 |
 | `SelectionState.MultiClickTimeoutMs` | long | 500 | 多击判定时间窗（ms）— 基准 MULTI_CLICK_TIMEOUT_MS（App.tsx:92）。 |
 | `SlashSuggester.AliasSubsequenceMinQueryLength` | int | 3 | 别名字序列匹配的最短查询长度 — 1~2 字符的别名字序列几乎命中所有命令 （TASK214 真机：输入 `/he` 由别名带出 /tasks（bashes）、/rewind（checkpoint）等无关项）。 命令名子序列不受此限（名字本身是强相关信号）。 |
+| `Spacing.BannerBottomGap` | int | 1 | 启动 banner 底部留白行数（TASK422）：1 = 字标/信息列下方空 1 行再进入对话内容，0 = 旧高度。 |
+| `Spacing.BlockGap` | int | 1 | 消息项之间额外空行数（TASK422）：1 = 每两项之间多留 1 行呼吸间距，0 = 旧紧贴节奏。 |
+| `Spacing.DialogPaddingX` | int | 1 | 选择器/对话框（QuickOpen/SessionPicker/GlobalSearch/ModelPicker/HelpPanel）内部左右额外 padding 列数（TASK422）。 |
+| `Spacing.InputGapY` | int | 1 | 输入框上下各新增的留白行数（TASK422）：上方叠加在既有 1 行间隔之上，下方插在输入框与补全列表/页脚之间；0 = 旧紧贴布局。 |
+| `Spacing.InputPaddingX` | int | 1 | 输入框内部左右 padding 列数（TASK422）：提示符/文本距输入框左右缘的留白（圆角档另加边框侧列 1）。 |
+| `Spacing.MarkdownBlockGap` | int | 1 | Markdown 顶层块间空行数（TASK422）：默认 1 与既有空 1 行一致，0 = 块间不空行。 |
+| `Spacing.PageGutterX` | int | 2 | 主对话列左右留白列数（TASK422 留白/呼吸感专项）：消息/输入框/补全/面板/页脚共用同一主列栅格；0 = 旧全出血布局；窄屏（<60 列）自动退为至多 1 列、<24 列归零。 |
+| `Spacing.SuggestionPaddingX` | int | 1 | 补全列表 SuggestionBox 内部左右 padding 列数（TASK422）：图标/名称/描述距列表左右缘的留白。 |
+| `Spacing.SuggestionPaddingY` | int | 1 | 补全列表 SuggestionBox 上下 padding 行数（TASK422）：首行之上与末行（或溢出提示）之下各留空行。 |
 | `Spinner.GlimmerFastMs` | int | 50 | requesting shimmer 步长 50ms。 |
 | `Spinner.GlimmerMargin` | int | 10 | shimmer 窗口左右各延 10 列（进入/退出消息两侧的缓冲）。 |
 | `Spinner.GlimmerSlowMs` | int | 200 | 非 requesting shimmer 步长 200ms。 |

@@ -99,9 +99,10 @@ public sealed class WideConversationCenterLayoutTests
     {
         var layout = ConversationColumnLayout.Resolve(160, hasWorkspacePane: false);
 
+        // TASK422：gutter=2 → 内容宽 120-4=116，居中偏移 (160-116)/2=22
         Assert.True(layout.Centered);
-        Assert.Equal(20, layout.XOffset);
-        Assert.Equal(120, layout.Width);
+        Assert.Equal(22, layout.XOffset);
+        Assert.Equal(116, layout.Width);
     }
 
     [Fact]
@@ -109,8 +110,9 @@ public sealed class WideConversationCenterLayoutTests
     {
         var view = new ReplView();
 
-        Assert.Equal(20, view.MainXOffset(160));
-        Assert.Equal(120, view.MainWidth(160));
+        // TASK422：居中主列 22..137（宽 116）
+        Assert.Equal(22, view.MainXOffset(160));
+        Assert.Equal(116, view.MainWidth(160));
     }
 
     [Fact]
@@ -118,10 +120,11 @@ public sealed class WideConversationCenterLayoutTests
     {
         var view = new ReplView();
 
-        Assert.Equal(0, view.MainXOffset(80));
-        Assert.Equal(80, view.MainWidth(80));
-        Assert.Equal(0, view.MainXOffset(120));
-        Assert.Equal(120, view.MainWidth(120));
+        // TASK422：未触发居中时主列 = 终端宽扣左右 gutter（80→2/76；120→2/116，无居中偏移裁剪）
+        Assert.Equal(2, view.MainXOffset(80));
+        Assert.Equal(76, view.MainWidth(80));
+        Assert.Equal(2, view.MainXOffset(120));
+        Assert.Equal(116, view.MainWidth(120));
     }
 
     /// <summary>宽屏居中：消息行/输入框/footer 全部落在 [20, 140) 主列内，两侧留白。</summary>
@@ -138,27 +141,28 @@ public sealed class WideConversationCenterLayoutTests
         view.Messages.Add(new HitItem("msg:1", "hello world"));
         view.Render(screen, Theme.Dark);
 
-        // 垂直布局与 ReplViewTests 一致：footer 行 9 / 底边线 8 / 文本 7 / 顶边线 6 / 间隔 5 / 消息 1。
-        // 顶边线：两侧各 20 列留白，主列内 120 列纯 ─。
-        Assert.Equal(new string(' ', 20), RowText.Of(screen, 6, 0, 20));
-        Assert.Equal(new string('─', 120), RowText.Of(screen, 6, 20, 120));
-        Assert.Equal(new string(' ', 20), RowText.Of(screen, 6, 140, 20));
-        // 输入文本行：提示符自主列左缘 20 起。
-        Assert.Equal("❯ hi", RowText.Of(screen, 7, 20, 5).TrimEnd());
-        // 消息行：正文自主列左缘 20 起（HitItem 纯文本，无用户消息前缀）。
-        Assert.Equal("hello world", RowText.Of(screen, 1, 20, 12).TrimEnd());
-        // footer：paddingX=2 相对主列左缘 → 起始列 22。
-        Assert.StartsWith("⏵⏵ 询问模式 已开启", RowText.Of(screen, 9, 22, 118).TrimEnd());
+        // TASK422（gutter=2 + InputGapY=1 + InputPaddingX=1）：主列 [22, 138) 宽 116；
+        // 垂直：footer 行 9 / 间隔 8 / 输入框 5-7（顶边线 5 / 文本 6 / 底边线 7）— 消息区 0-4，正文行 1。
+        // 顶边线：两侧各 22 列留白，主列内 116 列纯 ─。
+        Assert.Equal(new string(' ', 22), RowText.Of(screen, 5, 0, 22));
+        Assert.Equal(new string('─', 116), RowText.Of(screen, 5, 22, 116));
+        Assert.Equal(new string(' ', 22), RowText.Of(screen, 5, 138, 22));
+        // 输入文本行 6：❯ 自主列左缘 22 + 内部 padding 1 = 列 23 起。
+        Assert.Equal("❯ hi", RowText.Of(screen, 6, 23, 5).TrimEnd());
+        // 消息行 1：正文自主列左缘 22 起（HitItem 纯文本，无用户消息前缀）。
+        Assert.Equal("hello world", RowText.Of(screen, 1, 22, 12).TrimEnd());
+        // footer：起始列 22（gutter=2 时与旧全出血页脚的左锚点一致），占主列宽 116。
+        Assert.StartsWith("⏵⏵ 询问模式 已开启", RowText.Of(screen, 9, 22, 116).TrimEnd());
 
-        // 命中坐标随主列平移：注册矩形 X=20、Width=120；列 19 / 140 落在主列外不命中。
-        Assert.Equal("msg:1", view.HitTests.HitTest(row: 1, col: 20));
-        Assert.Equal("msg:1", view.HitTests.HitTest(row: 1, col: 139));
-        Assert.Null(view.HitTests.HitTest(row: 1, col: 19));
-        Assert.Null(view.HitTests.HitTest(row: 1, col: 140));
+        // 命中坐标随主列平移：注册矩形 X=22、Width=116；列 21 / 138 落在主列外不命中。
+        Assert.Equal("msg:1", view.HitTests.HitTest(row: 1, col: 22));
+        Assert.Equal("msg:1", view.HitTests.HitTest(row: 1, col: 137));
+        Assert.Null(view.HitTests.HitTest(row: 1, col: 21));
+        Assert.Null(view.HitTests.HitTest(row: 1, col: 138));
         var (item, frame) = view.Messages.LastRenderedFrames[0];
         Assert.Equal("msg:1", item.HitTestId);
-        Assert.Equal(20, frame.X);
-        Assert.Equal(120, frame.Width);
+        Assert.Equal(22, frame.X);
+        Assert.Equal(116, frame.Width);
     }
 
     /// <summary>未触发（80 列 &le; 120）：布局与旧全宽逐字节一致 — 边框满宽、内容贴左缘 0。</summary>
@@ -170,9 +174,10 @@ public sealed class WideConversationCenterLayoutTests
         view.Messages.Add(new UserMessageItem("hello world"));
         view.Render(screen, Theme.Dark);
 
-        Assert.Equal(new string('─', 80), RowText.Of(screen, 6, 0, 80));
-        Assert.Equal("❯ hi", RowText.Of(screen, 7, 0, 5).TrimEnd());
-        Assert.Equal("❯ hello world", RowText.Of(screen, 1, 0, 14).TrimEnd());
+        // TASK422（cols=80 gutter=2，内区列 2..77 宽 76）：不触发居中，主列扣左右留白；输入框行 5-7，消息正文行 1。
+        Assert.Equal(new string('─', 76), RowText.Of(screen, 5, 2, 76));
+        Assert.Equal("❯ hi", RowText.Of(screen, 6, 3, 5).TrimEnd());
+        Assert.Equal("❯ hello world", RowText.Of(screen, 1, 2, 14).TrimEnd());
     }
 
     /// <summary>边界：columns == 限宽 120 不触发，主列仍满宽 120。</summary>
@@ -184,8 +189,9 @@ public sealed class WideConversationCenterLayoutTests
         view.Messages.Add(new UserMessageItem("hello world"));
         view.Render(screen, Theme.Dark);
 
-        Assert.Equal(new string('─', 120), RowText.Of(screen, 6, 0, 120));
-        Assert.Equal("❯ hello world", RowText.Of(screen, 1, 0, 14).TrimEnd());
+        // TASK422（cols=120 边界不触发居中，主列 = 120 - 2*2 = 116，列 2..117）：输入框行 5-7，消息正文行 1。
+        Assert.Equal(new string('─', 116), RowText.Of(screen, 5, 2, 116));
+        Assert.Equal("❯ hello world", RowText.Of(screen, 1, 2, 14).TrimEnd());
     }
 
     /// <summary>建议区与排队面板同样收敛到主列：文本自主列左缘 20 起，不越入两侧留白。</summary>
@@ -209,13 +215,15 @@ public sealed class WideConversationCenterLayoutTests
         };
         view.Render(screen, Theme.Dark);
 
-        // 建议行（行 9-10）与排队行（输入框上方）自主列左缘 20 起；建议行带 TASK418 类型图标列（图标 + 空格，名称起 22）。
-        Assert.Equal("⌘ /help", RowText.Of(screen, 9, 20, 7).TrimEnd());
-        Assert.Equal("⌘ /hello", RowText.Of(screen, 10, 20, 8).TrimEnd());
-        // 排队面板贴输入框上方：输入区 3 行（底边线 8 / 文本 7 / 顶边线 6），排队行 5。
-        Assert.Equal($"{Figures.Pointer} 待发送一条", RowText.Of(screen, 5, 20, 14).TrimEnd());
-        // 主列外两侧留白：行 9 列 19 / 140 为空白。
-        Assert.Equal(Cell.Blank, screen[9, 19]);
-        Assert.Equal(Cell.Blank, screen[9, 140]);
+        // TASK422（主列 [22,138) 宽 116；SuggestionPaddingX/Y=1；InputGapY=1）：
+        // 排队面板贴输入框上方（输入区行 2-4 → 排队行 1）；建议区在输入框下方前留白行 5、padding 行 6 与 9、内容行 7-8、后留白行 10；footer 行 11。
+        // 建议内容自列 22 + SuggestionPaddingX 1 = 23 起（图标 + 空格，名称从 25 起）；建议行 9/10 → 7/8。
+        Assert.Equal("⌘ /help", RowText.Of(screen, 7, 23, 7).TrimEnd());
+        Assert.Equal("⌘ /hello", RowText.Of(screen, 8, 23, 8).TrimEnd());
+        // 排队行自列 22 起（紧随主列左缘）。
+        Assert.Equal($"{Figures.Pointer} 待发送一条", RowText.Of(screen, 1, 22, 14).TrimEnd());
+        // 主列外两侧留白：行 7 列 21 / 138 为空白。
+        Assert.Equal(Cell.Blank, screen[7, 21]);
+        Assert.Equal(Cell.Blank, screen[7, 138]);
     }
 }

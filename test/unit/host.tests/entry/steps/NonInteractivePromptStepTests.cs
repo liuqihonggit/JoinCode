@@ -4,6 +4,7 @@ namespace JoinCode.Entry.Tests;
 /// NonInteractivePromptStep 单元测试 — 验证 --file 提示词文件来源：
 /// 优先级（显式 -p &gt; --file &gt; stdin 回退）、文件缺失显式报错不回退 stdin、多行中文与 BOM 处理。
 /// </summary>
+[Collection("ConsoleOutput")]
 public class NonInteractivePromptStepTests {
     private const string PromptFileName = "prompt.txt";
 

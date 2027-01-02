@@ -421,6 +421,21 @@ info = ch switch {
 | **Esc 取消** | 输入 `\x1b`，看对话框卸载 | `IsClosed=true`，对话框移除，TUI 回到正常状态（spinner 恢复） |
 | **无错位** | 对比 bug 前后渲染 | 命令输出不与 slash picker/输入框重叠（如 `❯ /se=== 历史会话 ===` 不再出现） |
 
+### TUI 关键快捷键真机必测清单（Windows Terminal / ConPTY）
+
+> 2027-01-02 补充（TASK422 后修教训）：单测/旧 VT 路径覆盖不等于真机通过。WT 启用 kitty 键盘协议后按键字节会变成 CSI u（如 Shift+Tab 实测为 `ESC[9;130u` 而非 `ESC[Z`），必须真实按键并观察界面变化，不能只用 ConsoleKey/synthetic KeyPress 假输入验收。
+
+| 必测项 | 真机操作（WT 120×36，Tab 能激活补全的输入语境也需各测一次） | 通过标准（界面可见） |
+|---|---|---|
+| **Shift+Tab 权限切换** | 真实按下 Shift 再按 Tab（SendInput 注入 VK_SHIFT down + VK_TAB down/up + VK_SHIFT up），至少连按一整轮 | footer 模式文案依次循环（如 全放行→无人值守→标准→计划→询问→…）且输入框右上角模式标签（`-plan-`/`-ask-`/`-bypass-` 等）同步变化；补全列表激活时按 Shift+Tab 只切模式，不得把 `/` 输入接受成补全项 |
+| **`/` 补全** | 输入 `/`，再输入前缀、Up/Down、Tab 接受、Esc 关闭 | 补全列表出现、焦点行移动、Tab 补全文本且不提交、Esc 只关列表保留输入 |
+| **`?` 帮助** | 空输入空闲态按 `?` | 帮助面板打开，含快捷键/命令说明；Esc 可退出 |
+| **Esc** | 补全激活 / 回合进行中 / 空闲有输入 / 空输入分别按 Esc | 分别为关补全 / 打断或排队弹回 / 清输入 / 不退出；面板模态下关闭对应模态 |
+| **Enter** | 输入文本/命令后按 Enter；补全激活时按 Enter | 正常提交并清空输入；补全激活时接受并执行选中项，不重复提交 |
+| **Ctrl+C / Ctrl+D / 窗口 Resize** | 选中文本后 Ctrl+C / 空输入双击 Ctrl+D / 拖拽改变窗口尺寸 | 复制不打断、双击退出/提示、重排不花屏不越界 |
+
+补充：按键原始字节探针应为验收前步骤（如 WT + `ESC[>1u` 下实测 Shift+Tab 是否落为 `CSI 9;*u`），修复须覆盖真实 `RawStdinPump → KeyPressParser → InputController` 链路并补原始字节回归测试。
+
 ### 运行命令模板
 
 ```bash

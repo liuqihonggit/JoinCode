@@ -40,17 +40,17 @@ public sealed class ActionsReplViewMountTests
         view.Messages.Add(new UserMessageItem("hello"));
         view.Render(screen, Theme.Dark);
 
-        // footer 行 9 / 操作条行 7-8（边框 7 全宽 dim ─、内容 8 从 col 2 起）
+        // footer 行 9 / 操作条行 7-8（边框 7 位于主列内区、内容 8 从 col 2 起）；TASK422：主列左右留白 2 列 + 输入框下间隔 1 行
         Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 9, 2, 20).TrimEnd());
         Assert.Equal(new string('─', 56), RowText.Of(screen, 7, 2, 56));
         Assert.Equal("enter 展开 · c 复制 · p 复制 path · ↑↓ 导航 · esc 返回", RowText.Of(screen, 8, 2, 56).TrimEnd());
-        // 输入区上移：底边线 6 / 文本 5 / 顶边线 4
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 6, 0, 60));
-        Assert.Equal("❯ hi", RowText.Of(screen, 5, 0, 4).TrimEnd());
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 4, 0, 60));
+        // 输入区上移：底边线 5 / 文本 4 / 顶边线 3（主列内区列 2..58，内部留白 1 列 → 提示符起 col 3）
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 5, 2, 56));
+        Assert.Equal("❯ hi", RowText.Of(screen, 4, 3, 4).TrimEnd());
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 3, 2, 56));
     }
 
-    /// <summary>非光标态 — 操作条不渲染，布局与既有完全一致（footer 9 / 底边线 8 / 文本 7 / 顶边线 6）。</summary>
+    /// <summary>非光标态 — 操作条不渲染，布局与既有完全一致（footer 9 / 间隔 8 / 底边线 7 / 文本 6 / 顶边线 5）。</summary>
     [Fact]
     public void Render_CursorInactive_NoActionsBar()
     {
@@ -59,9 +59,9 @@ public sealed class ActionsReplViewMountTests
         view.Messages.Add(new UserMessageItem("hello"));
         view.Render(screen, Theme.Dark);
 
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 8, 0, 60));
-        Assert.Equal("❯ hi", RowText.Of(screen, 7, 0, 4).TrimEnd());
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 6, 0, 60));
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 7, 2, 56));
+        Assert.Equal("❯ hi", RowText.Of(screen, 6, 3, 4).TrimEnd());
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 5, 2, 56));
     }
 
     /// <summary>MeasureContentHeight — 光标态计入操作条 2 行。</summary>

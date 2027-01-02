@@ -384,7 +384,11 @@ public sealed class MouseWiringTests
             harness.Shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty, Mouse: new MouseEvent(MouseKind.Drag, MouseButton.Left, 4, row, Shift: true, Meta: false, Ctrl: false)));
             harness.Shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty, Mouse: new MouseEvent(MouseKind.Release, MouseButton.Left, 4, row, Shift: true, Meta: false, Ctrl: false)));
             harness.Shell.RenderAndFlush();
-            var bulletStyle = harness.Shell.FrontBuffer!.Styles.Get(harness.Shell.FrontBuffer![row, 0].StyleId);
+            // TASK422：主列左右留白后状态圆点位于主列左缘（col = MainXOffset），不是屏幕 col 0。
+            var front = harness.Shell.FrontBuffer;
+            Assert.NotNull(front);
+            var bulletCol = harness.Shell.View.MainXOffset(front.Cols);
+            var bulletStyle = front.Styles.Get(front[row, bulletCol].StyleId);
             Assert.True(bulletStyle.Inverse);
             Assert.Equal(Theme.Dark.Success, bulletStyle.Foreground);
         } finally {

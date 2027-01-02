@@ -106,7 +106,7 @@ internal sealed class RenderController(ReplShell host) {
         // 仅视口帧走此路径；inline 帧走 RenderInlineFrame（scrollback 相对定位，不加物理偏移）。
         var mainXOffset = host._collab.View.MainXOffset(back.Cols);
         var mainWidth = host._collab.View.MainWidth(back.Cols);
-        var cursorCol = Math.Min(back.Cols, Math.Min(mainXOffset + mainWidth, mainXOffset + PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1));
+        var cursorCol = Math.Min(back.Cols, Math.Min(mainXOffset + mainWidth, mainXOffset + PromptInputBox.ContentPaddingX + PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1));
         if (output.Length > 0 || host._renderState.LastViewportCursor != (cursorRow, cursorCol))
         {
             host._output.Write(Csi.CursorPosition(cursorRow, cursorCol));

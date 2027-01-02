@@ -85,7 +85,8 @@ public sealed class PickerHighlight418Tests
 
         var positions = FuzzyMatcher.MatchPositions("app", "src/App.cs");
         Assert.Equal(new[] { 4, 5, 6 }, positions);
-        var nameCol = 2;
+        // TASK422 pad=1：名称列整体 +1（col3）。
+        var nameCol = 3;
         foreach (var pos in positions)
         {
             Assert.True(screen.Styles.Get(screen[5, nameCol + pos].StyleId).Bold);
@@ -112,10 +113,10 @@ public sealed class PickerHighlight418Tests
         var positions = FuzzyMatcher.MatchPositions("app", "src/App.cs");
         foreach (var pos in positions)
         {
-            Assert.False(screen.Styles.Get(screen[5, 2 + pos].StyleId).Bold);
+            Assert.False(screen.Styles.Get(screen[5, 3 + pos].StyleId).Bold);
         }
 
-        Assert.Equal("src/App.cs", RowText.Of(screen, 5, 2, 10));
+        Assert.Equal("src/App.cs", RowText.Of(screen, 5, 3, 10));
     }
 
     /// <summary>焦点行整行铺 SelectionBg（首列到 frame.Right-1 空白单元同底色）；非焦点行背景默认；文本不变。</summary>
@@ -133,8 +134,8 @@ public sealed class PickerHighlight418Tests
             Assert.Equal(Color.Default, screen.Styles.Get(screen[6, col].StyleId).Background);
         }
 
-        Assert.Equal("❯ README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
-        Assert.Equal("  src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("   src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
     }
 
     /// <summary>背景开关关 — 焦点行不铺底色（仅前景色）。</summary>
@@ -174,7 +175,8 @@ public sealed class PickerHighlight418Tests
 
         var positions = FuzzyMatcher.MatchPositions("login", "fix login redirect");
         Assert.Equal(new[] { 4, 5, 6, 7, 8 }, positions);
-        var titleCol = 2;
+        // TASK422 pad=1：标题列整体 +1（col3）。
+        var titleCol = 3;
         foreach (var pos in positions)
         {
             Assert.True(screen.Styles.Get(screen[5, titleCol + pos].StyleId).Bold);
@@ -227,8 +229,8 @@ public sealed class PickerHighlight418Tests
             Assert.Equal(Color.Default, screen.Styles.Get(screen[6, col].StyleId).Background);
         }
 
-        Assert.Equal("❯ a.ts:1 first", RowText.Of(screen, 5, 0, 40).TrimEnd());
-        Assert.Equal("  b.ts:2 second", RowText.Of(screen, 6, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ a.ts:1 first", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("   b.ts:2 second", RowText.Of(screen, 6, 0, 40).TrimEnd());
     }
 
     // ---- ModelPicker 行渲染（协调器无查询 — 直接传位置验证分段加粗 + 背景条） ----
@@ -242,7 +244,8 @@ public sealed class PickerHighlight418Tests
             screen, new Rect(0, 0, 60, 1), Theme.Dark, 0, "GPT Mini",
             isCurrent: false, focused: true, matchPositions: [4, 5]);
 
-        var nameCol = 5;
+        // TASK422 pad=1：名称列整体 +1（col6）；背景条仍铺满整行。
+        var nameCol = 6;
         Assert.True(screen.Styles.Get(screen[0, nameCol + 4].StyleId).Bold);
         Assert.True(screen.Styles.Get(screen[0, nameCol + 5].StyleId).Bold);
         Assert.False(screen.Styles.Get(screen[0, nameCol].StyleId).Bold);
@@ -265,11 +268,12 @@ public sealed class PickerHighlight418Tests
         new HelpPanel().Render(screen, new Rect(0, 0, 80, HelpPanel.Height), Theme.Dark);
 
         Assert.Equal(new string('─', 80), RowText.Of(screen, 0, 0, 80));
-        var titleStyle = screen.Styles.Get(screen[1, 1].StyleId);
+        // TASK422 pad=1：标题字符起于 col2，键位行起于 col3。
+        var titleStyle = screen.Styles.Get(screen[1, 2].StyleId);
         Assert.True(titleStyle.Bold);
         Assert.Equal(Theme.Dark.Permission, titleStyle.Foreground);
-        Assert.Contains("快捷键与交互", RowText.Of(screen, 1, 1, 20));
-        Assert.Contains("enter  发送", RowText.Of(screen, 3, 2, 40));
+        Assert.Contains("快捷键与交互", RowText.Of(screen, 1, 2, 20));
+        Assert.Contains("enter  发送", RowText.Of(screen, 3, 3, 40));
     }
 
     /// <summary>TASK418 — TuiParam 环境变量覆盖作用域（退出还原原值）。</summary>

@@ -83,9 +83,9 @@ public sealed class HitTestWiringTests
         throw new InvalidOperationException($"渲染帧上未找到词 '{word}'（布局变化需核对面板渲染）");
     }
 
-    /// <summary>面板渲染后注册表面板级+行级 rect（rows=10、无排队/建议/操作条布局：
-    /// footer 1 + 输入 3 → 面板高 2 行贴输入框上方 — 行 4 = f-1、行 5 = tm-1；半开区间：
-    /// 行内任意列（含 col 0 / col 79）命中行级 id — 行级后注册覆盖面板级）。</summary>
+    /// <summary>面板渲染后注册表面板级+行级 rect（rows=10、无排队/建议/操作条布局；TASK422 后：
+    /// footer 1（行9）+ 间隔 1（行8）+ 输入 3（行5-7）→ 面板高 2 行贴输入框上方占行 3-4（行 3 = f-1、行 4 = tm-1）；
+    /// 主列左右留白 gutter=2 → 面板横跨列 2..77。半开区间：列内任意列命中行级 id — 行级后注册覆盖面板级）。</summary>
     [Fact]
     public void PanelRender_RegistersPanelAndRowRects()
     {
@@ -97,16 +97,18 @@ public sealed class HitTestWiringTests
 
         // 面板级 1 + 行级 2 = 3 条标注（消息项 HitTestId 全 DIM null 不注册）
         Assert.Equal(3, view.HitTests.Count);
-        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 4, col: 0));
-        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 4, col: 79));
-        Assert.Equal("background-task:teammate:tm-1", view.HitTests.HitTest(row: 5, col: 40));
-        // 面板上边界外（间隔行）与下边界外（输入框区）不命中 — 半开区间（基准 :26-29）
+        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 3, col: 2));
+        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 3, col: 77));
+        Assert.Equal("background-task:teammate:tm-1", view.HitTests.HitTest(row: 4, col: 40));
+        // 面板上边界外、下边界外（输入框区）以及主列左右留白区不命中 — 半开区间（基准 :26-29）
+        Assert.Null(view.HitTests.HitTest(row: 2, col: 2));
+        Assert.Null(view.HitTests.HitTest(row: 5, col: 2));
         Assert.Null(view.HitTests.HitTest(row: 3, col: 0));
-        Assert.Null(view.HitTests.HitTest(row: 6, col: 0));
     }
 
     /// <summary>溢出行命中面板级 id（12 任务 → 可见 10 行 + "+2 more" 溢出行：可见行逐行行级标注、
-    /// 溢出行无行级 rect — 面板级整块兜底命中；rows=20 布局：面板 11 行贴输入框上方）。</summary>
+    /// 溢出行无行级 rect — 面板级整块兜底命中；rows=20 布局：TASK422 footer 1（行19）+ 间隔 1（行18）+
+    /// 输入 3（行15-17）→ 面板 11 行占行 4..14（行 4-13 任务、行 14 溢出行））。</summary>
     [Fact]
     public void OverflowRow_HitsPanelId()
     {
@@ -121,14 +123,13 @@ public sealed class HitTestWiringTests
 
         // 面板级 1 + 行级 10（可见窗口）= 11 条标注
         Assert.Equal(11, view.HitTests.Count);
-        // rows=20：footer 1 + 输入 3 → inputFrame.Y=16、面板高 11 → 面板行 5..15
-        //（行 5-14 任务行、行 15 溢出行）；行 5..14 命中行级 id、行 15 命中面板级
-        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 5, col: 0));
-        Assert.Equal("background-task:fork:f-10", view.HitTests.HitTest(row: 14, col: 40));
-        Assert.Equal(BackgroundTaskPanel.PanelHitId, view.HitTests.HitTest(row: 15, col: 0));
-        Assert.Equal(BackgroundTaskPanel.PanelHitId, view.HitTests.HitTest(row: 15, col: 79));
-        // 面板上边界外（间隔行 4）不命中
-        Assert.Null(view.HitTests.HitTest(row: 4, col: 0));
+        // 行 4..13 命中行级 id、行 14 命中面板级（主列内列 2..77，留白列 0 不命中）
+        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 4, col: 2));
+        Assert.Equal("background-task:fork:f-10", view.HitTests.HitTest(row: 13, col: 40));
+        Assert.Equal(BackgroundTaskPanel.PanelHitId, view.HitTests.HitTest(row: 14, col: 2));
+        Assert.Equal(BackgroundTaskPanel.PanelHitId, view.HitTests.HitTest(row: 14, col: 77));
+        // 面板上边界外（间隔行 3）不命中
+        Assert.Null(view.HitTests.HitTest(row: 3, col: 2));
     }
 
     /// <summary>二帧渲染不累积 — 帧首 Clear 每帧重建（基准 nodeCache 每帧重填 :8-10）：
@@ -146,14 +147,15 @@ public sealed class HitTestWiringTests
         view.Render(screen, Theme.Dark);
 
         Assert.Equal(firstFrameCount, view.HitTests.Count);
-        // 单任务面板贴输入框上方占 1 行（row 5 — 双任务才是 row 4 起）；二帧 Clear 后重建位置不变
-        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 5, col: 0));
+        // 单任务面板贴输入框上方占 1 行（row 4 — 双任务才是 row 3 起；TASK422 后输入框上方间隔 +1 行）；二帧 Clear 后重建位置不变
+        Assert.Equal("background-task:fork:f-1", view.HitTests.HitTest(row: 4, col: 2));
     }
 
     /// <summary>消息项 HitTestId 注册 — 渲染窗口内项注册（含 overscan 预渲染区）、窗口外项无
-    /// rect 不注册（基准 :12-13）：90 项 × 2 行 = 180 行内容、消息区高 19、sticky 钉底
-    /// scrollTop=161、overscan 窗口 [81, 260) → 项 40..89 渲染注册（50 rect）；窗口外项
-    ///（msg:0..39，含屏上方 overscan 外）缺席；屏内首项 msg:81（Y=0）/ 末项 msg:89（Y=17）。</summary>
+    /// rect 不注册（基准 :12-13）：90 项 × 2 行 + 项间 BlockGap 1 = 269 行内容；TASK422 后 chrome 高 7
+    ///（footer 1 + 上下间隔各 1 + 输入 3 + 消息间隔 1）→ 消息区高 17、sticky 钉底 scrollTop=252、
+    /// overscan 窗口 [172, 349) → 项 57..89 渲染注册（33 rect）；窗口外项（msg:0..56）缺席；
+    /// 项 84 顶行对齐 scrollTop（屏内行 0-1）、项 85 起行 3（行 2 为项间留白）、末项 msg:89 占行 15-16。</summary>
     [Fact]
     public void MessageItems_RegisterOnlyWithinOverscanWindow()
     {
@@ -166,15 +168,16 @@ public sealed class HitTestWiringTests
 
         view.Render(screen, Theme.Dark);
 
-        // 窗口内 50 项（i ∈ [40, 90)）— 窗口外 40 项（msg:0..39）无 rect；空面板零标注
-        Assert.Equal(50, view.HitTests.Count);
-        // 屏内项命中：scrollTop=161（奇数）→ msg:80 平移后 Y=-1 高 2 覆盖行 0（上半越屏）；
-        // msg:81 Y=1（行 1-2）、msg:89 Y=17（行 17-18，末屏内项）
-        Assert.Equal("msg:80", view.HitTests.HitTest(row: 0, col: 0));
-        Assert.Equal("msg:81", view.HitTests.HitTest(row: 1, col: 0));
-        Assert.Equal("msg:89", view.HitTests.HitTest(row: 18, col: 0));
-        // 消息区下边界外（行 19 间隔行）不命中
-        Assert.Null(view.HitTests.HitTest(row: 19, col: 0));
+        // 窗口内 33 项（i ∈ [57, 90)）— 窗口外项无 rect；空面板零标注
+        Assert.Equal(33, view.HitTests.Count);
+        // 屏内项命中：项 84 平移后 Y=0（行 0-1）、项 85 Y=3（行 3-4）、项 89 Y=15（行 15-16）
+        Assert.Equal("msg:84", view.HitTests.HitTest(row: 0, col: 2));
+        Assert.Equal("msg:84", view.HitTests.HitTest(row: 1, col: 2));
+        Assert.Equal("msg:85", view.HitTests.HitTest(row: 3, col: 2));
+        Assert.Equal("msg:89", view.HitTests.HitTest(row: 16, col: 2));
+        // 项间留白行（行 2）与消息区下边界外（chrome 间隔行 17）不命中
+        Assert.Null(view.HitTests.HitTest(row: 2, col: 2));
+        Assert.Null(view.HitTests.HitTest(row: 17, col: 2));
     }
 
     /// <summary>单击面板行 → 选中态激活 + 索引对 + 单击直查挂详情（基准

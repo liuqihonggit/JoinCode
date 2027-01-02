@@ -241,8 +241,9 @@ public sealed class CompactRenderTests
 
         // footer 钳单行（行 19）：模式串保留（行 1 左侧）
         Assert.StartsWith("⏸ 计划模式 已开启", RowText.Of(screen, 19, 2, 30).TrimEnd());
-        // Row2 通知被丢弃（footer 上方是输入底边线行 18 — 通知不出现在任何行）
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 18, 0, 60));
+        // TASK422：输入框占行 15-17（主列内区 56 列），行 18 为输入框与页脚间隔行（空）；Row2 通知被丢弃
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 17, 2, 56));
+        Assert.Equal(string.Empty, RowText.Of(screen, 18, 2, 56).TrimEnd());
         Assert.Equal(string.Empty, RowText.Of(screen, 19, 42, 16).TrimEnd());
     }
 
@@ -253,11 +254,12 @@ public sealed class CompactRenderTests
         var view = new ReplView { ViewportRender = true, Footer = CompactFooterState(), Input = "hi", CursorCol = 2 };
         view.Render(screen, Theme.Dark);
 
-        // 塌缩省出 1 行给消息区（footer 2→1 行，输入区随 footer 顶下移 1 行）：
-        // 顶边线 16 / 文本 17 / 底边线 18（非塌缩时为 15/16/17）；TASK418 计划模式标签叠写顶边线右端
-        Assert.Equal(new string('─', 56) + "plan", RowText.Of(screen, 16, 0, 60));
-        Assert.Equal("❯ hi", RowText.Of(screen, 17, 0, 4).TrimEnd());
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 18, 0, 60));
+        // 塌缩省出 1 行给消息区（footer 2→1 行，输入区随 footer 顶下移 1 行；TASK422 又各加 1 行上下间隔）：
+        // 顶边线 15 / 文本 16 / 底边线 17（主列内区列 2..58，宽 56）；TASK418 计划模式标签叠写顶边线右端，
+        // TASK422 内部右 padding 1 列使标签右缘内收：51 个 ─ + "plan" + 1 个 ─ = 56 列
+        Assert.Equal(new string('─', 51) + "plan" + "─", RowText.Of(screen, 15, 2, 56));
+        Assert.Equal("❯ hi", RowText.Of(screen, 16, 3, 4).TrimEnd());
+        Assert.Equal(new string('─', 56), RowText.Of(screen, 17, 2, 56));
     }
 
     [Fact]

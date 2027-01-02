@@ -96,6 +96,13 @@ internal sealed class InputController(ReplShell host) {
     /// 键位表查询：单键 MatchAction / 序列 MatchSequence / 首键 IsSequenceStart；模态内部键保持硬编码）。</summary>
     public void HandleKeyPress(KeyPress key)
     {
+        // 防御归一 — 真实终端已由解析层归一（ESC[Z / kitty CSI 9;*u / ConsoleKeyAdapter），
+        // 这里再兜底一次合成/遗留通道的 Tab+Shift，确保它与 BackTab 走同一权限循环语义。
+        if (key is { Kind: KeyKind.Tab, Shift: true })
+        {
+            key = key with { Kind = KeyKind.BackTab };
+        }
+
         if (HandlePreDispatchKey(key)) return;
         if (TryRouteModalKey(key)) return;
         if (TryHandleScrollKey(key)) return;
@@ -277,6 +284,14 @@ internal sealed class InputController(ReplShell host) {
                 return true;
             }
 
+            // chat:cycleMode 键位表驱动（默认 shift+tab → BACKTAB）— 与 chat:cancel 同口径，
+            // 用户改绑/解绑即生效；放在模态路由之后保证补全/对话框已有专属处理优先。
+            if (host._keybindings.MatchAction(KeybindingContext.Chat, key) == KeybindingAction.ChatCycleMode)
+            {
+                host.CyclePermissionMode();
+                return true;
+            }
+
             // TASK066 B4 — esc 键识别走表（chat:cancel 默认绑定 escape — 用户表改绑/解绑即生效）；
             // 语义分支保持不动：忙时排队弹回/双击打断（时间窗逻辑在 HandleEscape）、闲时清输入
             //（输入框空/有内容语义分流沿用 — 只换键识别不换语义）
@@ -368,9 +383,6 @@ internal sealed class InputController(ReplShell host) {
                 return true;
             case KeyKind.Return:
                 host.Submit();
-                return true;
-            case KeyKind.BackTab:
-                host.CyclePermissionMode();
                 return true;
             case KeyKind.LeftArrow:
                 host._inputState.Input.Left();

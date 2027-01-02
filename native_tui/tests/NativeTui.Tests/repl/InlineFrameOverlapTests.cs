@@ -50,7 +50,8 @@ public sealed class InlineFrameOverlapTests
 
         Assert.True(promptRow > 0, $"[{scenario}] 视口里找不到输入框提示符 '{Figures.Pointer}'：\n{dump}");
 
-        var border = lines[promptRow - 1].TrimEnd();
+        // TASK422：主列左右留白后框线行两端为空白（页边），判定时去首尾空白只校验内区全为 ─。
+        var border = lines[promptRow - 1].Trim();
         Assert.True(border.Length > 0 && border.All(static c => c == '─'),
             $"[{scenario}] 输入框顶边框行被上方内容侵占（重叠）：'{lines[promptRow - 1]}'\n{dump}");
     }

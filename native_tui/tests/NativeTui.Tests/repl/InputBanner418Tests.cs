@@ -18,18 +18,33 @@ public sealed class InputBanner418Tests
     private const string EnvInputBorder = "JCC_TUI_INPUT_BORDER";
     private const string EnvNoMargin = "JCC_NO_BANNER_MARGIN";
 
-    /// <summary>环境变量开关作用域 — 进入时设置、Dispose 时逐条还原，避免串扰其他测试。</summary>
+    /// <summary>环境变量开关作用域 — 进入时设置、Dispose 时逐条还原，避免串扰其他测试。
+    /// TASK422：本文件为 TASK418 旧布局 golden 断言，作用域内把新接通的两个间距 token（banner 底部留白、输入框内部 padding）归零，
+    /// 旧基线逐字节保留；默认 1 的呼吸节奏由 422 专测覆盖。</summary>
     private sealed class ParamScope : IDisposable
     {
         private readonly Dictionary<string, string?> _previous = new();
 
         public ParamScope(params (string Env, string? Value)[] overrides)
         {
+            // TASK422 旧基线归零：banner 底留白（MeasureHeight 不加行）、输入框左右 padding（列位贴边）。
+            Pin("JCC_TUI_PARAM_SPACING_BANNERBOTTOMGAP", "0");
+            Pin("JCC_TUI_PARAM_SPACING_INPUTPADDINGX", "0");
             foreach (var (env, value) in overrides)
             {
-                _previous[env] = Environment.GetEnvironmentVariable(env);
-                Environment.SetEnvironmentVariable(env, value);
+                Pin(env, value);
             }
+        }
+
+        /// <summary>记录原值并写入覆盖值；同一环境变量重复覆盖时以首次原值为准，Dispose 统一还原。</summary>
+        private void Pin(string env, string? value)
+        {
+            if (!_previous.ContainsKey(env))
+            {
+                _previous[env] = Environment.GetEnvironmentVariable(env);
+            }
+
+            Environment.SetEnvironmentVariable(env, value);
         }
 
         public void Dispose()

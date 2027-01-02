@@ -134,7 +134,9 @@ public class ExecuteCommandTests {
 }
 
 /// <summary>
-/// Console 输出测试集合定义 — 串行化所有用 Console.SetOut/SetError 的测试类，消除进程级全局状态并行污染。
+/// Console 输出测试集合定义 — 串行化所有用 Console.SetOut/SetError/SetIn/TerminalHelper.SetOut 的测试类，
+/// 并隔离进程级 Console 全局态与其他并行测试集合（DisableParallelization）：仅同集合串行无法阻止未标记类
+/// 在重定向窗口内写 Console.Out（2027-01 CI：Host.Tests 偶发 StringWriter.Write 已释放异常）。
 /// </summary>
-[CollectionDefinition("ConsoleOutput")]
+[CollectionDefinition("ConsoleOutput", DisableParallelization = true)]
 public sealed class ConsoleOutputCollectionDefinition;

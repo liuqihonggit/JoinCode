@@ -414,11 +414,12 @@ public sealed class BackgroundTaskPanelTests
 
         view.Render(screen, Theme.Dark);
 
-        // 自底向上：footer 13 / 输入底边线 12 / 文本 11 / 顶边线 10 / 排队面板 9 / 后台任务面板 8
+        // TASK422（cols=40 → 主列留白 1 列，内区列 1..39 宽 38）：自底向上 footer 13 / 间隔 12 /
+        // 输入框 11-9（底边线 11 / 文本 10 / 顶边线 9）/ 排队面板 8 / 后台任务面板 7
         // （排队面板保持紧贴输入框 — 现有语义零变化；后台任务面板在其上一层）
-        Assert.Equal(new string('─', 40), RowText.Of(screen, 10, 0, 40));
-        Assert.Equal("❯ 排队输入", RowText.Of(screen, 9, 0, 40).TrimEnd());
-        Assert.Equal("● fork: 检查README · 运行中", RowText.Of(screen, 8, 0, 40).TrimEnd());
+        Assert.Equal(new string('─', 38), RowText.Of(screen, 9, 1, 38));
+        Assert.Equal("❯ 排队输入", RowText.Of(screen, 8, 1, 38).TrimEnd());
+        Assert.Equal("● fork: 检查README · 运行中", RowText.Of(screen, 7, 1, 38).TrimEnd());
     }
 
     [Fact]
@@ -429,10 +430,10 @@ public sealed class BackgroundTaskPanelTests
 
         view.Render(screen, Theme.Dark);
 
-        // 空面板零渲染 — 布局与无面板完全一致（footer 9 / 底边线 8 / 顶边线 6）
-        Assert.Equal(new string('─', 40), RowText.Of(screen, 6, 0, 40));
-        Assert.Equal(new string('─', 40), RowText.Of(screen, 8, 0, 40));
-        Assert.Equal(Cell.Blank, screen[5, 0]);
+        // 空面板零渲染 — 布局与无面板完全一致（TASK422：footer 9 / 间隔 8 / 输入框 5-7 — 顶边线 5 / 底边线 7）
+        Assert.Equal(new string('─', 38), RowText.Of(screen, 5, 1, 38));
+        Assert.Equal(new string('─', 38), RowText.Of(screen, 7, 1, 38));
+        Assert.Equal(Cell.Blank, screen[4, 1]);
     }
 
     [Fact]
@@ -442,8 +443,8 @@ public sealed class BackgroundTaskPanelTests
         view.Messages.Add(new UserMessageItem("hello"));
         view.BackgroundTasks.Upsert("fork", "f-1", "检查", "running");
 
-        // 消息 2 + 间隔 1 + 输入区 3 + 后台面板 1 + footer 1 = 8
-        Assert.Equal(8, view.MeasureContentHeight(cols: 40));
+        // TASK422：消息 2 + 消息区与输入框间隔 1 + 后台面板 1 + 输入区 3 + 输入框下方留白 1 + footer 1 + 输入框上方留白 1 = 10
+        Assert.Equal(10, view.MeasureContentHeight(cols: 40));
     }
 
     /// <summary>选中行 ❯ 前缀（suggestion 色）替换 ● 状态点 + 正文 suggestion 色 + 状态段 dim 保持

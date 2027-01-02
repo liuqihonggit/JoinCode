@@ -28,15 +28,17 @@ public sealed class HelpPanel
     /// <summary>面板行数（高度 — ReplView 布局链消费；边框 1 + Lines 唯一数据源派生）。</summary>
     public static int Height => Lines.Length + 1;
 
-    /// <summary>渲染帮助面板 — 顶边框 + 标题行（permission 色）+ 逐行 dim 键位文本；右缘裁剪走 rightBound。</summary>
+    /// <summary>渲染帮助面板 — 顶边框 + 标题行（permission 色）+ 逐行 dim 键位文本；右缘裁剪走 rightBound。
+    /// TASK422：键位行及标题行整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         MessageRenderer.RenderPermissionBorder(screen, frame with { Y = frame.Y, Height = 1 }, theme);
         MessageRenderer.RenderModelTitle(screen, frame with { Y = frame.Y + 1, Height = 1 }, theme, Lines[0]);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         for (var i = 1; i < Lines.Length && i + 1 < frame.Height; i++)
         {
-            screen.WriteText(frame.Y + i + 1, frame.X + 2, Lines[i], dim, frame.Right);
+            screen.WriteText(frame.Y + i + 1, frame.X + 2 + pad, Lines[i], dim, frame.Right - pad);
         }
     }
 }

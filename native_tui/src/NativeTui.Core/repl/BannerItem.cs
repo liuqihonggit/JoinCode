@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 /// 不支持渐变或主题未配色时回退单色 <see cref="Theme.ClawdBody"/>。
 /// + gap 2 + 信息列三行（bold "jcc" + dim "v{version}" / dim 模型·计费 / dim cwd）。
 /// 信息字段可写 — bridge 模式收到引擎 session_info 事件后原地更新（模型未设置为"当前模型未设置"）。
-/// 消息列表首项（TASK417 — 启动状态/诊断行改为其后的次项，字标上方不再压任何启动行）；高度恒 3（窄屏截断不折行，对齐基准 truncate 语义）。
+/// 消息列表首项（TASK417 — 启动状态/诊断行改为其后的次项，字标上方不再压任何启动行）；内容恒 3 行（窄屏截断不折行，对齐基准 truncate 语义），TASK422 起底部按 <see cref="TuiSpacing.BannerBottomGap"/> 预留留白行。
 /// TASK418：信息列前置图标（P-04/C-28 InfoIcons）、可选圆角欢迎卡片框（P-04/C-28 CardBorder，高度 +2，窄屏/高度不足退化）。
 /// </summary>
 public sealed class BannerItem(string version, string model, string billing, string cwd) : IScrollItem
@@ -75,11 +75,11 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>引擎工作目录（bridge 模式由 session_info 更新）。</summary>
     public string Cwd { get; set; } = cwd;
 
-    /// <summary>内容高度 = 上留白 + 内容行数；CardBorder 档外包圆角框再加 2 行（顶/底边框），窄宽（< 4 列）或卡片退化时回到 3 行。</summary>
+    /// <summary>内容高度 = 上留白 + 内容行数 + 底部留白行数；CardBorder 档外包圆角框再加 2 行（顶/底边框），窄宽（< 4 列）或卡片退化时回到 3 行。底部留白读 <see cref="TuiSpacing.BannerBottomGap"/>（0 = 旧高度）；留白行只占位不画字符，frame 高度不足时与上留白同样让位。</summary>
     public int MeasureHeight(int width)
     {
         var contentHeight = CardBorderEnabled && width >= 4 ? 5 : 3;
-        return TopMargin + contentHeight;
+        return TopMargin + contentHeight + TuiSpacing.BannerBottomGap;
     }
 
     /// <summary>banner 上留白行数（<c>JCC_NO_BANNER_MARGIN</c> 设置时为 0）。</summary>

@@ -16,15 +16,17 @@
 #
 # 统一行为：
 #   * 最多 <parallelism> 个并发（CI 里传核数）；
-#   * 测试分片失败 → 自动重跑一次（FLaky 自证），重跑仍失败才整体退出非 0（真红不掩盖）；
+#   * 测试分片失败 → 自动重跑（FLaky 自证），退避重试仍失败才整体退出非 0（真红不掩盖）；
 #   * build 模式不重试（编译失败不会是偶发，且重试浪费机时）；
 #   * 每个分片写自己的 trx，文件名含分片键，互不覆盖。
 #
 # 为什么有重试（2026-12-06）：PR #882 的 CI 出现 Host.Tests 1/1490 偶发失败，
 # 本地 1494 全绿无法复现，重跑 job 后通过。4 路并发下慢机的资源竞争是常见根因。
-# 关键约束：不能让重试掩盖真失败 —— 所以 (1) 重跑只针对失败分片、(2) 首次失败的
+# 2027-01 纵深防御：单次立即重跑无法穿透持续数秒的并发窗口 → 默认最多 3 次重试
+# （总 4 次尝试），第 1/2/3 次重试前分别退避 5s/15s/30s（SHARD_RETRY_MAX /
+# SHARD_RETRY_DELAYS 可覆盖，SHARD_RETRY=0 仍可全局关闭），每次尝试保留独立日志。
+# 关键约束：不能让重试掩盖真失败 —— 所以 (1) 重跑只针对失败分片、(2) 每次失败的
 # 测试名+错误+栈帧必须保留输出、(3) 重跑通过标记 [FLAKY] 警告而非静默吞掉。
-# 通过 SHARD_RETRY=0 可关闭重试（CI 诊断时对比"裸跑"用）。
 set -uo pipefail
 
 mode="${1:?usage: ci-test-shards.sh <build|proj|class> <parallelism> [args...]}"
@@ -39,6 +41,9 @@ fi
 BUILD_ARGS="-c Debug --nologo -p:UsePackedComponents=true -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none"
 TEST_FILTER="Category!=Integration&Category!=Benchmark&Category!=Flaky"
 RETRY_ENABLED="${SHARD_RETRY:-1}"
+RETRY_MAX="${SHARD_RETRY_MAX:-3}"
+if ! [[ "$RETRY_MAX" =~ ^[0-9]+$ ]]; then RETRY_MAX=3; fi
+read -r -a RETRY_DELAYS <<<"${SHARD_RETRY_DELAYS:-5 15 30}"
 shard_dir="$(mktemp -d)"
 shard_index=0
 shard_keys=()
@@ -60,11 +65,12 @@ spawn_shard() {
   shard_keys+=("$key|$log|$rc|$cmd")
 }
 
-# 串行重跑一个分片：读取 cmd 文件还原 argv，日志/退出码写到 .retry.* 旁车文件。
+# 串行重跑一个分片：读取 cmd 文件还原 argv，日志/退出码写到带尝试序号的 .retryN.* 旁车文件，
+# 保留每次重试现场（不覆盖首次失败证据，也便于区分第几次通过/失败）。
 rerun_shard() {
-  local log="$1" cmd="$2"
-  local rlog="${log%.log}.retry.log"
-  local rrc="${log%.log}.retry.rc"
+  local log="$1" cmd="$2" attempt="$3"
+  local rlog="${log%.log}.retry${attempt}.log"
+  local rrc="${log%.log}.retry${attempt}.rc"
   mapfile -d '' -t argv <"$cmd"
   "${argv[@]}" >"$rlog" 2>&1
   echo $? >"$rrc"
@@ -227,17 +233,38 @@ for entry in "${shard_keys[@]:-}"; do
     continue
   fi
 
-  echo "--- [RETRY] $key 重跑一次（偶发检查；首次失败证据已保留如上）"
-  rerun_shard "$log" "$cmd"
-  retry_code="$(cat "${log%.log}.retry.rc" 2>/dev/null || echo 1)"
-  if [ "$retry_code" -eq 0 ]; then
-    # 重跑通过 = 偶发。警告但不红，同时把证据留在 CI 日志（首次失败输出已在上面）。
-    echo "--- [FLAKY] $key 首次失败、重跑通过（疑似环境偶发/资源竞争）；建议治理该测试或标记 Category=Flaky"
-    flaky_keys+=("$key")
-  else
-    echo "--- [FAIL:$retry_code] $key 重跑仍失败（确定性失败，判定为真红）"
-    extract_failure_evidence "${log%.log}.retry.log"
-    tail -40 "${log%.log}.retry.log"
+  retry_succeeded=0
+  last_code="$code"
+  last_log="$log"
+  delay_count="${#RETRY_DELAYS[@]}"
+  for ((attempt = 1; attempt <= RETRY_MAX; attempt++)); do
+    retry_delay=0
+    if [ "$delay_count" -gt 0 ]; then
+      delay_index=$((attempt - 1))
+      if [ "$delay_index" -ge "$delay_count" ]; then delay_index=$((delay_count - 1)); fi
+      retry_delay="${RETRY_DELAYS[$delay_index]}"
+      if ! [[ "$retry_delay" =~ ^[0-9]+$ ]]; then retry_delay=0; fi
+    fi
+    echo "--- [RETRY $attempt/$RETRY_MAX] $key 第 $((attempt + 1)) 次尝试（退避 ${retry_delay}s；历史失败证据已保留如上）"
+    if [ "$retry_delay" -gt 0 ]; then sleep "$retry_delay"; fi
+    rerun_shard "$log" "$cmd" "$attempt"
+    retry_code="$(cat "${log%.log}.retry${attempt}.rc" 2>/dev/null || echo 1)"
+    if [ "$retry_code" -eq 0 ]; then
+      # 重跑通过 = 偶发。警告但不红，同时把证据留在 CI 日志（首次失败输出已在上面）。
+      echo "--- [FLAKY] $key 第 $((attempt + 1)) 次尝试通过（退避重试命中；疑似环境偶发/资源竞争）；建议治理该测试"
+      flaky_keys+=("$key")
+      retry_succeeded=1
+      break
+    fi
+    last_code="$retry_code"
+    last_log="${log%.log}.retry${attempt}.log"
+    echo "--- [FAIL:$retry_code] $key 第 $((attempt + 1)) 次尝试仍失败"
+    extract_failure_evidence "$last_log"
+  done
+  if [ "$retry_succeeded" -eq 0 ]; then
+    echo "--- [FAIL:$last_code] $key 共 $((RETRY_MAX + 1)) 次尝试全部失败（已耗尽退避重试，判定为真红）"
+    extract_failure_evidence "$last_log"
+    tail -40 "$last_log"
     failures=$((failures + 1))
     failed_keys+=("$key")
   fi

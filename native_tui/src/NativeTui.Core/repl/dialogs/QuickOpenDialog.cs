@@ -253,18 +253,22 @@ public sealed class QuickOpenDialog : IScrollItem
         _closed = true;
     }
 
-    /// <summary>查询行渲染 — " ❯ " + 查询文本（超宽截断尾缀 …）；空查询显示 dim 占位提示。</summary>
+    /// <summary>查询行渲染 — " ❯ " + 查询文本（超宽截断尾缀 …）；空查询显示 dim 占位提示。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderQueryRow(Screen screen, Rect frame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = frame.X + pad;
+        var right = frame.Right - pad;
         if (_query.Length == 0)
         {
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-            screen.WriteText(frame.Y, frame.X, $" {Figures.Pointer} {QueryPlaceholder}", dim, frame.Right);
+            screen.WriteText(frame.Y, left, $" {Figures.Pointer} {QueryPlaceholder}", dim, right);
             return;
         }
 
-        screen.WriteText(frame.Y, frame.X, $" {Figures.Pointer} ", 0, frame.Right);
-        screen.WriteText(frame.Y, frame.X + 3, TruncateToDisplayWidth(_query, Math.Max(1, frame.Width - 4)), 0, frame.Right);
+        screen.WriteText(frame.Y, left, $" {Figures.Pointer} ", 0, right);
+        screen.WriteText(frame.Y, left + 3, TruncateToDisplayWidth(_query, Math.Max(1, frame.Width - 2 * pad - 4)), 0, right);
     }
 
     /// <summary>列表区渲染 — 空态 1 行 dim 提示（空查询/无匹配分支文案）；有结果按滚动窗口绘制可见行。</summary>
@@ -273,9 +277,10 @@ public sealed class QuickOpenDialog : IScrollItem
     {
         if (_results.Count == 0)
         {
+            var pad = TuiSpacing.DialogPaddingX;
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
             var hint = _query.Length == 0 ? EmptyQueryListHint : NoResultsText;
-            screen.WriteText(row, frame.X, $" {hint}", dim, frame.Right);
+            screen.WriteText(row, frame.X + pad, $" {hint}", dim, frame.Right - pad);
             return row + 1;
         }
 
@@ -293,7 +298,10 @@ public sealed class QuickOpenDialog : IScrollItem
     /// TASK418：焦点行整行 SelectionBg 背景；命中字符叠加 Bold（FuzzyMatcher 子序列位置）。</summary>
     private void RenderResultRow(Screen screen, Rect frame, Theme theme, string path, bool focused)
     {
-        var text = TruncateToDisplayWidth(path, Math.Max(1, frame.Width - 5));
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = frame.X + pad;
+        var right = frame.Right - pad;
+        var text = TruncateToDisplayWidth(path, Math.Max(1, frame.Width - 2 * pad - 5));
         var positions = FuzzyMatcher.MatchPositions(_query, path);
         var bgOn = MessageRenderer.FocusRowBackgroundEnabled;
         if (focused)
@@ -307,21 +315,23 @@ public sealed class QuickOpenDialog : IScrollItem
                 MessageRenderer.FillPickerRowBackground(screen, frame, theme);
             }
 
-            screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
-            screen.WriteText(frame.Y, frame.X + 1, " ", suggestion, frame.Right);
-            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, text, positions, suggestionStyle, frame.Right);
+            screen[frame.Y, left] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
+            screen.WriteText(frame.Y, left + 1, " ", suggestion, right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, text, positions, suggestionStyle, right);
             return;
         }
 
-        screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-        MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, text, positions, new TextStyle(), frame.Right);
+        screen.WriteText(frame.Y, left, "  ", 0, right);
+        MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, text, positions, new TextStyle(), right);
     }
 
-    /// <summary>溢出行渲染 — 1 缩进 dim " … 及 N 项"（对齐 RenderModelOverflow 中文形态）。</summary>
+    /// <summary>溢出行渲染 — 1 缩进 dim " … 及 N 项"（对齐 RenderModelOverflow 中文形态）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderOverflowRow(Screen screen, Rect frame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" … 及 {HiddenCount} 项", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" … 及 {HiddenCount} 项", dim, frame.Right - pad);
     }
 
     /// <summary>显示宽截断 — 超宽时截到 maxWidth-1 显示列 + 尾缀 "…"（RuneWidth 计量，CJK 2 列）。</summary>

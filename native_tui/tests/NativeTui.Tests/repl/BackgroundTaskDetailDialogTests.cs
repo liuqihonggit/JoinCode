@@ -23,7 +23,8 @@ public sealed class BackgroundTaskDetailDialogTests
 
         // 行序：margin0 / 边框1 / 标题2 / 空3 / 类别4 / 标识5 / 描述6 / 状态7 / 运行时长8 / 终态9 / 空10 / 提示11
         Assert.Equal(new string('─', 40), RowText.Of(screen, 1, 0, 40));
-        Assert.Equal(" 后台任务详情", RowText.Of(screen, 2, 0, 40).TrimEnd());
+        // TASK422 pad=1：标题经 RenderModelTitle 整体内缩 1 列；字段行/提示行为本对话框本地渲染，列位不变。
+        Assert.Equal("  后台任务详情", RowText.Of(screen, 2, 0, 40).TrimEnd());
         Assert.Equal(" 任务类别  teammate", RowText.Of(screen, 4, 0, 40).TrimEnd());
         Assert.Equal(" 任务标识  tm-1", RowText.Of(screen, 5, 0, 40).TrimEnd());
         Assert.Equal(" 任务描述  审阅PR", RowText.Of(screen, 6, 0, 40).TrimEnd());

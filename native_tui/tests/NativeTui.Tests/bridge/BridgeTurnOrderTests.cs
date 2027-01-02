@@ -88,8 +88,10 @@ public sealed class BridgeTurnOrderTests
 
         // 聚合消息（全文）不得额外成项 — 否则 texts 里会出现"全文"那一份
         Assert.Equal(["我先读一下。\n", "读到了结构。\n"], texts);
+        // 既有行为对齐（与 TASK422 留白无关）：Apply(ToolCall "read") 走工具聚合路由 → 收拢为
+        // CollapsedToolGroupItem；两段正文仍按原顺序落在工具组前后。
         Assert.Equal(
-            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "ToolCallItem", "ToolResultItem", "AssistantMessageItem", "SpinnerItem"],
+            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "CollapsedToolGroupItem", "AssistantMessageItem", "SpinnerItem"],
             kinds);
     }
 
@@ -144,8 +146,10 @@ public sealed class BridgeTurnOrderTests
         driver.Apply(new BridgeEvent.AssistantMessage("整轮正文"));
 
         var kinds = view.Messages.Items.Select(item => item.GetType().Name).ToArray();
+        // 既有行为对齐（与 TASK422 留白无关）：Apply(ToolCall "read") 走工具聚合路由 → 连续 Read/Grep/Glob
+        // 收拢为 CollapsedToolGroupItem（无独立 ToolCallItem/ToolResultItem）；正文仍落在其之前。
         Assert.Equal(
-            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "ToolCallItem", "ToolResultItem", "SpinnerItem"],
+            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "CollapsedToolGroupItem", "SpinnerItem"],
             kinds);
     }
 }

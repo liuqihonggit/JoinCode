@@ -1,6 +1,6 @@
 # TASK425 — 统一协议 P8：兄弟 exe 的 `--help` / `--jcc-complete` 消费面
 
-- 状态：完成（P8 已通过 PR #1250 合并；P9 续写并本机真机验收通过，待 PR/CI）
+- 状态：完成（P8 已通过 PR #1250 合并；P9–P12 续写并本机真机验收通过，待 PR/CI）
 - 日期：2027-01-03
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [TASK424](TASK424-JCC统一协议-分期施工总账.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)
 
@@ -123,3 +123,105 @@
 ### 6.3 边界
 
 - `RgSubCommand` 中未在长选项 switch 出现的内部短开关（如 `-0`/`-a`/`-L`/`-z`/`-P`）保持兼容行为，暂不进入协议参数表；`--help` 等早期入口仍由 ProtocolEntry 处理。
+
+## 7. P10：jcc-gh 动作参数与别名入协议（2027-01-03）
+
+### 7.1 实现
+
+- **动作参数入 YAML**：`resources/protocol/jcc-gh.yaml` 171 个动作节点写入 `parameters`（1533 个参数条目、44 个别名条目、17 个枚举参数）；由 Python 提取脚本从 gh handlers 的 `[McpTool]`/`[McpToolParameter]`/`[McpToolOptions]`（按 `GhDispatcher.GetParams` 规则跳过 `CancellationToken`/`ToolProgressCallback?`、展开公共选项）与 `resources/tools/gh_cli.yml`（long/short 别名与 shortOptions）生成，原分组/摘要/示例/codingMap/registry 保留。
+- **别名建模**：FixedValue 别名 → 独立参数条目 + `aliasOf` + `aliasValue`（Bool）；RenameOnly/TakeNextToken → 独立条目 + `aliasOf`（目标为 Enum 时类型用 String，避免缺 enumValues 触发 JCCP005）；短选项挂目标参数 `shortName`。长名统一 kebab（解析器兼容 snake/kebab）。
+- **叶子帮助协议化**：`ProtocolHelpRenderer.RenderCommand` 的叶子门控由「叶子一律返回 null 落回旧帮助」改为「叶子声明了 parameters 才走 Text/Markdown/Man 协议渲染，无参数叶子仍返回 null」；`jcc-gh pr view --help` 等输出首行 `jcc-gh pr view — <summary>` 与 kebab 参数表。
+- **补全**：复用既有 `ProtocolCompletion`，叶子动作 `jcc-gh --jcc-complete --path "pr view" --partial --` 与跨 exe `jcc --jcc-complete --exe jcc-gh` 均从 YAML 返回参数与枚举候选（如 `pr list --state` → open/closed/merged/all）。
+- **开关**：复用既有 `JccProtocol` / `JccProtocolHelp` / `JccProtocolComplete` / `JccProtocolSchema` / `JccProtocolPeer`，未新增开关。
+- **单测**：新增叶子带参数三格式渲染与叶子参数/枚举补全 2 例。
+
+### 7.2 验收
+
+- **构建**：合并后主仓 `dotnet build modules/tools/gh/gh.csproj -c Debug --no-restore --no-incremental` 与 `dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore --no-incremental` 均 0 警告 / 0 错误。
+- **单测**：`Abstractions.Protocol.Tests` 合并 P10/P11 后 36 通过 / 0 失败 / 0 跳过（P10 29/29、P11 34/34 分别通过）。
+- **叶子帮助与补全**：合并主仓构建下 `jcc-gh pr view --help` exit 0 首行 `jcc-gh pr view — 查看 PR 详情(...)`，参数表含 `--pr-number [必填]`、`-c, --comments`、`--web`、`--refresh`、`--repo` 等；`jcc-gh --jcc-complete --path "pr view" --partial --` exit 0 列出 `--pr-number`/`--comments`/…；`jcc --jcc-complete --exe jcc-gh --path "pr view" --partial --` 同；`jcc-gh pr --help` 首行仍为 `jcc-gh pr — GitHub pr 分组命令`。
+- **开关二值（原样日志 `.xxx/logs/p10-*.txt`）**：
+  - `p10-a-root-help-switch.txt`：`JCC_UNIFIED_PROTOCOL=0` 时 `jcc-gh pr view --help` 落回旧叶子帮助（`工具: gh_pr_view`、snake 参数），`=1` 时为协议叶子帮助（`jcc-gh pr view — 查看 PR 详情...`）。
+  - `p10-b-help-format-markdown.txt`：`JCC_UNIFIED_PROTOCOL_HELP=0` 时 `--help-format markdown` exit 3 拒绝，`=1` 时渲染 Markdown 选项表。
+  - `p10-c-complete-switch.txt`：`JCC_UNIFIED_PROTOCOL_COMPLETE=0` 时补全 exit 1「缺少 gh 分组」，`=1` 时 exit 0 输出协议参数。
+- **抽样与回归**：`p10-d-samples.txt`（`repo deploy-key list`、单级 `api` 含 `--raw-field/--field` 别名与补全、`pr list --state` 枚举）；`p10-f-regression.txt`（`jcc-gh pr --help`、`jcc --help`、`jcc-gh --jcc-schema`、跨 exe 补全）。
+- **单源变异**：`p10-e-mutation.txt`：给 `GhPrView` 注入 `--mutation-probe` 并改摘要，重建后 `--help`/`--jcc-complete`/`--jcc-schema` 三处同步出现，恢复原文并 `--no-incremental` 重建后三处探针消失。
+- **合并后复验**：主仓构建下 `JCC_UNIFIED_PROTOCOL=0` 时 `jcc-gh pr view --help` 首行回退 `工具: gh_pr_view`，`=1` 时为协议首行（`.xxx/logs/p10-main-*.txt`）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `jcc-gh.yaml` 171 动作参数/别名登记 | `resources/protocol/jcc-gh.yaml` / 协议生成器 | 已实现：1533 参数 + 44 别名 + 17 枚举，校验通过 | 已验收：help/complete/schema 同源；单源变异三处同步 |
+| `ProtocolHelpRenderer` 叶子渲染 + `ProtocolCompletion` 复用 | `ProtocolHelpRenderer` / `ProtocolEntry` / `jcc-gh` | 已实现：有参数叶子走 Text/Markdown/Man 协议渲染；无参数叶子落回旧路径 | 已验收：`pr view --help`、三格式、二值日志留档；合并主仓复验通过 |
+| 单测 | `ProtocolHelpRendererTests` / `ProtocolCompletionTests` | 已实现：新增 2 例 | 已验收：协议测试合并后 36/36 |
+
+### 7.3 边界
+
+- 80 条短 flag/别名目标未在 handler 声明（如 `body_file`/`author_email`/`yes`/`app`/`env`/`header`/`include`/`preview`/`editor`/`hostname`/`show_token` 等），提取器保守跳过未登记，明细在`.xxx/worktrees/swarm-a/.xxx/logs/p10_build_audit.json`。
+- 3 个无参叶子（`GhAuthStatus`/`GhAliasList`/`GhExtensionList`）按设计落回旧帮助；`GhCiAlerts` 仍为 P9 既有边界。
+- 协议 YAML 变更后需对 gh 与 JoinCode 工程 `--no-incremental` 重建，避免增量缓存残留旧嵌入协议。
+
+## 8. P11：兄弟 exe 的 `--jcc-config` / `--jcc-object` 消费面（2027-01-03）
+
+### 8.1 实现
+
+- **共享入口扩展**：`ProtocolEntry.TryHandle` 新增 `includeConfigAndObject`（默认 false）；6 个兄弟 exe Program 首行统一改为 `includeHelpAndCompletion: true, includeConfigAndObject: true`。
+- **L0 下沉**：新增 `ProtocolConfigAdapters.cs`（`IProtocolConfigStore` + 层/命中 DTO）、`ProtocolConfigRuntime.cs`（入口编排：参数解析、capability、未知 key/层级、敏感拒绝、类型枚举校验、diff）、`ProtocolObjectAdapters.cs`、`ProtocolObjectRuntime.cs`（list/detail/create、object-create 判定、字段/ref/摘要校验）、`ProtocolFileConfigStore.cs`（无 YamlDotNet/无反射的轻量 YAML/JSON 文件适配，AOT 安全）、`ProtocolFileObjectStore.cs`（`~/.jcc/protocol-objects.json` 轻量适配）。
+- **宿主不双实现**：jcc `ProtocolConfigCommand` 改为委托 L0 runtime + 私有 `HostConfigStore` 适配器包装既有 `ProtocolConfigStore`（YamlDotNet 读写保留宿主侧）；`ProtocolConfigStore` 仅 DTO 改名 `HostConfigLayerFile`/`HostConfigHit`；`ProtocolObjectCommand/ObjectStore` 保持宿主 EntityResolver glue 不变。
+- **YAML 真实条目**：`jcchub.yaml` 增 `config-read` + user 层 + `current.profile`（与宿主 settings.yml 同源）；`jcc-gh.yaml` 增 `config-read`/`config-write` + `gh-config`（config.yml）与 `gh-hosts`（hosts.yml）两层 + `git_protocol`、`github.com.oauth_token`（secret）；其余 4 个无持久配置/对象的兄弟 exe 的 codingMap/registry 保持空，`--jcc-config`/`--jcc-object` 返回空 items。
+- **开关**：复用既有 `JccProtocol` / `JccProtocolConfig` / `JccProtocolObject`；关闭或未命中时兄弟 exe 落回改造前未知参数路径。
+- **单测**：新增 `ProtocolRuntimeTests.cs` 7 例（共享逻辑）。
+
+### 8.2 验收
+
+- **构建**：合并后主仓 JoinCode 全量重建 0 警告 / 0 错误；单测 36/36 通过。
+- **宿主回归**：`jcc --jcc-config --key current.profile` 的 value=`deepseek`、user 层、`settings.yml` 第 45 行与基线一致；`jcc --jcc-object --list` 与基线逐字一致；`jcc -h config` exit 0（见 §9 修复）。
+- **兄弟 exe**（`.xxx/logs/p11-*.txt`）：
+  - `jcchub --jcc-config --key current.profile` exit 0 输出 `current.profile=deepseek` 来源 user 层第 45 行；`--set` 无 config-write 能力 exit 3 拒绝。
+  - `jcc-gh --jcc-config` exit 0 列出 `git_protocol`（hosts.yml 覆盖值）与 `github.com.oauth_token`（`value="***"`、`isSecret=true`、来源 gh-hosts 第 3 行）；`--layer gh-config --set git_protocol=https` 输出 diff；真实 token 未进日志/提交（grep 无 `gho_`）。
+  - 错误路径 exit 3：未知 key、未知层级、未知对象类型、无 object-create 能力拒绝、缺子命令、未找到对象。
+  - 开关二值：`JCC_UNIFIED_PROTOCOL=0` / `_CONFIG=0` / `_OBJECT=0` 时 jcc-rg 落回「未知选项 exit 2」；=1 时拦截并输出空 JSON exit 0（`p11-rg-*`）。
+  - 单源变异：改 `jcchub.yaml` codingMap 摘要重建后 `--jcc-config` 与 `--jcc-schema` 同步变化并已还原。
+- **合并主仓复验**：`jcchub --jcc-config --key current.profile` exit 0、`jcc-gh --jcc-config` exit 0、`jcc-rg --jcc-object --list` exit 0（`.xxx/logs/p11-main-*.txt`）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `ProtocolEntry` 扩展 config/object + L0 runtime/适配器 | `Abstractions.Protocol` / 6 个兄弟 Program | 已实现：共享编排 + 文件适配，宿主经适配器复用同一 runtime | 已验收：jcchub/jcc-gh 配置读写与脱敏；4 个空配置兄弟返回空 items；开关关→开日志 |
+| 宿主 YamlDotNet 适配保留与对象 glue | `ProtocolConfigCommand` / `ProtocolConfigStore` | 已实现：宿主输出与基线逐字一致，无双实现 | 已验收：`jcc --jcc-config`/`--jcc-object` 回归通过 |
+| 兄弟 YAML 真实 codingMap 条目 + 单测 | `jcchub.yaml` / `jcc-gh.yaml` / `ProtocolRuntimeTests` | 已实现：真实配置层/键、secret 标记、capability | 已验收：单测 36/36；单源变异同步 |
+
+### 8.3 边界
+
+- jcc-gh 的 gh-config/gh-hosts 层 location 目前只写 Windows `%APPDATA%/GitHub CLI/...`，未表达 Unix `~/.config/gh/` 回退。
+- host 配置 `github.com` 含点号的嵌套节点回写未覆盖（读取已用最长前缀匹配；当前 `--set` 路径不涉及）。
+- 其余 4 个兄弟 exe 暂无真实持久配置/对象条目；宿主对象命令仍在宿主侧（EntityResolver/ObjectId glue 刻意不下沉）。
+
+## 9. P12：配置绑定校正与残留清理（2027-01-03）
+
+### 9.1 实现
+
+- **配置绑定校正**（`resources/protocol/jcc.yaml`）：移除 11 条占位 `relatedCommands: ["prompt"]`（仅 `current.session` 保留 prompt 真实关联）；纠正错绑——`--profile`（节点组合档案）移除 `current.profile` 关联，`--vendor`（供应商预设）新增 `relatedConfigKeys: ["current.profile"]`；`--effort`→`current.effortLevel`、`--debuglog`→`current.debuglog` 保留；相关摘要同步（`--vendor` 的 settings.yml 描述）。
+- **残留清理**：`modules/apps/cli/core/services/RgArg.cs`（`[CliOption]` 枚举及其生成的 Parser/Constants/Schema 在全仓无运行时消费者）按归档规则移入 `.xxx/RgArg.cs.20270103.del`，并重新生成 `docs/reference/cli-flags.md`。
+- **集成修复**：移除 `relatedCommands` 后反序列化的 `ConfigEntry.RelatedCommands` 为 null，`ProtocolHelpRenderer.RenderConfig` 的 `.Length` 触发 NRE（`jcc -h config` exit 1）；改为 `is { Length: > 0 }` 空安全判断后恢复 exit 0。
+
+### 9.2 验收
+
+- **构建**：合并后主仓 JoinCode 全量重建 0 警告 / 0 错误；单测 36/36 通过。
+- **配置读出**：`jcc --jcc-config --key current.profile` exit 0，summary 为「当前模型供应商配置档案（由 --vendor 选择覆盖，无专属子命令）」、`relatedCommands: []`，value/layer/file/line 与真实 settings.yml 一致（`.xxx/logs/p12-main-config-profile-on.txt`）。
+- **帮助同源**：`jcc -h config` exit 0（ON/OFF 均通过，`.xxx/logs/p12-main-help-config-on.txt`/`p12-main-help-config-off.txt`），列出同一 codingMap 条目。
+- **Schema 同源**：`jcc --jcc-schema` 输出含 `--vendor.relatedConfigKeys=["current.profile"]`、`--profile` 无关联、`current.session.relatedCommands=["prompt"]`（`.xxx/logs/p12-jcc-schema-on.txt`）。
+- **兄弟 exe 帮助回归**：`jcc-rg --help` exit 0（ON 协议 YAML 渲染 / OFF 节点清单回退）；`jcc-update --help` ON 协议 / OFF 手写一行；`jccperception --help` ON 协议 / OFF 旧 options exit 2（`p12-rg-help-*`、`p12-update-help-*`、`p12-perc-*`）。
+- **开关二值**：`JCC_UNIFIED_PROTOCOL=0` 时 `jcc --jcc-config`/`--jcc-schema` exit 3「未知选项」，`=1` 时 exit 0（`p12-jcc-config-list-off/on.txt`、`p12-jcc-schema-off.txt`）；清理后 OFF 路径 `jcc -h config` 仍 exit 0。
+- **静态门禁（均 exit 0）**：`Verify-FeatureFlagCatalog.py`、`Verify-JccaRegulation.py`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py`、`Verify-ConstClassification.py`。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| codingMap/参数双向配置关联校正 | `resources/protocol/jcc.yaml` / 生成器 JCCP009 | 已实现：移除 11 条占位，纠正 `--profile`/`--vendor` 错绑 | 已验收：`--jcc-config`/`-h config`/`--jcc-schema` 同源一致 |
+| 无消费者 `RgArg.cs` 归档与参考页再生成 | `modules/apps/cli/core/services` / `docs/reference/cli-flags.md` | 已实现：旧枚举移入 `.xxx/`，重建 0 警告 | 已验收：构建通过、pre-commit 参考页门禁通过 |
+| 配置帮助空安全修复 | `ProtocolHelpRenderer.RenderConfig` | 已实现：null 安全判断 | 已验收：`jcc -h config` ON/OFF 均 exit 0 |
+
+### 9.3 边界
+
+- `McpListArg` / `McpServeArg` / `ToolCallArg` 的 `[CliOption]` 仍被 McpListCommand/McpServeCommand/McpCallCommand/SlashCommandExecutors/FlatSubCommandRouter 消费，迁入 `jcc.yaml` 子命令参数属后续大改。
+- 兄弟 exe 回退/错误路径手写文案（updater PrintUsage、perception 错误用法行、rg PrintUsage 长文案）仅在开关关闭/参数解析错误时出现，按 ADR 0271 作为最小兼容路径保留。
+- host 旧 `jcc schema` 子命令仍可达，但其 schema 由 `CliOptionGenerator.ProtocolYaml` 从 `jcc.yaml` root.parameters 投影，非独立第二真相；host 其它子命令手写帮助（14 个文件）留后续。
+- 真实 settings.yml 其余常用键（fileCheckpointingEnabled/showTurnDuration/memoryAutoRecallEnabled/autoDreamEnabled 等）需先核对消费点再补登记 codingMap。

@@ -44,12 +44,11 @@ public static class TranscriptLines
             SubagentGroupItem group => WithKind(SubagentLines(group), TranscriptLineKind.Meta),
             CollapsedToolGroupItem collapsed => WithKind(CollapsedGroupLines(collapsed), TranscriptLineKind.Meta),
             CondensedToolProgressItem condensed => WithKind(CondensedLines(condensed), TranscriptLineKind.Meta),
-            // TASK145 — 每轮注入折叠项：展开态投影该轮系统提示词全文，塌缩态投影摘要行
-            // TASK107 P10 — Summary/Render 自带 "📎 " 前缀，此处不得再补（否则 "📎 📎 第 N 轮…"）；
-            // 展开态正文是裸提示词，前缀仍需补。
-            PromptContextItem prompt => prompt.Expanded && prompt.ExpandedContent is { } content
-                ? WithKind(PrefixedLines("📎 ", content), TranscriptLineKind.Prompt)
-                : [new TranscriptLine(prompt.Summary, TranscriptLineKind.Prompt)],
+            // TASK145 — 每轮注入折叠项：展开态投影 header 行 + 正文 rail 缩进层次，塌缩态投影 rail 摘要行。
+            // TASK107 P10 — Summary 不带前缀，投影层统一补 rail；折叠态不得重复前缀。
+            PromptContextItem prompt => prompt.Expanded
+                ? PromptExpandedLines(prompt)
+                : [new TranscriptLine($"{Figures.BlockquoteBar} {prompt.Summary}", TranscriptLineKind.Prompt)],
             _ => [],
         };
     }
@@ -67,7 +66,32 @@ public static class TranscriptLines
     /// 真机表现为工具输出行号与内容粘成 `1TODO: …`（主屏有 ExpandTabs，详情页这条链路漏了）。
     /// 折行是所有详情页行的必经漏斗（进入建快照 + Rewrap 都走这里），在此展开可覆盖全部分支。
     /// </summary>
-    public static IEnumerable<string> Wrap(string line, int width)
+    public static IEnumerable<string> Wrap(string line, int width) => Wrap(line, width, string.Empty);
+
+    /// <summary>按行种类折行（TASK426 — 每轮注入的 rail 前缀在续行保持悬挂缩进，窄屏折行后仍对齐到 rail 右侧）。</summary>
+    public static IEnumerable<string> Wrap(string line, int width, TranscriptLineKind kind) =>
+        Wrap(line, width, kind == TranscriptLineKind.Prompt ? PromptHangingPrefix(line) : string.Empty);
+
+    /// <summary>每轮注入行的续行悬挂前缀：正文行（"  ▎ "）→ 4 空格，header 行（"▎ "）→ 2 空格，其余原样。</summary>
+    public static string PromptHangingPrefix(string line)
+    {
+        var bodyPrefix = $"  {Figures.BlockquoteBar} ";
+        if (line.StartsWith(bodyPrefix, StringComparison.Ordinal))
+        {
+            return new string(' ', RuneWidth.OfText(bodyPrefix));
+        }
+
+        var headerPrefix = $"{Figures.BlockquoteBar} ";
+        if (line.StartsWith(headerPrefix, StringComparison.Ordinal))
+        {
+            return new string(' ', RuneWidth.OfText(headerPrefix));
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>按显示宽度折行（带续行悬挂前缀；前缀计入续行宽度）。</summary>
+    public static IEnumerable<string> Wrap(string line, int width, string continuationPrefix)
     {
         line = ExpandTabs(line);
         if (width <= 0 || RuneWidth.OfText(line) <= width)
@@ -75,10 +99,13 @@ public static class TranscriptLines
             return [line];
         }
 
+        var prefixWidth = RuneWidth.OfText(continuationPrefix);
         var result = new List<string>();
         var start = 0;
+        var currentPrefix = string.Empty;
         while (start < line.Length)
         {
+            var available = width - RuneWidth.OfText(currentPrefix);
             var used = 0;
             var cursor = start;
             var lastBreak = -1;
@@ -106,7 +133,7 @@ public static class TranscriptLines
                     lastBreak = cursor;
                 }
 
-                if (used + runeWidth > width)
+                if (used + runeWidth > available)
                 {
                     break;
                 }
@@ -118,7 +145,7 @@ public static class TranscriptLines
 
             if (cursor >= line.Length)
             {
-                result.Add(line[start..].TrimEnd());
+                result.Add(currentPrefix + line[start..].TrimEnd());
                 break;
             }
 
@@ -131,12 +158,14 @@ public static class TranscriptLines
                 end = start + firstLength;
             }
 
-            result.Add(line[start..end].TrimEnd());
+            result.Add(currentPrefix + line[start..end].TrimEnd());
             start = end;
             while (start < line.Length && line[start] == ' ')
             {
                 start++;
             }
+
+            currentPrefix = prefixWidth > 0 && available - prefixWidth > 0 ? continuationPrefix : string.Empty;
         }
 
         return result;
@@ -167,6 +196,21 @@ public static class TranscriptLines
         for (var i = 0; i < lines.Length; i++)
         {
             yield return i == 0 ? prefix + lines[i] : lines[i];
+        }
+    }
+
+    /// <summary>展开态投影：header 行（轮次/字符/工具 + 回填 tokens）+ 正文 rail 缩进层次（空行保留裸行）。</summary>
+    private static IEnumerable<TranscriptLine> PromptExpandedLines(PromptContextItem prompt)
+    {
+        var tokenNote = prompt.PromptTokens is { } tokens
+            ? $"{Figures.MiddotSeparator}约 {tokens} tokens"
+            : string.Empty;
+        yield return new TranscriptLine($"{Figures.BlockquoteBar} {prompt.Summary}{tokenNote}", TranscriptLineKind.Prompt);
+
+        var bodyPrefix = $"  {Figures.BlockquoteBar} ";
+        foreach (var bodyLine in prompt.ExpandedContent.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            yield return new TranscriptLine(bodyLine.Length == 0 ? string.Empty : $"{bodyPrefix}{bodyLine}", TranscriptLineKind.Prompt);
         }
     }
 

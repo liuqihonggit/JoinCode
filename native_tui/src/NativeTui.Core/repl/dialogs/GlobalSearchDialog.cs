@@ -324,7 +324,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         var col = screen.WriteText(rowFrame.Y, left + QueryPrompt.Length, Query, 0, right);
         if (Searching)
         {
-            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
             var frame = SpinnerMath.SpinnerFrames[SpinnerMath.FrameOf(AnimTimeMs) % SpinnerMath.SpinnerFrames.Length];
             screen.WriteText(rowFrame.Y, col + 1, frame, dim, right);
         }
@@ -335,7 +335,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     private void RenderStatusRow(Screen screen, Rect rowFrame)
     {
         var pad = TuiSpacing.DialogPaddingX;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" {StatusText}", dim, rowFrame.Right - pad);
     }
 
@@ -348,8 +348,8 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         var pad = TuiSpacing.DialogPaddingX;
         var left = rowFrame.X + pad;
         var right = rowFrame.Right - pad;
-        var plainDim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var bgDim = screen.Styles.GetOrAdd(MessageRenderer.PickerRowStyle(theme, new TextStyle { Dim = true }));
+        var plainDim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
+        var bgDim = screen.Styles.GetOrAdd(MessageRenderer.PickerRowStyle(theme, TuiTypography.Secondary(new TextStyle { Dim = true })));
         var dim = isSelected && MessageRenderer.FocusRowBackgroundEnabled ? bgDim : plainDim;
         var selectionStyle = isSelected && MessageRenderer.FocusRowBackgroundEnabled
             ? MessageRenderer.PickerRowStyle(theme, new TextStyle { Foreground = theme.Suggestion })
@@ -414,7 +414,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     private void RenderOverflowRow(Screen screen, Rect rowFrame)
     {
         var pad = TuiSpacing.DialogPaddingX;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         var suffix = Truncated ? "+" : string.Empty;
         screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" … 还有 {HiddenCount} 条{suffix}", dim, rowFrame.Right - pad);
     }
@@ -424,7 +424,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     private void RenderFooterRow(Screen screen, Rect rowFrame)
     {
         var pad = TuiSpacing.DialogPaddingX;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
         screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" {FooterText}", dim, rowFrame.Right - pad);
     }
 

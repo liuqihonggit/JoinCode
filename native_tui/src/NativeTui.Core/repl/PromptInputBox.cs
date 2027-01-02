@@ -60,7 +60,9 @@ public sealed class PromptInputBox
         DrawBorder(screen, frame, layout, borderStyle);
         RenderModeLabel(screen, frame, theme, bashMode, permissionMode, layout);
 
-        var promptStyle = busy ? screen.Styles.GetOrAdd(new TextStyle { Dim = true }) : 0;
+        var promptStyle = busy
+            ? screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }))
+            : screen.Styles.GetOrAdd(TuiTypography.Strong(TextStyle.Default));
         var promptChar = bashMode ? "! " : $"{Figures.Pointer} ";
         var visualLines = InputLineLayout.Wrap(text, layout.ContentCols);
         var (cursorVisual, cursorDisplayCol) = LocateVisualCursor(text, visualLines, cursorCol);
@@ -156,14 +158,14 @@ public sealed class PromptInputBox
             return;
         }
 
-        var style = screen.Styles.GetOrAdd(new TextStyle { Foreground = color });
+        var style = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = color }));
         screen.WriteText(frame.Y, layout.RightBound - labelWidth, label, style, layout.RightBound);
     }
 
     /// <summary>占位文案：闲态保留 Prompt/Bash 两套既有文案（placeholderOverride 非空优先）；忙态且 ModeLabel 开时显示忙态状态短语；忙态且开关关时回到旧行为（不占位）。</summary>
     private static void RenderPlaceholder(Screen screen, Rect frame, bool bashMode, InputLayout layout, bool busy, string? placeholderOverride)
     {
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
         if (busy)
         {
             if (ModeLabelEnabled)
@@ -262,7 +264,7 @@ public sealed class PromptInputBox
         var visual = visualLines[lastVisible];
         var segment = logicalLines[visual.LogicalLine].Substring(visual.StartOffset, visual.Length);
         var baseCol = lastVisible == 0 ? layout.TextCol : layout.ContinuationCol;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         screen.WriteText(row, baseCol + MeasureDisplayWidth(segment), ghostSuffix, dim, layout.RightBound);
     }
 

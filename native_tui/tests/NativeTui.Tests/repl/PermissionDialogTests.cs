@@ -204,12 +204,12 @@ public sealed class PermissionDialogTests
         var coordinator = BeginCoordinator();
         new PermissionRequestItem(coordinator).Render(screen, new Rect(0, 0, 40, 13), Theme.Dark);
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var hint = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
         Assert.Equal(0, screen[7, 1].StyleId);
 
         Assert.StartsWith(" Esc 取消", RowText.Of(screen, 12, 0, 9));
-        Assert.Equal(dim, screen[12, 1].StyleId);
+        Assert.Equal(hint, screen[12, 1].StyleId);
     }
 
     /// <summary>MeasureHeight — 骨架 12 + 描述 1 + Esc 提示折行超额 1（40 列）= 14。</summary>

@@ -18,9 +18,12 @@ public sealed class ErrorMessageItemTests
         Assert.Equal(2, item.MeasureHeight(40));
         item.Render(screen, new Rect(0, 0, 40, 3), Theme.Dark);
 
-        var error = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
+        // TASK426 排版层级：● 错误图标 Strong 加粗 + Error 前景；正文保持 Error 主对比。
+        var icon = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error, Bold = true });
+        var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
         Assert.Equal("● 回合执行失败：boom", RowText.Of(screen, 1, 0, 20));
-        Assert.Equal(error, screen[1, 0].StyleId);
+        Assert.Equal(icon, screen[1, 0].StyleId);
+        Assert.Equal(body, screen[1, 2].StyleId);
     }
 
     [Fact]

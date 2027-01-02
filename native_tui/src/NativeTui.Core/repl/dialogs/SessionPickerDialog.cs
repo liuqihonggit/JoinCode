@@ -252,7 +252,7 @@ public sealed class SessionPickerDialog : IScrollItem
         if (_filtered.Count == 0)
         {
             var pad = TuiSpacing.DialogPaddingX;
-            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
             var text = _items.Count == 0 ? " 无可恢复的会话" : NoMatchText;
             screen.WriteText(row, frame.X + pad, text, dim, frame.Right - pad);
             return row + 1;
@@ -310,7 +310,7 @@ public sealed class SessionPickerDialog : IScrollItem
             }
         }
 
-        var dimStyle = new TextStyle { Dim = true };
+        var dimStyle = TuiTypography.Secondary(new TextStyle { Dim = true });
         var dim = screen.Styles.GetOrAdd(dimStyle);
         var idPrefix = item.SessionId.Length <= 8 ? item.SessionId : item.SessionId[..8];
         var prefix = $"[{idPrefix}] ";
@@ -359,7 +359,7 @@ public sealed class SessionPickerDialog : IScrollItem
         var pad = TuiSpacing.DialogPaddingX;
         var left = frame.X + pad;
         var right = frame.Right - pad;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
         if (_query.Length == 0)
         {
             screen.WriteText(frame.Y, left, $" {Figures.Pointer} {QueryPlaceholder}", dim, right);
@@ -425,7 +425,7 @@ public sealed class SessionPickerDialog : IScrollItem
     private void RenderOverflowRow(Screen screen, Rect frame)
     {
         var pad = TuiSpacing.DialogPaddingX;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         screen.WriteText(frame.Y, frame.X + pad, $" … 及 {HiddenCount} 项", dim, frame.Right - pad);
     }
 

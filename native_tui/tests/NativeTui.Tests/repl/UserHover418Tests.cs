@@ -20,7 +20,8 @@ public sealed class UserHover418Tests
 
         var hoverBg = Theme.Dark.UserMessageBackgroundHover;
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = hoverBg });
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = hoverBg });
+        // TASK426 排版层级：❯ 指针 Suggestion 强调色 + Strong 加粗；hover 背景不破坏指针/正文样式。
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = hoverBg });
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = hoverBg });
         Assert.Equal(pointer, screen[0, 0].StyleId);
         Assert.Equal(pointer, screen[0, 1].StyleId);
@@ -38,7 +39,7 @@ public sealed class UserHover418Tests
 
         var normalBg = Theme.Dark.UserMessageBackground;
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = normalBg });
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = normalBg });
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = normalBg });
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = normalBg });
         Assert.Equal(pointer, screen[0, 0].StyleId);
         Assert.Equal(body, screen[0, 2].StyleId);
@@ -57,7 +58,7 @@ public sealed class UserHover418Tests
             MessageRenderer.RenderUser(screen, new Rect(0, 0, 20, 1), Theme.Dark, "hi", isHovered: true);
 
             var normalBg = Theme.Dark.UserMessageBackground;
-            var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = normalBg });
+            var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = normalBg });
             var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = normalBg });
             Assert.Equal(pointer, screen[0, 0].StyleId);
             Assert.Equal(body, screen[0, 2].StyleId);
@@ -80,7 +81,7 @@ public sealed class UserHover418Tests
 
         var hoverBg = Theme.Dark.UserMessageBackgroundHover;
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = hoverBg });
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = hoverBg });
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = hoverBg });
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = hoverBg });
         // 正文画在 frame.Y+1 = row1
         Assert.Equal(pointer, screen[1, 0].StyleId);

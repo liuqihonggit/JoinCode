@@ -15,7 +15,8 @@ public sealed class MessageRendererTests
         using var screen = new Screen(cols: 20, rows: 1);
         MessageRenderer.RenderUser(screen, new Rect(0, 0, 20, 1), Theme.Dark, "hi");
         var bg = screen.Styles.GetOrAdd(new TextStyle { Background = Theme.Dark.UserMessageBackground });
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = Theme.Dark.UserMessageBackground });
+        // TASK426 排版层级：❯ 指针 Suggestion 强调色 + Strong 加粗（默认开关开启）；正文仍 text 色正常 weight。
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = Theme.Dark.UserMessageBackground });
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = Theme.Dark.UserMessageBackground });
         // ❯ 从 col 0 开始（基准 Box 无 paddingLeft），subtle 色 + 后跟 1 空格同 span
         Assert.Equal(new Rune(Figures.Pointer[0]), screen[0, 0].Value);
@@ -64,12 +65,14 @@ public sealed class MessageRendererTests
     {
         using var screen = new Screen(cols: 20, rows: 1);
         MessageRenderer.RenderAssistant(screen, new Rect(0, 0, 20, 1), Theme.Dark, "hello");
-        var text = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text });
+        // TASK426 排版层级：● 圆点 Claude 品牌色 + Strong 加粗；正文仍 text 色正常 weight。
+        var bullet = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Claude, Bold = true });
+        var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text });
         Assert.Equal(new Rune(Figures.MessageBullet[0]), screen[0, 0].Value);
-        Assert.Equal(text, screen[0, 0].StyleId);
+        Assert.Equal(bullet, screen[0, 0].StyleId);
         Assert.Equal(new Rune(' '), screen[0, 1].Value);
         Assert.Equal(new Rune('h'), screen[0, 2].Value);
-        Assert.Equal(text, screen[0, 2].StyleId);
+        Assert.Equal(body, screen[0, 2].StyleId);
         Assert.Equal($"{Figures.MessageBullet} hello", RowText.Of(screen, 0, 0, 7));
     }
 
@@ -78,12 +81,14 @@ public sealed class MessageRendererTests
     {
         using var screen = new Screen(cols: 40, rows: 1);
         var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+        // TASK426 排版层级：工具名 Strong 加粗；括号/参数 Secondary dim。
+        var args = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         MessageRenderer.RenderToolCall(screen, new Rect(0, 0, 40, 1), Theme.Dark, "Read", "src/main.rs");
         Assert.Equal(new Rune(Figures.MessageBullet[0]), screen[0, 0].Value);
         Assert.Equal(bold, screen[0, 2].StyleId);
         Assert.Equal("Read", RowText.Of(screen, 0, 2, 4));
-        // 参数摘要紧跟 bold 段之后（无间隔），默认样式
-        Assert.Equal(0, screen[0, 6].StyleId);
+        // 参数摘要紧跟 bold 段之后（无间隔），Secondary dim 样式
+        Assert.Equal(args, screen[0, 6].StyleId);
         Assert.Equal(new Rune('('), screen[0, 6].Value);
     }
 
@@ -134,8 +139,9 @@ public sealed class PromptInputBoxTests
         Assert.Equal(rule, RowText.Of(screen, 2, 0, 14));
         Assert.Equal(border, screen[0, 0].StyleId);
         Assert.Equal(border, screen[2, 13].StyleId);
-        // 中间行 ❯ hi（❯ 默认色，非 busy 不 dim）
-        Assert.Equal(0, screen[1, pad].StyleId);
+        // 中间行 ❯ hi（❯ 默认色，非 busy 不 dim；TASK426 提示符 Strong 强调）
+        var strong = screen.Styles.GetOrAdd(TuiTypography.Strong(TextStyle.Default));
+        Assert.Equal(strong, screen[1, pad].StyleId);
         Assert.Equal($"{Figures.Pointer} hi", RowText.Of(screen, 1, pad, 4).TrimEnd());
     }
 
@@ -234,7 +240,7 @@ public sealed class FooterBarTests
         using var screen = new Screen(cols: 60, rows: 1);
         var footer = new FooterBar();
         footer.Render(screen, new Rect(0, 0, 60, 1), Theme.Dark, new FooterState { Mode = PermissionMode.Plan });
-        var modeStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.PlanMode });
+        var modeStyle = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = Theme.Dark.PlanMode }));
         var text = RowText.Of(screen, 0, 0, 60).TrimEnd();
         Assert.StartsWith("⏸ 计划模式 已开启", text);
         Assert.Contains("（shift+tab 切换）", text);
@@ -247,7 +253,7 @@ public sealed class FooterBarTests
         using var screen = new Screen(cols: 60, rows: 1);
         var footer = new FooterBar();
         footer.Render(screen, new Rect(0, 0, 60, 1), Theme.Dark, new FooterState { Mode = PermissionMode.Bypass });
-        var error = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
+        var error = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = Theme.Dark.Error }));
         var text = RowText.Of(screen, 0, 0, 60).TrimEnd();
         Assert.StartsWith("⏵⏵ 全放行 已开启", text);
         Assert.Equal(error, screen[0, 0].StyleId);
@@ -292,7 +298,7 @@ public sealed class FooterBarTests
         using var screen = new Screen(cols: 80, rows: 1);
         var footer = new FooterBar();
         footer.Render(screen, new Rect(0, 0, 80, 1), Theme.Dark, new FooterState { Mode = PermissionMode.Unattended, AgentsHint = "← agents" });
-        var warning = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Warning });
+        var warning = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = Theme.Dark.Warning }));
         var text = RowText.Of(screen, 0, 0, 80).TrimEnd();
         Assert.Equal("⏵⏵ 无人值守 已开启（shift+tab 切换） · ← agents", text);
         Assert.Equal(warning, screen[0, 0].StyleId);

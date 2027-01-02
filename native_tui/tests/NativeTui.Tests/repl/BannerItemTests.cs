@@ -59,8 +59,8 @@ public sealed class BannerItemTests
         Assert.Equal("glm-4.7 · API 按量计费", RowText.Of(screen, 1, 19, 22));
         Assert.Equal(@"C:\Users\54076", RowText.Of(screen, 2, 19, 14));
         // 信息列样式：bold 名 + 默认空格 + dim 版本 / dim 模型行 / dim cwd
-        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var bold = screen.Styles.GetOrAdd(TuiTypography.Display(new TextStyle { Bold = true }, Theme.Dark));
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         Assert.Equal(bold, screen[0, 19].StyleId);
         Assert.Equal(0, screen[0, 22].StyleId);
         Assert.Equal(dim, screen[0, 23].StyleId);

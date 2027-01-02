@@ -182,7 +182,7 @@ public sealed class BannerItem(string version, string model, string billing, str
             RenderLogo(screen, innerX, contentTop, innerRight, theme, style == BannerLogoStyle.Classic);
         }
 
-        RenderInfo(screen, contentTop, infoLeft, innerRight, iconCol);
+        RenderInfo(screen, contentTop, infoLeft, innerRight, iconCol, theme);
     }
 
     private void RenderLogo(Screen screen, int x, int y, int right, Theme theme, bool classic)
@@ -209,10 +209,10 @@ public sealed class BannerItem(string version, string model, string billing, str
         }
     }
 
-    private void RenderInfo(Screen screen, int row, int left, int infoRight, int iconCol)
+    private void RenderInfo(Screen screen, int row, int left, int infoRight, int iconCol, Theme theme)
     {
-        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var bold = screen.Styles.GetOrAdd(TuiTypography.Display(new TextStyle { Bold = true }, theme));
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         if (iconCol > 0)
         {
             screen.WriteText(row, left, VersionIcon, dim, infoRight);

@@ -161,7 +161,8 @@ public sealed class StructuredMessageTests
         item.ToggleThinking();
         item.Render(screen, new Rect(FrameX, 2, 60, 5), Theme.Dark);
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
+        // TASK426 排版层级：思考正文 Hint（Dim + Italic + 展开块底色）；无行内语法行纯文本同基调。
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Italic = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Contains("2 * 3 = 6", screen.RowText(4));
         for (var col = 7; col < 7 + "2 * 3 = 6".Length; col++)
         {
@@ -179,7 +180,7 @@ public sealed class StructuredMessageTests
         item.ToggleThinking();
         item.Render(screen, new Rect(FrameX, 2, 60, 6), Theme.Dark);
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Italic = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(dim, screen[4, 7].StyleId);
         Assert.Equal(dim, screen[5, 7].StyleId);
         Assert.Equal(dim, screen[6, 7].StyleId);

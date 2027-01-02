@@ -43,12 +43,14 @@ public sealed class MessageSelectionAccentTests
         using var screen = new Screen(cols: 20, rows: 6);
         box.Render(screen, new Rect(0, 0, 20, 6), Theme.Dark);
 
-        var subtle = screen.Styles.GetOrAdd(new TextStyle
+        // TASK426 排版层级：非选中 ❯ 指针为 Suggestion 强调色 + Strong 加粗；背景沿用用户消息底色。
+        var pointer = screen.Styles.GetOrAdd(new TextStyle
         {
-            Foreground = Theme.Dark.Subtle,
+            Foreground = Theme.Dark.Suggestion,
+            Bold = true,
             Background = Theme.Dark.UserMessageBackground,
         });
-        Assert.Equal(subtle, screen[1, 0].StyleId);
+        Assert.Equal(pointer, screen[1, 0].StyleId);
     }
 
     [Fact]
@@ -62,8 +64,8 @@ public sealed class MessageSelectionAccentTests
         using var screen = new Screen(cols: 20, rows: 6);
         box.Render(screen, new Rect(0, 0, 20, 6), Theme.Dark);
 
-        // 助手项同样 margin 1 行 → ● 在 row 1 / col 0，强调不改变它（背景由高亮统一覆写，只比前景）
+        // 助手项同样 margin 1 行 → ● 在 row 1 / col 0；TASK426 层级下圆点为 Claude 品牌色 + Strong。
         Assert.Equal(new Rune(Figures.MessageBullet[0]), screen[1, 0].Value);
-        Assert.Equal(Theme.Dark.Text, screen.Styles.Get(screen[1, 0].StyleId).Foreground);
+        Assert.Equal(Theme.Dark.Claude, screen.Styles.Get(screen[1, 0].StyleId).Foreground);
     }
 }

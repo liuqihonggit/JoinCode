@@ -75,7 +75,7 @@ public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IS
     /// 密文形态（TASK065 F2b）回显 PasswordMask 等宽遮蔽 — 长度 1:1 保持，光标块/退格语义不变。</summary>
     private void RenderPromptInputRow(Screen screen, Rect frame, Theme theme)
     {
-        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
+        var suggestion = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Suggestion }));
         var col = screen.WriteText(frame.Y, frame.X, "   ❯ ", suggestion, frame.Right);
         var echo = Coordinator.IsPassword ? PasswordMask.Of(Coordinator.PromptInput) : Coordinator.PromptInput;
         col = screen.WriteText(frame.Y, col, echo, 0, frame.Right);

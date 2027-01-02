@@ -3,10 +3,10 @@ namespace NativeTui.Core.Markdown;
 /// <summary>
 /// Markdown 布局器 — 块模型 → 物理行模型（每行 = 段序列），对齐基准 formatToken：
 /// 段落软换行（词边界贪心 + CJK 逐字，续行带 continuationPrefix）；
-/// 标题 h1=Bold|Italic|Underline、h2+=Bold；引用每行 ▎ dim 前缀 + 内容叠 Italic
+/// 标题 h1=Bold|Italic|Underline、h2+=Bold（TASK426：HeadingScale 开启时追加 Heading1..4 语义位，关闭逐位回退）；引用每行 ▎ dim 前缀 + 内容叠 Italic
 ///（修复青蛙TUI 前缀只加一次的坑）；列表 2 空格/层缩进 + "- "/"N. " 前缀（TASK418 任务列表项开关接通时为 ☐/☑/▶ 前缀；
 ///（有序深度分级：0/1 数字、2 字母、3 罗马数字；项内续行对齐内容列，嵌套列表自带缩进前缀）；
-/// 代码块原文逐行；hr = "---"；表格列宽 = max(显示宽, 3) + "|" 分隔；
+/// 代码块原文逐行（正文行携 CodeBlock 语义位）；hr = "---"；表格列宽 = max(显示宽, 3) + "|" 分隔（表头叠 Bold/TableHeader 位）；
 /// 顶层块间空 <see cref="TuiSpacing.MarkdownBlockGap"/> 行（默认 1 = 基准 Box gap 视觉主路径），引用/列表内部子块连续不空行。
 /// </summary>
 public static class MarkdownLayout
@@ -96,12 +96,15 @@ public static class MarkdownLayout
         }
     }
 
-    /// <summary>标题转等效段落 — 级别样式并入段 flags（h1 三修饰，h2+ 仅 Bold）。</summary>
+    /// <summary>标题转等效段落 — 级别样式并入段 flags（h1 三修饰，h2+ 仅 Bold）；
+    /// TASK426：Typography.HeadingScale 开启时经 <see cref="TuiTypography.HeadingFlags"/> 叠加 H1..H4 语义位，
+    /// 关闭时只保留旧基础 flags（bytes/flags 逐位回退）。</summary>
     private static MarkdownParagraph AsHeadingParagraph(MarkdownHeading heading)
     {
         var headingStyle = heading.Level == 1
             ? MarkdownStyle.Bold | MarkdownStyle.Italic | MarkdownStyle.Underline
             : MarkdownStyle.Bold;
+        headingStyle = TuiTypography.HeadingFlags(headingStyle, heading.Level);
         var segments = heading.Segments.Select(segment => segment with { Style = segment.Style | headingStyle }).ToArray();
         return new MarkdownParagraph(segments);
     }
@@ -207,7 +210,8 @@ public static class MarkdownLayout
         var highlights = HighlightCodeBlock(lines.Highlighter, code.Language, codeLines, SegmentsWidth(prefix));
         for (var index = 0; index < codeLines.Length; index++)
         {
-            var line = new List<MarkdownSegment>(prefix) { new(codeLines[index], MarkdownStyle.None) };
+            // TASK426：代码块正文行携带 CodeBlock 语义位（不改文本/宽度/高度；基调仍为旧纯文本，高亮前景由覆写层保留）。
+            var line = new List<MarkdownSegment>(prefix) { new(codeLines[index], MarkdownStyle.CodeBlock) };
             lines.AddCode(line, highlights?[index]);
         }
     }
@@ -323,13 +327,19 @@ public static class MarkdownLayout
             };
             var rightPadding = padding - leftPadding;
 
+            // TASK426：表头单元格叠加 Bold + TableHeader 语义位（仅样式位，不改对齐/列宽/边框字符/行数；
+            // 渲染层 BoldEmphasis 关闭时回落旧纯文本）。
+            var styledCell = isHeader
+                ? cell.Select(segment => segment with { Style = segment.Style | MarkdownStyle.Bold | MarkdownStyle.TableHeader })
+                : cell;
+
             line.Add(new MarkdownSegment("│ ", MarkdownStyle.None));
             if (leftPadding > 0)
             {
                 line.Add(new MarkdownSegment(new string(' ', leftPadding), MarkdownStyle.None));
             }
 
-            line.AddRange(cell);
+            line.AddRange(styledCell);
             if (rightPadding > 0)
             {
                 line.Add(new MarkdownSegment(new string(' ', rightPadding), MarkdownStyle.None));

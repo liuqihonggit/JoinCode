@@ -505,8 +505,8 @@ public sealed class MessageCursorTests
     }
 
     /// <summary>TASK069-M1 一手基准对齐（HighlightedThinkingText.tsx:24 pointerColor =
-    /// isSelected ? suggestion : subtle）：消息操作选中时用户消息 ❯ 前缀前景 suggestion，
-    /// 非选中保持 subtle。当前实现仅整块背景覆写保留前景 Subtle → 红。</summary>
+    /// isSelected ? suggestion : subtle）：消息操作选中时用户消息 ❯ 前缀前景 suggestion；
+    /// TASK426 层级下 idle 指针亦为 Suggestion 强调色 + Strong 加粗，选中态差异由整块背景覆写承载。</summary>
     [Fact]
     public void RenderAndFlush_SelectedUserMessage_PointerForegroundSuggestion()
     {
@@ -526,12 +526,11 @@ public sealed class MessageCursorTests
         Assert.Contains(selectedStyle.Foreground, GuardedFamily(Theme.Dark.Suggestion, selectedStyle.Background));
         Assert.DoesNotContain(selectedStyle.Foreground, GuardedFamily(Theme.Dark.Subtle, selectedStyle.Background));
 
-        // 非选中 q1 行的 ❯ 前缀 → subtle 前景
+        // 非选中 q1 行的 ❯ 前缀：TASK426 层级下 idle 指针同样为 Suggestion 强调色 + Strong 加粗。
         Assert.True(TryFindText(back, "q1", out var q1Row, out _));
         Assert.True(TryFindPointerOnRow(back, q1Row, out var normalPointerCol));
         var normalStyle = back.Styles.Get(back[q1Row, normalPointerCol].StyleId);
-        Assert.Contains(normalStyle.Foreground, GuardedFamily(Theme.Dark.Subtle, normalStyle.Background));
-        Assert.NotEqual(selectedStyle.Foreground, normalStyle.Foreground);
+        Assert.Contains(normalStyle.Foreground, GuardedFamily(Theme.Dark.Suggestion, normalStyle.Background));
     }
 
     /// <summary>某主题前景色在指定底色下的「合法呈现集合」：原色，以及刷帧层对比度护栏按弱化/普通两档阈值修正后的颜色。</summary>

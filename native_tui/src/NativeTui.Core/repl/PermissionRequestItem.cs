@@ -213,7 +213,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     {
         if (form.Kind == PermissionFormKind.Bash)
         {
-            var commandStyle = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var commandStyle = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
             foreach (var line in form.CommandLines)
             {
                 RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), commandStyle, line);
@@ -262,7 +262,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         }
 
         RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, $"触发原因: {request.ToolName}({request.RuleContent})");
-        RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), screen.Styles.GetOrAdd(new TextStyle { Dim = true }), "/permissions 更新规则");
+        RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true })), "/permissions 更新规则");
     }
 
     /// <summary>
@@ -279,7 +279,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
             return;
         }
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         row++;
         if (phase == PermissionExplanationPhase.Loading)
         {
@@ -391,7 +391,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
 
     /// <summary>Esc 提示行渲染 — dim 整行（折行续行同 1 列缩进）。</summary>
     private static void RenderEscHintLine(Screen screen, Rect frame, string text) =>
-        screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(new TextStyle { Dim = true }), frame.Right);
+        screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true })), frame.Right);
 
     /// <summary>选项标签折行（折行开关关时恒单行；开时按标签列 5 列后的可用列宽折行，至少 1 行）。</summary>
     private string[] OptionLabelLines(int index, int width)
@@ -406,7 +406,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     private static void RenderOptionContinuation(Screen screen, Rect frame, Theme theme, string text, bool focused)
     {
         var style = focused
-            ? screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion })
+            ? screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Suggestion }))
             : 0;
         screen.WriteText(frame.Y, frame.X, new string(' ', 5), 0, frame.Right);
         screen.WriteText(frame.Y, frame.X + 5, text, style, frame.Right);
@@ -419,7 +419,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         const int labelColumn = 5;
         if (Coordinator.Feedback.Length == 0)
         {
-            screen.WriteText(frame.Y, frame.X, $"{new string(' ', labelColumn)}{Coordinator.FeedbackPlaceholder}", screen.Styles.GetOrAdd(new TextStyle { Dim = true }), frame.Right);
+            screen.WriteText(frame.Y, frame.X, $"{new string(' ', labelColumn)}{Coordinator.FeedbackPlaceholder}", screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true })), frame.Right);
             return;
         }
 

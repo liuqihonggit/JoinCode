@@ -35,7 +35,7 @@ internal sealed partial class InteractionController {
         var wrapped = new List<TranscriptLine>(lines.Count);
         foreach (var line in lines)
         {
-            foreach (var piece in TranscriptLines.Wrap(line.Text, width))
+            foreach (var piece in TranscriptLines.Wrap(line.Text, width, line.Kind))
             {
                 wrapped.Add(line with { Text = piece });
             }

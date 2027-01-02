@@ -440,19 +440,54 @@ public static partial class MessageRenderer
         }
     }
 
-    /// <summary>Markdown 语义样式 → TextStyle（Code 取 permission 色；Link 取 Suggestion 色 +
-    /// 下划线 — DSG043 P3 视觉决策：基准 chalk.blue 超链接惯例的 theme 键映射，复用现有键零主题改动）。</summary>
-    internal static TextStyle MapMarkdownStyle(MarkdownStyle style, Theme theme) => new()
+    /// <summary>
+    /// Markdown 语义样式 → TextStyle（TASK426 排版层级）：
+    /// Code 取 permission 色；Link 取 Suggestion 色 + 下划线 — DSG043 P3 视觉决策：基准 chalk.blue 超链接惯例的 theme 键映射，复用现有键零主题改动；
+    /// 标题级别经 <see cref="TuiTypography.Heading"/> 映射（H1 品牌色+粗体+下划线 / H2 Suggestion+粗体 / H3 粗体 / H4+ 粗体+暗淡；
+    /// HeadingScale 或 Hierarchy 关闭时 helper 原样返回，回退旧 h1/h2 修饰与默认前景）；Bold/Italic 经
+    /// <see cref="TuiTypography.Strong"/>/<see cref="TuiTypography.Italic"/> 受控叠加，Dim/Strikethrough 保持既有直转；
+    /// 表头 TableHeader 位经 BoldEmphasis 受控加粗；CodeBlock 正文保持旧纯文本基调（语法高亮前景由覆写层保留）。
+    /// </summary>
+    internal static TextStyle MapMarkdownStyle(MarkdownStyle style, Theme theme)
     {
-        Bold = style.HasFlag(MarkdownStyle.Bold),
-        Italic = style.HasFlag(MarkdownStyle.Italic),
-        Underline = style.HasFlag(MarkdownStyle.Underline) || style.HasFlag(MarkdownStyle.Link),
-        Dim = style.HasFlag(MarkdownStyle.Dim),
-        Strikethrough = style.HasFlag(MarkdownStyle.Strikethrough),
-        Foreground = style.HasFlag(MarkdownStyle.Code)
-            ? theme.Permission
-            : style.HasFlag(MarkdownStyle.Link) ? theme.Suggestion : default,
-    };
+        var isTableHeader = style.HasFlag(MarkdownStyle.TableHeader);
+        var result = new TextStyle
+        {
+            // 表头候选粗体经 Strong helper 受控施加（BoldEmphasis 关闭时回落纯文本），其余 Bold 位直转保留。
+            Bold = style.HasFlag(MarkdownStyle.Bold) && !isTableHeader,
+            Italic = style.HasFlag(MarkdownStyle.Italic),
+            Underline = style.HasFlag(MarkdownStyle.Underline) || style.HasFlag(MarkdownStyle.Link),
+            Dim = style.HasFlag(MarkdownStyle.Dim),
+            Strikethrough = style.HasFlag(MarkdownStyle.Strikethrough),
+            Foreground = style.HasFlag(MarkdownStyle.Code)
+                ? theme.Permission
+                : style.HasFlag(MarkdownStyle.Link) ? theme.Suggestion : default,
+        };
+
+        var headingLevel = TuiTypography.HeadingLevelOf(style);
+        if (headingLevel > 0)
+        {
+            return TuiTypography.Heading(result, headingLevel, theme);
+        }
+
+        if (style.HasFlag(MarkdownStyle.Bold))
+        {
+            result = TuiTypography.Strong(result);
+        }
+
+        if (style.HasFlag(MarkdownStyle.Italic))
+        {
+            result = TuiTypography.Italic(result);
+        }
+
+        // 表头强调：BoldEmphasis 开关受控（helper 关闭时不额外叠加；基础 Bold 位由布局层保留）。
+        if (isTableHeader)
+        {
+            result = TuiTypography.Strong(result);
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// 代码行高亮覆写（M7-5）— 段文本已写完后按 token 色段覆写前景（保留 rune 与宽度标记，

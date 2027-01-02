@@ -191,7 +191,7 @@ public sealed class IdleReturnDialog : IScrollItem
     /// <summary>提示行渲染 — 1 空格缩进 dim（基准 Dialog body 首行副文案）。</summary>
     private static void RenderHintRow(Screen screen, Rect frame)
     {
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         screen.WriteText(frame.Y, frame.X, $" {HintText}", dim, frame.Right);
     }
 
@@ -201,7 +201,7 @@ public sealed class IdleReturnDialog : IScrollItem
     {
         if (focused)
         {
-            var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
+            var suggestion = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Suggestion }));
             screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
             screen.WriteText(frame.Y, frame.X + 1, " ", suggestion, frame.Right);
             screen.WriteText(frame.Y, frame.X + 2, label, suggestion, frame.Right);

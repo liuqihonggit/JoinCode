@@ -159,13 +159,59 @@ public sealed class TranscriptVerboseRenderTests
     [Fact]
     public void PromptContext_CollapsedSummary_NotPrefixedTwice()
     {
-        // TASK107 P10 — Summary 自带 📎，投影层再补一次 → "📎 📎 第 1 轮注入…"
+        // TASK107 P10 — Summary 不带前缀，投影层统一补 rail；折叠态不得重复前缀、不含 emoji。
         var item = new PromptContextItem(round: 1, promptChars: 87432, content: "提示词正文");
 
         var lines = TranscriptLines.Project(item).ToArray();
 
         var summary = Assert.Single(lines);
-        Assert.Equal("📎 第 1 轮注入 · 提示词 87432 字符", summary);
+        Assert.Equal("▎ 第 1 轮注入 · 提示词 87432 字符", summary);
+        Assert.DoesNotContain("📎", summary);
+    }
+
+    [Fact]
+    public void PromptContext_Expanded_ProjectsHeaderAndBodyRail()
+    {
+        var item = new PromptContextItem(round: 2, promptChars: 50382, content: "第一段正文\n第二段正文", toolInventory: "rg: 搜索", toolCount: 1)
+        {
+            PromptTokens = 4200,
+        };
+        item.Expanded = true;
+
+        var lines = TranscriptLines.ProjectLines(item).ToArray();
+
+        Assert.Equal(TranscriptLineKind.Prompt, lines[0].Kind);
+        Assert.StartsWith("▎ 第 2 轮注入", lines[0].Text);
+        Assert.Contains("50382 字符", lines[0].Text);
+        Assert.Contains("工具 1 个", lines[0].Text);
+        Assert.Contains("约 4200 tokens", lines[0].Text);
+        Assert.Contains(lines, line => line.Text.EndsWith("▎ 第一段正文", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.EndsWith("▎ 第二段正文", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.Contains("rg: 搜索", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Text.Contains("📎", StringComparison.Ordinal));
+        // 正文行不得出现双 rail 前缀
+        Assert.DoesNotContain(lines, line => line.Text.StartsWith("  ▎  ▎", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PromptContext_Wrap_NarrowWidth_KeepsHangingIndent()
+    {
+        // TASK426 真机 60 列缺陷：header 与正文长行折行后续行不应回到 col 0，应悬挂对齐 rail 右侧。
+        var header = $"{Figures.BlockquoteBar} 第 1 轮注入 · 提示词 21363 字符 · 工具 9 个 · 约 9600 tokens";
+        var headerLines = TranscriptLines.Wrap(header, width: 24, TranscriptLineKind.Prompt).ToArray();
+        Assert.True(headerLines.Length > 1);
+        Assert.StartsWith($"{Figures.BlockquoteBar} ", headerLines[0]);
+        Assert.All(headerLines.Skip(1), line => Assert.StartsWith("  ", line, StringComparison.Ordinal));
+
+        var body = $"  {Figures.BlockquoteBar} {new string('长', 20)}";
+        var bodyLines = TranscriptLines.Wrap(body, width: 20, TranscriptLineKind.Prompt).ToArray();
+        Assert.True(bodyLines.Length > 1);
+        Assert.All(bodyLines.Skip(1), line => Assert.StartsWith("    ", line, StringComparison.Ordinal));
+
+        // 非 Prompt 行不加悬挂前缀（旧折行契约不变）。
+        Assert.All(
+            TranscriptLines.Wrap("alpha beta gamma delta epsilon", width: 10),
+            line => Assert.False(line.StartsWith(' '), $"非 Prompt 行不应有前导空格：{line}"));
     }
 
     [Fact]

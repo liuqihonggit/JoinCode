@@ -11,8 +11,10 @@ public sealed class JccProtocolJsonTests {
         Assert.Equal("2.3.1", parsed.Exe.Version.ToString());
         var target = Assert.Single(parsed.Root.Parameters, p => p.Name == "--target");
         Assert.Equal(ProtocolValueType.ObjectRef, target.Type);
-        Assert.Equal("DeployTarget", target.ObjectTypeId!.Value.ToString());
-        Assert.Equal("git", target.DynamicSource!.Runner);
+        Assert.NotNull(target.ObjectTypeId);
+        Assert.Equal("DeployTarget", target.ObjectTypeId.Value.ToString());
+        Assert.NotNull(target.DynamicSource);
+        Assert.Equal("git", target.DynamicSource.Runner);
         Assert.Equal(DynamicParser.ObjectIds, target.DynamicSource.Parser);
         Assert.Equal(5000, target.DynamicSource.CutoffMs);
         var env = Assert.Single(parsed.Root.Parameters, p => p.Name == "--env");
@@ -171,7 +173,8 @@ public sealed class SchemaProjectionTests {
         var result = SchemaProjection.Select(Sample(), null, 0);
 
         Assert.True(result.Success);
-        Assert.Empty(result.Protocol!.Root.SubCommands);
+        Assert.NotNull(result.Protocol);
+        Assert.Empty(result.Protocol.Root.SubCommands);
         Assert.Equal("jcc", result.Protocol.Root.Name);
         Assert.Single(result.Protocol.Root.Examples);
     }
@@ -180,7 +183,8 @@ public sealed class SchemaProjectionTests {
     public void Depth1_KeepsDirectChildrenOnly() {
         var result = SchemaProjection.Select(Sample(), null, 1);
 
-        Assert.Equal(2, result.Protocol!.Root.SubCommands.Length);
+        Assert.NotNull(result.Protocol);
+        Assert.Equal(2, result.Protocol.Root.SubCommands.Length);
         var deploy = Assert.Single(result.Protocol.Root.SubCommands, c => c.Name == "deploy");
         Assert.Empty(deploy.SubCommands);
     }
@@ -189,7 +193,8 @@ public sealed class SchemaProjectionTests {
     public void NullDepth_KeepsWholeTree() {
         var result = SchemaProjection.Select(Sample(), null, null);
 
-        Assert.Equal(4, CountNodes(result.Protocol!.Root));
+        Assert.NotNull(result.Protocol);
+        Assert.Equal(4, CountNodes(result.Protocol.Root));
     }
 
     [Fact]
@@ -198,10 +203,12 @@ public sealed class SchemaProjectionTests {
         var byFull = SchemaProjection.Select(Sample(), "jcc deploy rollback", null);
 
         Assert.True(byShort.Success);
-        Assert.Equal("rollback", byShort.Protocol!.Root.Name);
+        Assert.NotNull(byShort.Protocol);
+        Assert.Equal("rollback", byShort.Protocol.Root.Name);
         Assert.Equal(1, CountNodes(byShort.Protocol.Root));
         Assert.True(byFull.Success);
-        Assert.Equal("rollback", byFull.Protocol!.Root.Name);
+        Assert.NotNull(byFull.Protocol);
+        Assert.Equal("rollback", byFull.Protocol.Root.Name);
     }
 
     [Fact]

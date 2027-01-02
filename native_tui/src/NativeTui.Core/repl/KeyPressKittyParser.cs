@@ -85,6 +85,9 @@ internal static class KeyPressKittyParser {
     /// <summary>
     /// 码点 + 修饰位掩码 → KeyPress（kitty CSI u 与 modifyOtherKeys 共用，对齐基准 keycodeToName + decodeModifier）。
     /// bits = mod-1：bit0=Shift bit1=Alt/Meta bit2=Ctrl；bit3 起的 Super/ShiftLock 等 KeyPress 未建模，丢弃。
+    /// Tab(9)+Shift 归一到 KeyKind.BackTab（与 KeyPressParser 的 ESC[Z、ConsoleKeyAdapter 的 Tab+Shift
+    /// 同一落点；TASK422 真机缺陷：WT 启用 kitty 后 Shift+Tab 发 CSI 9;2u / CSI 9;130u，若保留 Tab+Shift
+    /// 会被补全列表按 Tab 接受或空闲态丢弃，权限循环永远不可达）。
     /// 可打印码点走 Char（大写自动 Shift 复用 KeyPress.Char 构造，mod 的 shift 位再 OR 上）。
     /// </summary>
     internal static KeyPress BuildCodepointKey(int codepoint, int bits)
@@ -101,7 +104,9 @@ internal static class KeyPressKittyParser {
             case 127:
                 return KeyPress.Named(KeyKind.Backspace, ctrl, meta, shift);
             case 9:
-                return KeyPress.Named(KeyKind.Tab, ctrl, meta, shift);
+                return shift
+                    ? KeyPress.Named(KeyKind.BackTab, ctrl, meta, shift: true)
+                    : KeyPress.Named(KeyKind.Tab, ctrl, meta);
             case >= 57399 and <= 57408:
                 return WithCodepointModifiers(KeyPress.Char(((char)('0' + codepoint - 57399)).ToString()), bits);
             case 57409:

@@ -112,13 +112,16 @@ public sealed class KittyProtocolParserTests
         Assert.False(key.Meta);
     }
 
-    [Fact]
-    public void KittyShiftTab_ParsesAsTabWithShift()
+    [Theory]
+    [InlineData("\u001b[9;2u")]
+    [InlineData("\u001b[9;130u")] // WT/ConPTY 真机实测：kitty flags=1 下 Shift+Tab = CSI 9;130u（128+Shift 附加位）
+    public void KittyShiftTab_NormalizesToBackTab(string chunk)
     {
-        var key = ParseOne("\u001b[9;2u");
-        Assert.Equal(KeyKind.Tab, key.Kind);
+        var key = ParseOne(chunk);
+        Assert.Equal(KeyKind.BackTab, key.Kind);
         Assert.True(key.Shift);
         Assert.False(key.Ctrl);
+        Assert.False(key.Meta);
     }
 
     [Fact]

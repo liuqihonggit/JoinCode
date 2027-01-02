@@ -101,3 +101,37 @@
 - 既有 20 个 TASK420 开关默认行为未改；`tui_params.yml` 仅在末尾追加，不重排既有参数。
 - 窄屏（`<24` / `<60` 列）自动退化 gutter，不牺牲小终端可用宽度。
 - 测试进程内环境变量为进程级全局：本次多个 scope 用例（新/旧）通过 `SetEnvironmentVariable` 归零或切档，极端并发下可能互相影响（既有测试模式如此）；全量串行/正常调度下 3916 全绿。
+
+## 7. 真机缺陷后修 — Shift+Tab 无法切换权限模式（2027-01-02）
+
+用户真机反馈：WT 下按 Shift+Tab 权限模式完全不变，质疑此前验收未覆盖该快捷键。
+
+### 7.1 真机复现与终端字节证据
+
+- 真机环境同 §5（WT 120×36，`JCC_PERMISSION_MODE=bypass`，mock 34567 rich），脚本 `.xxx/task422_shift_tab.py`（复用 `wt_rec418.py`，SendInput 注入 `VK_SHIFT down → VK_TAB down/up → VK_SHIFT up`）。
+- 修复前：初始 footer `⏵⏵ 全放行 已开启（shift+tab 切换）`、输入框右上角 `-bypass-`；连按 Shift+Tab 两次后画面仍为 `全放行`/`-bypass-`（`.xxx/shots/shift-before-initial.png`、`.xxx/shots/shift-before-after2.png`）。
+- 原始字节探针（WT + `ESC[>1u` kitty flags=1，`.xxx/probe_vt.py` / `.xxx/run_vt_probe.py`）：Shift+Tab 实际到达 stdin 的序列为 **`ESC[9;130u`**（mod=130 → mod-1 bits 含 bit0 Shift），普通 Tab 为 `\t`；传统非 kitty 路径才是 `ESC[Z`。因此此前单测用 `ESC[Z`/ConsoleKey 假输入全绿，但真机 kitty 路径失效。
+
+### 7.2 根因链路
+
+1. `Program.cs` Windows 恒用 `RawStdinPump`；`WT_SESSION` 非空 → 启用 kitty 键盘协议 `ESC[>1u`。
+2. `KeyPressKittyParser.BuildCodepointKey` 对 codepoint 9 直接返回 `KeyKind.Tab + Shift=true`，未归一到 `BackTab`（`ESC[Z` 路径与 `ConsoleKeyAdapter` 均已归一，唯独 kitty 漏了）。
+3. 空闲态：`Tab+Shift` 无任何分支处理被吞；补全激活态：`HandleSuggestionKey` 各 `case KeyKind.Tab` 无修饰守卫，会被当成 Tab 接受补全；权限确认挂起态：`DialogController` 的 `Tab` 分支要求 `Shift:false`，同样不命中；`TryHandleBasicEditingKey` 只有 `case KeyKind.BackTab` 才调 `CyclePermissionMode`。权限模式循环器与引擎回执链本身正常（`PermissionModeCycler.Next` / `permission_mode_changed` 既有测试通过，修复后真机整轮循环正常；`/permissions` 是规则管理命令，不是模式循环入口）。
+
+### 7.3 修复改动
+
+| 文件 | 改动 |
+|---|---|
+| `native_tui/src/NativeTui.Core/repl/KeyPressKittyParser.cs` | `BuildCodepointKey` case 9：`shift=true` 归一到 `KeyKind.BackTab`（保留 Ctrl/Meta/Shift 位）；注释记录 WT `CSI 9;130u` 真机形态 |
+| `native_tui/src/NativeTui.Core/repl/InputController.cs` | `HandleKeyPress` 入口兜底把 `Tab+Shift` 归一为 `BackTab`；`TryHandleModeKey` 接入键位表 `KeybindingAction.ChatCycleMode`（默认 `shift+tab`，用户可改绑/解绑）驱动 `host.CyclePermissionMode()`，并移除 `TryHandleBasicEditingKey` 的硬编码 BackTab 分支 |
+| `native_tui/tests/NativeTui.Tests/repl/KittyProtocolParserTests.cs` | 旧 `KittyShiftTab_ParsesAsTabWithShift` 改为 Theory：`ESC[9;2u` 与真机 `ESC[9;130u` 都断言归一为 `BackTab + Shift` |
+| `native_tui/tests/NativeTui.Tests/repl/PermissionShiftTabRegressionTests.cs`（新增） | 7 个用例：经 `RawStdinPump.FeedBytesForTest` 原始字节全链，覆盖 `ESC[Z`/`CSI 9;2u`/`CSI 9;130u` 空闲态、`/` 斜杠补全激活态（不被 Tab 接受、保留输入并切模式）、回合忙态、权限确认对话框挂起态（转发 ModeCycleRequested 不误切输入框）、以及 auto→plan→ask→bypass→unattended→auto 整轮与引擎回执后 footer 渲染文案/输入框模式标签同步 |
+| `docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md` | 新增「TUI 关键快捷键真机必测清单」：Shift+Tab 权限切换、`/`、`?`、Esc、Enter、Ctrl+C/Ctrl+D/Resize 的真机操作与通过标准；记录 WT kitty 原始字节探针教训 |
+
+### 7.4 验证与真机证据
+
+- `dotnet build native_tui/tests/NativeTui.Tests -c Debug --no-restore`、`dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore` → 0 警告 0 错误。
+- 新增回归 + 解析/权限/补全相关过滤集 220 通过；`NativeTui.Tests` 全量 **3924 通过**（原 3916 + 新增 7 + Kitty Theory 净增 1）。
+- 真机修复后录像：`.xxx/shots/task422-shift-tab.gif`（MP4 `task422-shift-tab.mp4`，8fps/900px，18s，带 topmost pin），连续 Shift+Tab 观察：`bypass → unattended → auto → plan → ask →（输入 / 补全激活中按 Shift+Tab）bypass（输入仍为 /，补全未接受）→ Esc → unattended`，footer 模式文案与输入框右上角标签 `-bypass-/-unattended-/-plan-/-ask-` 同步变化。
+- 抽帧证据：`.xxx/shots/frames-shift/st-2.9.png`（无人值守）、`st-5.9.png`（计划模式）、`st-10.7.png`（补全激活时按 Shift+Tab 切到 bypass 且输入 `/` 未被接受）、`st-1.2/4.4/7.4/12.7.png`（初始 bypass/auto/ask/再切 unattended）。
+- 验收清单已补入 ADR 0080（见 §7.3），后续 TUI 快捷键/交互改动必须按该表真机逐项验证。

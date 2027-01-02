@@ -37,6 +37,17 @@ public sealed class ProtocolHelpRendererTests {
     }
 
     [Fact]
+    public void TextOverview_RendersRootOptionsSubcommandsAndExamples() {
+        var text = ProtocolHelpRenderer.RenderOverview(BuildProtocol(), HelpFormat.Text);
+
+        Assert.Contains("demo — 演示", text, StringComparison.Ordinal);
+        Assert.Contains("--verbose", text, StringComparison.Ordinal);
+        Assert.Contains("详细输出", text, StringComparison.Ordinal);
+        Assert.Contains("schema", text, StringComparison.Ordinal);
+        Assert.Contains("demo schema", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MarkdownAndMan_RenderFromSameModel() {
         var protocol = BuildProtocol();
         var markdown = ProtocolHelpRenderer.RenderSubCommands(protocol, "自省", null, HelpFormat.Markdown);
@@ -57,6 +68,12 @@ public sealed class ProtocolHelpRendererTests {
         Root = new CommandNode {
             Name = "demo",
             Summary = "根",
+            Parameters = [
+                new Parameter { Name = "--verbose", Type = ProtocolValueType.Bool, Summary = "详细输出" },
+            ],
+            Examples = [
+                new Example { Description = "运行子命令", CommandLine = CommandLine.Parse("demo schema") },
+            ],
             SubCommands = [
                 new CommandNode {
                     Id = "Schema",

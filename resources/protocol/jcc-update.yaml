@@ -4,7 +4,7 @@ exe:
   name: jcc-update
   version: 1.0.0
   summary: JoinCode 自更新器 — 等待主程序退出后按整包 zip 校验替换安装目录并重启宿主
-  capabilities: [schema]
+  capabilities: [schema, help, complete]
 root:
   name: jcc-update
   summary: JoinCode 自更新器根命令

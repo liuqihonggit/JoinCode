@@ -4,7 +4,7 @@ exe:
   name: jcc-sandbox
   version: 1.0.0
   summary: JoinCode 沙箱卫星进程 — 在隔离环境中执行高风险命令（stdin/stdout NDJSON 通信）
-  capabilities: [schema]
+  capabilities: [schema, help, complete]
 root:
   name: jcc-sandbox
   summary: JoinCode 沙箱卫星进程根命令

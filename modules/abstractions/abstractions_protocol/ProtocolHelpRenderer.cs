@@ -181,8 +181,10 @@ public static class ProtocolHelpRenderer {
         return sb.ToString();
     }
 
-    /// <summary>帮助概览（Markdown / Man）。</summary>
+    /// <summary>帮助概览（Text / Markdown / Man）。Text 供兄弟 exe 根 `--help` 直接投影。</summary>
     public static string RenderOverview(JccProtocol protocol, HelpFormat format) {
+        if (format == HelpFormat.Text)
+            return RenderTextOverview(protocol);
         var sb = new StringBuilder();
         if (format == HelpFormat.Man) {
             sb.AppendLine(".TH " + EscapeMan(protocol.Exe.Name.ToUpperInvariant()) + " 1");
@@ -236,6 +238,77 @@ public static class ProtocolHelpRenderer {
         sb.AppendLine();
         return sb.ToString();
     }
+
+    private static string RenderTextOverview(JccProtocol protocol) {
+        var sb = new StringBuilder(1024);
+        var root = protocol.Root;
+        sb.AppendLine(protocol.Exe.Name + " — " + protocol.Exe.Summary);
+        sb.AppendLine();
+        var hasSubCommands = (root.SubCommands ?? []).Length > 0;
+        sb.AppendLine("用法: " + protocol.Exe.Name + " [选项]" + (hasSubCommands ? " [子命令]" : ""));
+
+        var options = (root.Parameters ?? []).Where(static p => p.Early != true).ToArray();
+        if (options.Length > 0) {
+            sb.AppendLine();
+            sb.AppendLine("选项:");
+            var rows = options.Select(static p => (Flag: FormatTextFlag(p), Summary: FormatTextSummary(p))).ToArray();
+            var width = rows.Max(static r => r.Flag.Length);
+            foreach (var (flag, summary) in rows)
+                sb.AppendLine("  " + flag.PadRight(width) + "  " + summary);
+        }
+
+        var subCommands = (root.SubCommands ?? []).Where(static c => c.Deprecated != true).ToArray();
+        if (subCommands.Length > 0) {
+            sb.AppendLine();
+            sb.AppendLine("子命令:");
+            var width = subCommands.Max(static c => c.Name.Length);
+            foreach (var command in subCommands) {
+                var aliases = command.Aliases is { Length: > 0 }
+                    ? " (" + string.Join(", ", command.Aliases.Select(static a => a.Name)) + ")"
+                    : "";
+                sb.AppendLine("  " + (command.Name + aliases).PadRight(width + aliases.Length) + "  " + command.Summary);
+            }
+        }
+
+        var examples = root.Examples ?? [];
+        if (examples.Length > 0) {
+            sb.AppendLine();
+            sb.AppendLine("示例:");
+            foreach (var example in examples)
+                sb.AppendLine("  " + example.Description + ": " + example.CommandLine.Value);
+        }
+        return sb.ToString();
+    }
+
+    private static string FormatTextFlag(Parameter parameter) {
+        var flag = string.IsNullOrEmpty(parameter.ShortName) ? parameter.Name : parameter.ShortName + ", " + parameter.Name;
+        if (parameter.Type != ProtocolValueType.Bool)
+            flag += " <" + TypeLabel(parameter.Type) + ">";
+        if (parameter.Required)
+            flag += " [必填]";
+        if (parameter.Repeatable)
+            flag += " [可重复]";
+        return flag;
+    }
+
+    private static string FormatTextSummary(Parameter parameter) {
+        var summary = parameter.Summary;
+        if (parameter.EnumValues is { Length: > 0 })
+            summary += " 可选: " + string.Join("/", parameter.EnumValues);
+        if (!string.IsNullOrEmpty(parameter.DefaultValue))
+            summary += "（默认: " + parameter.DefaultValue + "）";
+        return summary;
+    }
+
+    private static string TypeLabel(ProtocolValueType type) => type switch {
+        ProtocolValueType.String => "string",
+        ProtocolValueType.Int => "int",
+        ProtocolValueType.Bool => "bool",
+        ProtocolValueType.Float => "float",
+        ProtocolValueType.EnumType => "enum",
+        ProtocolValueType.ObjectRef => "objectId",
+        _ => type.ToString(),
+    };
 
     private static string RenderSubCommandsStructured(
         SubCommandEntry[] entries, string? topic, Func<string, bool>? isEnabled, HelpFormat format) {

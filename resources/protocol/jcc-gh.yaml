@@ -4,7 +4,7 @@ exe:
   name: jcc-gh
   version: 1.0.0
   summary: JoinCode GitHub CLI 独立卫星工具（gh 风格分组命令）
-  capabilities: [schema]
+  capabilities: [schema, help, complete]
 root:
   name: jcc-gh
   summary: JoinCode GitHub 工具根命令

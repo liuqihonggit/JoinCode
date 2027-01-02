@@ -10,7 +10,7 @@ public static class Program {
     /// <param name="args">命令行参数</param>
     /// <returns>进程退出码 — 0 表示成功</returns>
     public static async Task<int> Main(string[] args) {
-        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode)) return protocolExitCode;
+        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode, includeHelpAndCompletion: true)) return protocolExitCode;
         var fs = new IO.FileSystem.PhysicalFileSystem();
         await using var host = new SandboxSatelliteHost(fs);
         await host.RunAsync().ConfigureAwait(false);

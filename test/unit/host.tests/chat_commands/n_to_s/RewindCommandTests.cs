@@ -1,5 +1,6 @@
 namespace Host.Tests.ChatCommands;
 
+[Collection("ConsoleOutput")]
 public sealed class RewindCommandTests {
     [Fact]
     public void Name_Should_Be_rewind() {

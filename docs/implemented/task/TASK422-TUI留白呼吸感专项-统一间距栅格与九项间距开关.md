@@ -135,3 +135,25 @@
 - 真机修复后录像：`.xxx/shots/task422-shift-tab.gif`（MP4 `task422-shift-tab.mp4`，8fps/900px，18s，带 topmost pin），连续 Shift+Tab 观察：`bypass → unattended → auto → plan → ask →（输入 / 补全激活中按 Shift+Tab）bypass（输入仍为 /，补全未接受）→ Esc → unattended`，footer 模式文案与输入框右上角标签 `-bypass-/-unattended-/-plan-/-ask-` 同步变化。
 - 抽帧证据：`.xxx/shots/frames-shift/st-2.9.png`（无人值守）、`st-5.9.png`（计划模式）、`st-10.7.png`（补全激活时按 Shift+Tab 切到 bypass 且输入 `/` 未被接受）、`st-1.2/4.4/7.4/12.7.png`（初始 bypass/auto/ask/再切 unattended）。
 - 验收清单已补入 ADR 0080（见 §7.3），后续 TUI 快捷键/交互改动必须按该表真机逐项验证。
+## 8. CI 偶发失败治理（Host.Tests Console 全局态竞争）
+
+PR #1246 CI 的 `unit-tests / Unit - apps-tools` 分片出现偶发红：`CompactCommandTests.Execute_WithMessageList_Should_Return_Continue` 与 `TerminalHelperRealOutTests` 在 `System.IO.StringWriter.Write` 抛异常，重跑后随机换成另一条；本地 `Host.Tests` 1663 条全量及单条均不能稳定复现。
+
+### 8.1 根因
+
+- xUnit 默认 `CollectionPerClass`：不同测试类并行。`Console.SetOut`/`TerminalHelper.SetOut` 改写的是**进程级** `Console.Out`。
+- `[Collection("ConsoleOutput")]` 只保证集合内部串行，不会阻止未标记测试类与它并行；测试在 `try/finally` 中把 `Console.Out` 重定向到 `StringWriter` 并 `Dispose`，并行窗口内其他写 Console 的测试（如 `CompactCommand` 调 `TerminalHelper.WriteLine`）写入已释放 writer → `StringWriter.Write` 偶发异常。
+- 审计发现 `TerminalHelperRealOutTests`（与 `ExitCommandTests` 同文件但类级 attribute 不继承）、`RewindCommandTests`（`Console.SetOut`）、`NonInteractivePromptStepTests`（`Console.SetIn`）未标记集合；且 `ConsoleOutputCollectionDefinition` 未设 `DisableParallelization = true`，故已标记集合仍与全量并行测试重叠。
+
+### 8.2 修复（纵深防御）
+
+- `test/unit/host.tests/chat_commands/hands/ExecuteCommandTests.cs`：`[CollectionDefinition("ConsoleOutput", DisableParallelization = true)]`，让 ConsoleOutput 集合与其他所有 collection 隔离执行（整程序集不关并行，不影响普通测试吞吐）。
+- 补齐未标记类：`TerminalHelperRealOutTests`、`RewindCommandTests`、`NonInteractivePromptStepTests` 加 `[Collection("ConsoleOutput")]`。
+- 新增护栏测试 `test/unit/host.tests/cli/ConsoleOutputSerializationGuardTests.cs`（24 条）：反射断言集合定义 `DisableParallelization = true`，且 23 个 console 改写测试类全部入集合，防后续新增测试漏标。
+- `non_deliverables_tools/scripts/ci-test-shards.sh` 重试策略加固：默认最多 3 次重试（总 4 次尝试），重试前按 `5s / 15s / 30s` 指数退避（原为立即重跑 1 次）；每次尝试独立 `.retryN.log/.rc` 保留证据；全失败仍判真红并打印最终证据；`SHARD_RETRY_MAX` / `SHARD_RETRY_DELAYS` 可覆盖，`SHARD_RETRY=0` 仍可关闭。
+
+### 8.3 验证
+
+- `Host.Tests` 全量：**1663/1663 通过**（含新增护栏 24 条）。
+- `bash -n non_deliverables_tools/scripts/ci-test-shards.sh` 通过；假 dotnet 冒烟验证「前两次失败、第 3 次通过」输出 `[RETRY 1/3] → [RETRY 2/3] → [FLAKY]` 且退出码 0。
+- 复跑 NativeTui.Tests / Markdown / Host / StatuslineCommandTest 与 `gates_parallel.py` 全量门禁（见最终汇报）。

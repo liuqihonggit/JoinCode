@@ -91,6 +91,7 @@ public class ExitCommandTests {
 /// <summary>
 /// TerminalHelper RealOut 单元测试 — 验证交互式输出绕过 SetOut 重定向
 /// </summary>
+[Collection("ConsoleOutput")]
 public class TerminalHelperRealOutTests {
     [Fact]
     public void RealOut_AfterInit_ShouldNotBeNull() {

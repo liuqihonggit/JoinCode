@@ -55,6 +55,7 @@
 | [`Verify-ProfileFragments.py`](../../non_deliverables_tools/scripts/Verify-ProfileFragments.py) | 校验 profile 分片结构 — 「分片存在、无环、无重复 consumer:node、根清单完整」。 | `ci-unit-tests.yml` |
 | [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
 | [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |
+| [`Verify-RgProtocolSync.py`](../../non_deliverables_tools/scripts/Verify-RgProtocolSync.py) | jcc-rg 协议单源一致性门禁（ADR 0271 D1/D3，P13b）— 静态对照解析器与 jcc-rg.yaml。 | `ci-architecture.yml` |
 | [`Verify-ServiceClassification.py`](../../non_deliverables_tools/scripts/Verify-ServiceClassification.py) | 服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。 | `ci-unit-tests.yml` |
 | [`Verify-SharedMetricsIsolation.py`](../../non_deliverables_tools/scripts/Verify-SharedMetricsIsolation.py) | 静态隔离门禁：读写进程级全局计数器的测试必须归入同一 xUnit Collection。 | `ci-architecture.yml` |
 | [`Verify-SituationHostSwitch.py`](../../non_deliverables_tools/scripts/Verify-SituationHostSwitch.py) | TASK336 跨电脑切换可重复真机验收脚本（DSG076 / ADR 0240）。 | —（本地） |

@@ -144,6 +144,7 @@ root:
     type: Bool
     summary: 不按文件分组显示（兼容开关）
   - name: --null
+    shortName: -0
     type: Bool
     summary: 输出使用 NUL 分隔（兼容开关）
   - name: --pretty
@@ -156,6 +157,7 @@ root:
     type: Bool
     summary: 隐藏文件名（兼容开关）
   - name: --text
+    shortName: -a
     type: Bool
     summary: 搜索二进制文件（兼容开关）
   - name: --stats
@@ -174,12 +176,15 @@ root:
     type: Bool
     summary: 跟踪输出（兼容开关）
   - name: --follow
+    shortName: -L
     type: Bool
     summary: 跟随符号链接（兼容开关）
   - name: --search-zip
+    shortName: -z
     type: Bool
     summary: 搜索压缩包（兼容开关）
   - name: --pcre2
+    shortName: -P
     type: Bool
     summary: PCRE2 正则（兼容开关）
   - name: --count-matches
@@ -203,7 +208,7 @@ root:
   - name: --file
     shortName: -f
     type: String
-    summary: 从文件读取模式
+    summary: 从文件读取模式（短选项按行读取模式列表）
   - name: --regex-file
     type: String
     summary: 从文件读取正则模式
@@ -228,8 +233,9 @@ root:
     type: String
     summary: 额外 ignore 文件（兼容开关）
   - name: --max-depth
+    shortName: -D
     type: String
-    summary: 最大目录深度（兼容开关）
+    summary: 最大目录深度（兼容开关，当前接受取值但不生效）
   - name: --max-columns
     type: String
     summary: 最大列数（兼容开关）
@@ -250,3 +256,20 @@ codingMap:
   entries: []
 registry:
   types: []
+exitCodes:
+  - id: Success
+    value: 0
+    summary: 有匹配
+    category: 退出码
+  - id: NoMatch
+    value: 1
+    summary: 无匹配（与 ripgrep 一致）；搜索失败也返回 1
+    category: 退出码
+  - id: UsageError
+    value: 2
+    summary: 参数/用法错误（路径非法、pattern 与 path 同时为 '-' 等）
+    category: 退出码
+  - id: Timeout
+    value: 124
+    summary: 搜索超时（已硬终止）
+    category: 退出码

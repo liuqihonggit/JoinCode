@@ -26,10 +26,12 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     public PermissionCoordinator Coordinator { get; } = coordinator;
 
     /// <summary>内容高度 = Fallback 骨架 12（margin1+边框1+标题1+空1+工具1+空1+问题1+选项3+Esc空1+Esc1）
-    /// + 描述(空则 0) + 形态区行数（Bash：命令折行 + 警告 0/1 / File：独立路径 0/1 + patch 0/1）
-    /// + 反馈输入行（P3 — Tab 展开时 1 行）+ 触发原因区（P5 — 规则内容非空时 2 行）。</summary>
+    /// + 描述(空则 0；折行开关开时按折行数) + 形态区行数（Bash：命令折行 + 警告 0/1 / File：独立路径 0/1 + patch 0/1）
+    /// + 反馈输入行（P3 — Tab 展开时 1 行）+ 触发原因区（P5 — 规则内容非空时 2 行）
+    /// + 解释区行数（P4）+ 选项折行超额行数 + Esc 提示折行超额行数（TASK423 — 骨架 12 已含首行 Esc；折行开关关时超额 0）。</summary>
     public int MeasureHeight(int width) =>
-        12 + DescriptionRows + FormRows(width) + FeedbackRows + ReasonRows + ExplanationRows(width);
+        12 + DescriptionLines(width).Length + FormRows(width) + FeedbackRows + ReasonRows + ExplanationRows(width)
+            + OptionExtraRows(width) + EscHintRows(width);
 
     /// <summary>解释区行数（P4 — 未展开 0；加载/不可用各「空行 + 1 行」；就绪为「空行 + 解释 + 空行 + 为什么 + 空行 + 风险」，
     /// 三段均按显示列宽折行 — 与 Render 用同参数同函数，行数必然一致）。</summary>
@@ -70,16 +72,69 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     /// <summary>反馈输入行数（P3 — Tab 展开输入框时占 1 行）。</summary>
     private int FeedbackRows => Coordinator.FeedbackInputActive ? 1 : 0;
 
-    /// <summary>描述行数（空描述折叠为 0）。</summary>
-    private int DescriptionRows => string.IsNullOrEmpty(Coordinator.Request?.Description) ? 0 : 1;
+    /// <summary>描述行数（空描述折叠为 0）。折行开关关时恒 1（旧单行骨架）；开时按 3 列缩进后的可用列宽折行。</summary>
+    private string[] DescriptionLines(int width)
+    {
+        var description = Coordinator.Request?.Description;
+        if (string.IsNullOrEmpty(description))
+        {
+            return [];
+        }
 
-    /// <summary>形态区行数 — 按派生形态（Bash 命令折行数 + 警告行 / File 独立路径 0/1 + patch / Fallback 0）。</summary>
+        return MessageRenderer.WrapLongTextEnabled
+            ? PermissionTextWrap.Wrap(description, Math.Max(1, width - ToolPermissionForms.CommandIndent))
+            : [description];
+    }
+
+    /// <summary>形态区行数 — 按派生形态（Bash 命令折行数 + 警告行 / File 独立路径折行数 0/1 + patch / Fallback 0）。</summary>
     private int FormRows(int width) => Form(width) switch
     {
         { Kind: PermissionFormKind.Bash } form => form.CommandLines.Length + (form.DangerWarning is null ? 0 : 1),
-        { Kind: PermissionFormKind.File } form => (NeedsSeparatePathRow(form) ? 1 : 0) + (form.HasPatchSummary ? 1 : 0),
+        { Kind: PermissionFormKind.File } form => (NeedsSeparatePathRow(form) ? PathLines(form, width).Length : 0) + (form.HasPatchSummary ? 1 : 0),
         _ => 0,
     };
+
+    /// <summary>File 形态独立路径折行（折行开关关时恒单行；开时按 3 列缩进后的可用列宽折行，宽字符 2 列）。</summary>
+    private static string[] PathLines(ToolPermissionForm form, int width) =>
+        form.FilePath is not { } path
+            ? []
+            : MessageRenderer.WrapLongTextEnabled
+                ? PermissionTextWrap.Wrap(path, Math.Max(1, width - ToolPermissionForms.CommandIndent))
+                : [path];
+
+    /// <summary>选项折行超额行数（折行开关关时 0 — 三档选项各占 1 行已含在骨架 12 内；开时累加超出 1 行的部分）。</summary>
+    private int OptionExtraRows(int width)
+    {
+        if (!MessageRenderer.WrapLongTextEnabled)
+        {
+            return 0;
+        }
+
+        var extra = 0;
+        for (var i = 0; i < PermissionCoordinator.OptionCount; i++)
+        {
+            var lines = PermissionTextWrap.Wrap(OptionLabels[i], Math.Max(1, width - 5));
+            extra += Math.Max(0, lines.Length - 1);
+        }
+
+        return extra;
+    }
+
+    /// <summary>Esc 提示折行结果（折行开关关时旧单行；开时按 1 列缩进后的可用列宽折行，每行统一补 1 列前导缩进）。</summary>
+    private string[] EscHintLines(int width)
+    {
+        var text = BuildEscHintText();
+        if (!MessageRenderer.WrapLongTextEnabled)
+        {
+            return [text];
+        }
+
+        var wrapped = PermissionTextWrap.Wrap(text.TrimStart(' '), Math.Max(1, width - 1));
+        return wrapped.Length == 0 ? [" "] : wrapped.Select(static line => " " + line).ToArray();
+    }
+
+    /// <summary>Esc 提示折行超额行数（骨架 12 已含首行 Esc；折行开关关时恒 0；开时按折行结果超出 1 行的部分计入）。</summary>
+    private int EscHintRows(int width) => Math.Max(0, EscHintLines(width).Length - 1);
 
     /// <summary>
     /// TASK221 — 独立路径行只在描述尚未包含该路径时出现。文件类提示由 PathPermissionChecker
@@ -117,7 +172,10 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
             ToolTitleFormatter.CanonicalName(request.ToolName));
         if (!string.IsNullOrEmpty(request.Description))
         {
-            MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, request.Description);
+            foreach (var line in DescriptionLines(frame.Width))
+            {
+                MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, line);
+            }
         }
 
         RenderFormRegion(screen, frame, theme, ref row, form, NeedsSeparatePathRow(form));
@@ -128,15 +186,26 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         MessageRenderer.RenderPermissionQuestion(screen, DialogLayout.RowFrame(frame, row++), theme);
         for (var i = 0; i < PermissionCoordinator.OptionCount; i++)
         {
-            MessageRenderer.RenderPermissionOption(screen, DialogLayout.RowFrame(frame, row++), theme, i, OptionLabels[i], i == Coordinator.FocusIndex);
-            if (i == Coordinator.FocusIndex && Coordinator.FeedbackInputActive)
+            var focused = i == Coordinator.FocusIndex;
+            var labelLines = OptionLabelLines(i, frame.Width);
+            MessageRenderer.RenderPermissionOption(screen, DialogLayout.RowFrame(frame, row++), theme, i, labelLines[0], focused);
+            for (var c = 1; c < labelLines.Length; c++)
+            {
+                RenderOptionContinuation(screen, DialogLayout.RowFrame(frame, row++), theme, labelLines[c], focused);
+            }
+
+            if (focused && Coordinator.FeedbackInputActive)
             {
                 RenderFeedbackInput(screen, DialogLayout.RowFrame(frame, row++), theme);
             }
         }
 
         row++;
-        RenderEscHint(screen, DialogLayout.RowFrame(frame, row), theme, form.Kind);
+        var hintLines = EscHintLines(frame.Width);
+        foreach (var line in hintLines)
+        {
+            RenderEscHintLine(screen, DialogLayout.RowFrame(frame, row++), line);
+        }
     }
 
     /// <summary>形态区渲染（S8）— Bash：命令折行 dim + 危险警告 warning 色 / File：独立路径（描述已含则省）+ patch 摘要；Fallback 跳过。</summary>
@@ -157,9 +226,12 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         }
         else if (form.Kind == PermissionFormKind.File)
         {
-            if (renderFilePath && form.FilePath is { } filePath)
+            if (renderFilePath)
             {
-                RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, filePath);
+                foreach (var line in PathLines(form, frame.Width))
+                {
+                    RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, line);
+                }
             }
             if (form.HasPatchSummary)
             {
@@ -294,13 +366,12 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     }
 
     /// <summary>
-    /// 底部提示行 — 基准 "Esc to cancel"，合并数字键快速选择 / ↑↓ 选择 / Enter 确认说明；
+    /// 底部提示文本 — 基准 "Esc to cancel"，合并数字键快速选择 / ↑↓ 选择 / Enter 确认说明；
     /// 可选追加两项：①解释开关打开时 <c>ctrl+e</c> 提示（P4 — 展开时改说「收起解释」，与键的实际效果一致；
     /// 关闭时不出现，对齐基准 <c>useKeybinding isActive</c>）；②焦点档支持反馈时 <c>Tab</c> 说明（P3）。
     /// </summary>
-    private void RenderEscHint(Screen screen, Rect frame, Theme theme, PermissionFormKind kind)
+    private string BuildEscHintText()
     {
-        _ = kind;
         var text = " Esc 取消";
         if (Coordinator.ExplanationEnabled)
         {
@@ -315,7 +386,30 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
 
         // 上下文相关键位优先渲染（窄终端先保住 ctrl+e / Tab 提示），数字/方向/Enter 作为通用提示随后。
         text += " · 数字键 快速选择 · ↑↓ 选择 · Enter 确认";
+        return text;
+    }
+
+    /// <summary>Esc 提示行渲染 — dim 整行（折行续行同 1 列缩进）。</summary>
+    private static void RenderEscHintLine(Screen screen, Rect frame, string text) =>
         screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(new TextStyle { Dim = true }), frame.Right);
+
+    /// <summary>选项标签折行（折行开关关时恒单行；开时按标签列 5 列后的可用列宽折行，至少 1 行）。</summary>
+    private string[] OptionLabelLines(int index, int width)
+    {
+        var label = OptionLabels[index];
+        return MessageRenderer.WrapLongTextEnabled
+            ? PermissionTextWrap.Wrap(label, Math.Max(1, width - 5))
+            : [label];
+    }
+
+    /// <summary>选项续行渲染 — 标签列 5 列对齐，焦点档沿用 suggestion 色、非焦点默认色。</summary>
+    private static void RenderOptionContinuation(Screen screen, Rect frame, Theme theme, string text, bool focused)
+    {
+        var style = focused
+            ? screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion })
+            : 0;
+        screen.WriteText(frame.Y, frame.X, new string(' ', 5), 0, frame.Right);
+        screen.WriteText(frame.Y, frame.X + 5, text, style, frame.Right);
     }
 
     /// <summary>反馈输入行渲染（P3）— 与选项标签同列（5 列缩进）：有内容走默认样式 + 尾随光标「_」，

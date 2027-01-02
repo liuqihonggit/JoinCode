@@ -97,8 +97,9 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     public long AnimTimeMs { get; set; }
 
     /// <summary>内容高度 = margin 1 + 边框 1 + 标题 1 + 查询 1 + 空 1 + 结果区
-    ///（空结果 = 状态行 1 / 非空 = 可见行数 + 溢出 0/1）+ 空 1 + footer 1 = 7 + 可见行 + 溢出。</summary>
-    public int MeasureHeight(int width) => 7 + VisibleResultRows + (HiddenCount > 0 ? 1 : 0);
+    ///（空结果 = 状态行 1 / 非空 = 可见项折行后实际行数 + 溢出 0/1）+ 空 1 + footer 1 = 7 + 可见行 + 溢出。
+    /// 折行开关关时每项回退旧单行骨架。</summary>
+    public int MeasureHeight(int width) => 7 + VisibleResultRows(width) + (HiddenCount > 0 ? 1 : 0);
 
     /// <summary>渲染 — Closed 跳过（宿主随即摘除）；按固定行序绘制，超宽内容由 WriteText rightBound 截断。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -247,8 +248,43 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     /// <summary>关闭 — Closed 置位（宿主随即摘除组件；幂等安全）。</summary>
     public void Close() => Closed = true;
 
-    /// <summary>可见结果行数（空结果 = 状态行 1；非空 = min(可见行数, 结果数)）。</summary>
-    private int VisibleResultRows => Results.Count == 0 ? 1 : Math.Min(VisibleResultCount, Results.Count);
+    /// <summary>可见结果行数（空结果 = 状态行 1；非空 = 可见项折行后实际行数求和）。</summary>
+    private int VisibleResultRows(int width)
+    {
+        if (Results.Count == 0)
+        {
+            return 1;
+        }
+
+        var visible = Math.Min(VisibleResultCount, Results.Count);
+        var rows = 0;
+        for (var i = 0; i < visible; i++)
+        {
+            rows += ResultRows(Results[_windowStart + i], width);
+        }
+
+        return rows;
+    }
+
+    /// <summary>单项结果折行行数 — 行文本按文件:行号前缀后的可用列宽折行；折行开关关时恒 1 行。</summary>
+    private int ResultRows(SearchMatch match, int width)
+    {
+        var avail = TextAvailWidth(match, width);
+        if (!MessageRenderer.WrapLongTextEnabled)
+        {
+            return 1;
+        }
+
+        return Math.Max(1, PermissionTextWrap.Wrap(match.Text, avail).Length);
+    }
+
+    /// <summary>行文本可用列宽 — 扣除 pad 两侧 + indicator 2 列 + 文件:行号前缀 + 分隔空格。</summary>
+    private static int TextAvailWidth(SearchMatch match, int width)
+    {
+        var pad = TuiSpacing.DialogPaddingX;
+        var prefix = $"{match.File}:{match.Line}";
+        return Math.Max(1, width - 2 * pad - 2 - RuneWidth.OfText(prefix) - 1);
+    }
 
     /// <summary>溢出数（结果总数超出可见行数的部分 — 溢出行 "… 还有 N 条" 数据源）。</summary>
     private int HiddenCount => Math.Max(0, Results.Count - VisibleResultCount);
@@ -265,7 +301,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         for (var i = 0; i < visible; i++)
         {
             var itemIndex = _windowStart + i;
-            RenderResultRow(screen, DialogLayout.RowFrame(frame, row++), theme, Results[itemIndex], itemIndex == SelectedIndex);
+            row += RenderResultRow(screen, DialogLayout.RowFrame(frame, row), theme, Results[itemIndex], itemIndex == SelectedIndex);
         }
 
         if (HiddenCount > 0)
@@ -304,9 +340,10 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     }
 
     /// <summary>结果行 — 选中 = ❯ + suggestion 高亮；非选中 = 2 空格指示 + 默认样式；
-    /// 文件:行号 dim + 空格 + 行文本（超宽由 WriteText rightBound 截断到框宽）。
+    /// 文件:行号 dim + 空格 + 行文本（折行开关开时行文本按可用列宽折行、续行对齐文本列；关时 rightBound 截断单行）。
+    /// 返回实际占用行数（TASK423 — 与 <see cref="ResultRows"/> 同一折行输入）。
     /// TASK418：选中行整行 SelectionBg 背景；行文本子串命中区间叠加 Bold。</summary>
-    private void RenderResultRow(Screen screen, Rect rowFrame, Theme theme, SearchMatch match, bool isSelected)
+    private int RenderResultRow(Screen screen, Rect rowFrame, Theme theme, SearchMatch match, bool isSelected)
     {
         var pad = TuiSpacing.DialogPaddingX;
         var left = rowFrame.X + pad;
@@ -324,10 +361,23 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         }
 
         screen.WriteText(rowFrame.Y, left, isSelected ? $"{Figures.Pointer} " : "  ", isSelected ? selection : plainDim, right);
-        var col = screen.WriteText(rowFrame.Y, left + 2, $"{match.File}:{match.Line}", dim, right);
+        var prefix = $"{match.File}:{match.Line}";
+        var col = screen.WriteText(rowFrame.Y, left + 2, prefix, dim, right);
         col = screen.WriteText(rowFrame.Y, col, " ", dim, right);
+
+        var textLines = MessageRenderer.WrapLongTextEnabled
+            ? PermissionTextWrap.Wrap(match.Text, TextAvailWidth(match, rowFrame.Width))
+            : [match.Text];
         var textPositions = SubstringPositions(Query, match.Text);
-        MessageRenderer.WritePickerMatchSegments(screen, rowFrame, col, match.Text, textPositions, isSelected ? selectionStyle : new TextStyle(), right);
+        MessageRenderer.WritePickerMatchSegments(
+            screen, rowFrame, col, textLines[0], textPositions, isSelected ? selectionStyle : new TextStyle(), right);
+        var continuationStyle = isSelected ? selection : 0;
+        for (var c = 1; c < textLines.Length; c++)
+        {
+            screen.WriteText(rowFrame.Y + c, col, textLines[c], continuationStyle, right);
+        }
+
+        return textLines.Length;
     }
 
     /// <summary>TASK418 — 查询子串在文本中的命中字符索引（ordinal 大小写敏感；空查询 / 无命中返回空）。</summary>

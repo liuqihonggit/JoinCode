@@ -26,10 +26,14 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
     /// <summary>协调器（焦点/窗口/挂起状态的唯一来源）。</summary>
     public ModelPickerCoordinator Coordinator { get; } = coordinator;
 
-    /// <summary>内容高度 = margin 1 + 边框 1 + 标题 1 + 副标题 1 + 空行 1 +
-    /// 可见项（名称 1 + 描述 0/1）+ 溢出 0/1 + effort 行 0/1（启用时 — TASK066 D5）+ 空行 1 + 快捷键 1。</summary>
+    /// <summary>内容高度 = 边框 1 + 标题 1 + 副标题折行 + 空行 1 +
+    /// 可见项（名称 1 + 描述折行）+ 溢出 0/1 + effort 行 0/1（启用时 — TASK066 D5）+ 空行 1 + 快捷键 1。
+    /// 折行开关关时副标题/描述各回退旧单行。</summary>
     public int MeasureHeight(int width) =>
-        6 + VisibleItemHeights() + (Coordinator.HiddenCount > 0 ? 1 : 0) + (Coordinator.EffortEnabled ? 1 : 0) + 1;
+        5 + SubtitleLines(width).Length + VisibleItemHeights(width)
+            + (Coordinator.HiddenCount > 0 ? 1 : 0)
+            + (Coordinator.EffortEnabled ? 1 : 0)
+            + 1;
 
     /// <summary>渲染：按固定行序绘制（状态由 Coordinator 投影 — 挂起被清除时只画空 margin）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -42,7 +46,11 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
         var row = frame.Y + 1;
         MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
         MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, title);
-        MessageRenderer.RenderModelSubtitle(screen, DialogLayout.RowFrame(frame, row++), theme, subtitle);
+        foreach (var line in SubtitleLines(frame.Width))
+        {
+            MessageRenderer.RenderModelSubtitle(screen, DialogLayout.RowFrame(frame, row++), theme, line);
+        }
+
         row++;
 
         for (var i = 0; i < Coordinator.VisibleCount; i++)
@@ -52,7 +60,10 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
             MessageRenderer.RenderModelListRow(screen, DialogLayout.RowFrame(frame, row++), theme, itemIndex, item.DisplayName, item.IsCurrent, itemIndex == Coordinator.FocusIndex);
             if (!string.IsNullOrEmpty(item.Description))
             {
-                MessageRenderer.RenderModelDescription(screen, DialogLayout.RowFrame(frame, row++), theme, item.Description);
+                foreach (var line in DescriptionLines(item.Description, frame.Width))
+                {
+                    MessageRenderer.RenderModelDescription(screen, DialogLayout.RowFrame(frame, row++), theme, line);
+                }
             }
         }
 
@@ -79,13 +90,30 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
         MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, Shortcuts);
     }
 
-    /// <summary>可见项总高度（名称行 + 非空描述行）。</summary>
-    private int VisibleItemHeights()
+    /// <summary>副标题折行（折行开关关时恒单行；开时按左右 pad + 前导 1 列缩进后的可用列宽折行，至少 1 行）。</summary>
+    private string[] SubtitleLines(int width) =>
+        MessageRenderer.WrapLongTextEnabled
+            ? PermissionTextWrap.Wrap(subtitle, Math.Max(1, width - 2 * MessageRenderer.DialogPadX - 1))
+            : [subtitle];
+
+    /// <summary>模型描述折行（折行开关关时恒单行；开时按左右 pad + 前导 5 列缩进后的可用列宽折行，至少 1 行）。</summary>
+    private static string[] DescriptionLines(string description, int width) =>
+        MessageRenderer.WrapLongTextEnabled
+            ? PermissionTextWrap.Wrap(description, Math.Max(1, width - 2 * MessageRenderer.DialogPadX - 5))
+            : [description];
+
+    /// <summary>可见项总高度（名称行 + 非空描述折行行数）。</summary>
+    private int VisibleItemHeights(int width)
     {
         var height = 0;
         for (var i = 0; i < Coordinator.VisibleCount; i++)
         {
-            height += string.IsNullOrEmpty(Coordinator.Items[Coordinator.WindowStart + i].Description) ? 1 : 2;
+            var description = Coordinator.Items[Coordinator.WindowStart + i].Description;
+            height += 1;
+            if (!string.IsNullOrEmpty(description))
+            {
+                height += DescriptionLines(description, width).Length;
+            }
         }
 
         return height;

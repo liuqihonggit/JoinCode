@@ -178,8 +178,8 @@ public sealed class ReplView
     /// <summary>操作条高度（0 = 光标态未激活或专注模式隐藏）。</summary>
     private int ActionsHeight => FocusMode || MessageActions is null ? 0 : MessageActionsFooter.Height;
 
-    /// <summary>帮助面板高度（0 = 未开启或专注模式隐藏）。</summary>
-    private int HelpHeight => HelpOpen && !FocusMode ? HelpPanel.Height : 0;
+    /// <summary>帮助面板高度（0 = 未开启或专注模式隐藏）— TASK423 按主列宽度派生（折行后高度随行宽变化，与 HelpPanel.HeightFor 同源）。</summary>
+    private int HelpHeightOf(int width) => HelpOpen && !FocusMode ? HelpPanel.HeightFor(width) : 0;
 
     /// <summary>输入区高度（DSG044 L3 软折行：视觉行数 + 2 分隔线 — HeightForText 唯一公式，
     /// cols 折行宽 = cols - PromptWidth；单行零折行 = 3 与既有布局逐字节一致）。</summary>
@@ -287,7 +287,7 @@ public sealed class ReplView
         var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         return footerHeight + ActionsHeight
             + (suggestionHeight > 0 ? gap + suggestionHeight + gap : gap)
-            + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + HelpHeight
+            + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + HelpHeightOf(width)
             + 1 + gap;
     }
 
@@ -452,7 +452,7 @@ public sealed class ReplView
         var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
-        var helpHeight = HelpHeight;
+        var helpHeight = HelpHeightOf(column.Width);
         var gap = TuiSpacing.InputGapY;
         // TASK422 — 页脚相对主列左缘内缩：主列已含左右留白 gutter 时补足到屏幕左缘 2 列（gutter=2 时与旧全出血页脚同位）。
         var inset = TuiSpacing.FooterInsetFromColumn;

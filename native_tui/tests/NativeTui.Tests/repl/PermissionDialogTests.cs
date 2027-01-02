@@ -212,20 +212,20 @@ public sealed class PermissionDialogTests
         Assert.Equal(dim, screen[12, 1].StyleId);
     }
 
-    /// <summary>MeasureHeight — margin1 + border1 + title1 + padY1 + tool1 + desc1 + padY1 + question1 + 3 选项 + escMargin1 + esc1 = 13。</summary>
+    /// <summary>MeasureHeight — 骨架 12 + 描述 1 + Esc 提示折行超额 1（40 列）= 14。</summary>
     [Fact]
     public void MeasureHeight_ThirteenRowsWithDescription()
     {
         var coordinator = BeginCoordinator();
-        Assert.Equal(13, new PermissionRequestItem(coordinator).MeasureHeight(width: 40));
+        Assert.Equal(14, new PermissionRequestItem(coordinator).MeasureHeight(width: 40));
     }
 
-    /// <summary>MeasureHeight — 无描述时 12（描述行折叠）。</summary>
+    /// <summary>MeasureHeight — 无描述时 13（骨架 12 + Esc 提示折行超额 1）。</summary>
     [Fact]
     public void MeasureHeight_TwelveRowsWithoutDescription()
     {
         var coordinator = BeginCoordinator("Bash", "");
-        Assert.Equal(12, new PermissionRequestItem(coordinator).MeasureHeight(width: 40));
+        Assert.Equal(13, new PermissionRequestItem(coordinator).MeasureHeight(width: 40));
     }
 
     /// <summary>
@@ -276,7 +276,7 @@ public sealed class PermissionDialogTests
         coordinator.OnTab();
 
         var item = new PermissionRequestItem(coordinator);
-        Assert.Equal(14, item.MeasureHeight(width: 60));
+        Assert.Equal(15, item.MeasureHeight(width: 60));
         item.Render(screen, new Rect(0, 0, 60, 15), Theme.Dark);
 
         // 焦点档（Yes，row8）之下即输入行

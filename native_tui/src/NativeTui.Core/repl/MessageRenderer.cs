@@ -14,6 +14,8 @@ public static partial class MessageRenderer
     /// 正文 text 色，paddingRight=1（正文区右边界 = frame.Right - 1）。
     /// TASK418 C-20 — <paramref name="isHovered"/> 为真且开关 <c>Message.UserHoverBackground</c> 开启时，
     /// 整行背景切 <see cref="Theme.UserMessageBackgroundHover"/>（前景/❯/文字列保持不变）。
+    /// TASK423 — 开关 <c>Message.UserWrapLines</c>（默认 1）：1 = 显式换行拆段 + 按显示列宽软折，
+    /// 续行缩进对齐正文列；0 = 旧单行形态（换行折叠空格、右缘裁剪、1 行高度），行为逐字节回退。
     /// </summary>
     public static void RenderUser(Screen screen, Rect frame, Theme theme, string text, bool isHovered = false)
     {
@@ -23,6 +25,61 @@ public static partial class MessageRenderer
         {
             background = theme.UserMessageBackgroundHover;
         }
+
+        if (TuiParams.GetInt("Message.UserWrapLines") == 0)
+        {
+            RenderUserSingleLine(screen, frame, theme, text, background);
+            return;
+        }
+
+        var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Subtle, Background = background });
+        var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Text, Background = background });
+        var textRight = frame.Right - 1;
+        var lines = WrapUserLines(text, frame.Width);
+        for (var rowIndex = 0; rowIndex < lines.Count && frame.Y + rowIndex < screen.Rows; rowIndex++)
+        {
+            var row = frame.Y + rowIndex;
+            for (var col = frame.X; col < frame.Right; col++)
+            {
+                screen[row, col] = new Cell(new Rune(' '), fill, CellWidth.Default);
+            }
+
+            // 首行画 ❯ 前缀；续行两列前缀位留底色，正文与首行正文列对齐。
+            if (rowIndex == 0)
+            {
+                screen.WriteText(row, frame.X, $"{Figures.Pointer} ", pointer, textRight);
+            }
+
+            var line = lines[rowIndex];
+            var position = frame.X + 2;
+            var cursor = 0;
+            foreach (var (start, end) in UltrathinkHighlighter.FindTriggerPositions(line))
+            {
+                if (start > cursor)
+                {
+                    position = screen.WriteText(row, position, line.AsSpan(cursor, start - cursor), body, textRight);
+                }
+                for (var i = start; i < end; i++)
+                {
+                    var rainbow = RainbowStyle(screen, theme, UltrathinkHighlighter.RainbowColorIndex(i - start), background);
+                    position = screen.WriteText(row, position, line[i].ToString(), rainbow, textRight);
+                }
+                cursor = end;
+            }
+            if (cursor < line.Length)
+            {
+                screen.WriteText(row, position, line.AsSpan(cursor), body, textRight);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 旧单行用户消息形态（开关 <c>Message.UserWrapLines</c>=0 回退路径）：换行折叠为空格、
+    /// 右缘裁剪、1 行高度语义。语句与 TASK069 B-3 形态保持一致，不随折行改动。
+    /// </summary>
+    private static void RenderUserSingleLine(Screen screen, Rect frame, Theme theme, string text, Color background)
+    {
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
         for (var col = frame.X; col < frame.Right; col++)
         {
@@ -88,6 +145,23 @@ public static partial class MessageRenderer
     internal static IReadOnlyList<string> WrapAssistantLines(string text, int width)
     {
         var available = Math.Max(1, width - AssistantContentIndent);
+        var source = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+        var lines = new List<string>(source.Length);
+        foreach (var line in source)
+        {
+            lines.AddRange(TranscriptLines.Wrap(line, available));
+        }
+
+        return lines.Count > 0 ? lines : [string.Empty];
+    }
+
+    /// <summary>按显示宽度折行用户正文（TASK423）：显式 \n / \r\n / \r 先拆段，段内复用
+    /// <see cref="TranscriptLines.Wrap"/> 软折（CJK 逐字断、英文单词不腰斩、超长 token 硬断不丢内容）。
+    /// 可用列宽 = 帧宽 - 3（"❯ " 前缀占 2 列 + 右侧留白 1 列，与 RenderUser 的 textRight 裁剪列一致；
+    /// 续行同列对齐）。测量与渲染必须消费同一份行集，否则高度与实际行数不一致 → 后续消息被压叠或被右缘裁字。</summary>
+    internal static IReadOnlyList<string> WrapUserLines(string text, int width)
+    {
+        var available = Math.Max(1, width - 3);
         var source = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         var lines = new List<string>(source.Length);
         foreach (var line in source)

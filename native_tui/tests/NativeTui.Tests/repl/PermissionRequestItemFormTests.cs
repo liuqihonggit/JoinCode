@@ -69,7 +69,7 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal("   git status", RowText.Of(screen, 6, 0, 13));
         // row7 直接空行、row8 问题行（无警告行占位）
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 8, 0, 15));
-        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Bash", "需要确认: git status")).MeasureHeight(width: 40));
+        Assert.Equal(15, new PermissionRequestItem(BeginCoordinator("Bash", "需要确认: git status")).MeasureHeight(width: 40));
     }
 
     /// <summary>Bash 形态 MeasureHeight — 骨架 12 + 描述 1 + 命令行数 + 警告 0/1。</summary>
@@ -78,7 +78,7 @@ public sealed class PermissionRequestItemFormTests
     {
         var item = new PermissionRequestItem(BeginCoordinator("Bash", "需要确认: rm -rf /tmp/x"));
 
-        Assert.Equal(15, item.MeasureHeight(width: 40));
+        Assert.Equal(16, item.MeasureHeight(width: 40));
     }
 
     /// <summary>Bash 工具 + 命令文本无载体标记（无引号/冒号）→ Fallback 降级（描述与命令不可区分时保守）。</summary>
@@ -89,7 +89,7 @@ public sealed class PermissionRequestItemFormTests
 
         // 无载体提取（引号/冒号皆无）→ Fallback 形态（骨架 12 + 描述 1）— 提取失败降级锚点
         Assert.Equal(PermissionFormKind.Fallback, ToolPermissionForms.Derive("Bash", "rm -rf /tmp/x", width: 40).Kind);
-        Assert.Equal(13, item.MeasureHeight(width: 40));
+        Assert.Equal(14, item.MeasureHeight(width: 40));
     }
 
     // ---- File 形态 ----
@@ -118,7 +118,7 @@ public sealed class PermissionRequestItemFormTests
         // row8 问题行 + row13 基准 Esc 行（File 无 ctrl+e 变体）
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 8, 0, 15));
         Assert.StartsWith(" Esc 取消", RowText.Of(screen, 13, 0, 9));
-        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
+        Assert.Equal(15, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
     }
 
     /// <summary>File 形态无 patch 统计 — patch 行折叠（描述行含路径后直接空行+问题行）。</summary>
@@ -131,7 +131,7 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal("   读取 'docs/readme.md'", RowText.Of(screen, 5, 0, 24));
         // row6 空行、row7 问题行（无独立路径行、无 patch 行占位）
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
-        Assert.Equal(13, new PermissionRequestItem(BeginCoordinator("Read", "读取 'docs/readme.md'")).MeasureHeight(width: 40));
+        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Read", "读取 'docs/readme.md'")).MeasureHeight(width: 40));
     }
 
     /// <summary>File 形态新增行统计 — patch 只增不删（-M=0 时仅 +N）。</summary>
@@ -172,8 +172,8 @@ public sealed class PermissionRequestItemFormTests
     [Fact]
     public void MeasureHeight_FallbackForm_Unchanged()
     {
-        Assert.Equal(13, new PermissionRequestItem(BeginCoordinator("Bash", "run tests")).MeasureHeight(width: 40));
-        Assert.Equal(12, new PermissionRequestItem(BeginCoordinator("Bash", "")).MeasureHeight(width: 40));
+        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Bash", "run tests")).MeasureHeight(width: 40));
+        Assert.Equal(13, new PermissionRequestItem(BeginCoordinator("Bash", "")).MeasureHeight(width: 40));
     }
 
     /// <summary>挂起清除后 — Request null 时渲染 no-op（既有语义保留）。</summary>

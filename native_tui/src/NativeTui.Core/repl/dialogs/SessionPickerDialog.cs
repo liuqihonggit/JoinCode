@@ -154,9 +154,10 @@ public sealed class SessionPickerDialog : IScrollItem
         return true;
     }
 
-    /// <summary>内容高度 = 固定 7 行 + 列表区（空态 1 行 / 可见项 × 2 行）+ 溢出 0/1；关闭后 0。</summary>
+    /// <summary>内容高度 = 固定 7 行 + 列表区（空态 1 行 / 可见项折行后实际行数）+ 溢出 0/1；关闭后 0。
+    /// 折行开关关时每项回退旧 2 行骨架。</summary>
     public int MeasureHeight(int width) =>
-        _closed ? 0 : FixedRows + ListRows + OverflowRows;
+        _closed ? 0 : FixedRows + ListRows(width) + OverflowRows;
 
     /// <summary>渲染：按固定行序绘制（关闭后不画）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -181,8 +182,32 @@ public sealed class SessionPickerDialog : IScrollItem
         MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, FooterText);
     }
 
-    /// <summary>列表区行数（空态 1 行提示占位；有项按每项 <see cref="RowsPerItem"/> 行）。</summary>
-    private int ListRows => _filtered.Count == 0 ? 1 : VisibleCount * RowsPerItem;
+    /// <summary>列表区行数（空态 1 行提示占位；有项按可见项折行后实际行数求和）。</summary>
+    private int ListRows(int width)
+    {
+        if (_filtered.Count == 0)
+        {
+            return 1;
+        }
+
+        var rows = 0;
+        for (var i = 0; i < VisibleCount; i++)
+        {
+            rows += ItemRows(_filtered[WindowStart + i], width);
+        }
+
+        return rows;
+    }
+
+    /// <summary>单项折行行数 — 标题折行 + 元数据折行（折行开关关时恒 <see cref="RowsPerItem"/>）。</summary>
+    private int ItemRows(SessionPickerItem item, int width)
+    {
+        var pad = TuiSpacing.DialogPaddingX;
+        var titleLines = TitleLines(item, width);
+        var idPrefix = item.SessionId.Length <= 8 ? item.SessionId : item.SessionId[..8];
+        var metaLines = MetaLines(item, $"[{idPrefix}] ", pad, width);
+        return titleLines.Length + metaLines.Length;
+    }
 
     /// <summary>溢出行数（HiddenCount &gt; 0 时 1）。</summary>
     private int OverflowRows => HiddenCount > 0 ? 1 : 0;
@@ -236,25 +261,26 @@ public sealed class SessionPickerDialog : IScrollItem
         for (var i = 0; i < VisibleCount; i++)
         {
             var index = WindowStart + i;
-            RenderItemRow(screen, DialogLayout.RowFrame(frame, row), theme, _filtered[index], index == _selectedIndex);
-            row += RowsPerItem;
+            row += RenderItemRow(screen, DialogLayout.RowFrame(frame, row), theme, _filtered[index], index == _selectedIndex);
         }
 
         return row;
     }
 
-    /// <summary>会话行渲染（每项两行 — 对齐基准 LogSelector 的 label + dim description）：
+    /// <summary>会话行渲染（标题折行 + 元数据折行；返回实际占用行数 — 对齐基准 LogSelector 的 label + dim description）：
     /// 主行 = 会话标题（焦点 ❯ suggestion + 空格 + suggestion 色；非焦点 2 空格缩进 + 默认样式）；
     /// 副行 = 4 空格缩进 dim「[ID前8位] 元数据」。
-    /// TASK418：焦点行整行 SelectionBg 背景；标题/元数据命中字符叠加 Bold（各段独立子序列位置）。</summary>
-    private void RenderItemRow(Screen screen, Rect frame, Theme theme, SessionPickerItem item, bool focused)
+    /// TASK418：焦点行整行 SelectionBg 背景；标题/元数据命中字符叠加 Bold（各段独立子序列位置）。
+    /// TASK423：折行开关开时标题/元数据按可用列宽折行，续行对齐到正文列；关时逐行回退旧截断骨架。</summary>
+    private int RenderItemRow(Screen screen, Rect frame, Theme theme, SessionPickerItem item, bool focused)
     {
         var pad = TuiSpacing.DialogPaddingX;
         var left = frame.X + pad;
         var right = frame.Right - pad;
-        var title = TruncateToDisplayWidth(item.Preview, Math.Max(1, frame.Width - 2 * pad - 5));
+        var titleLines = TitleLines(item, frame.Width);
         var titlePositions = FuzzyMatcher.MatchPositions(_query, item.Preview);
         var bgOn = MessageRenderer.FocusRowBackgroundEnabled;
+
         if (focused)
         {
             var suggestionStyle = bgOn
@@ -268,23 +294,62 @@ public sealed class SessionPickerDialog : IScrollItem
 
             screen[frame.Y, left] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
             screen.WriteText(frame.Y, left + 1, " ", suggestion, right);
-            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, title, titlePositions, suggestionStyle, right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, titleLines[0], titlePositions, suggestionStyle, right);
+            for (var c = 1; c < titleLines.Length; c++)
+            {
+                screen.WriteText(frame.Y + c, left + 2, titleLines[c], suggestion, right);
+            }
         }
         else
         {
             screen.WriteText(frame.Y, left, "  ", 0, right);
-            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, title, titlePositions, new TextStyle(), right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, titleLines[0], titlePositions, new TextStyle(), right);
+            for (var c = 1; c < titleLines.Length; c++)
+            {
+                screen.WriteText(frame.Y + c, left + 2, titleLines[c], 0, right);
+            }
         }
 
         var dimStyle = new TextStyle { Dim = true };
         var dim = screen.Styles.GetOrAdd(dimStyle);
         var idPrefix = item.SessionId.Length <= 8 ? item.SessionId : item.SessionId[..8];
         var prefix = $"[{idPrefix}] ";
-        var metadata = TruncateToDisplayWidth(item.Metadata, Math.Max(1, frame.Width - 2 * pad - 7 - prefix.Length));
-        var metaPositions = FuzzyMatcher.MatchPositions(_query, item.Metadata);
-        var metadataRow = frame with { Y = frame.Y + 1, Height = 1 };
-        screen.WriteText(frame.Y + 1, left + 4, prefix, dim, right);
-        MessageRenderer.WritePickerMatchSegments(screen, metadataRow, left + 4 + prefix.Length, metadata, metaPositions, dimStyle, right);
+        var metaLines = MetaLines(item, prefix, pad, frame.Width);
+        var metaRow = frame.Y + titleLines.Length;
+        var metadataFrame = frame with { Y = metaRow, Height = 1 };
+        screen.WriteText(metaRow, left + 4, prefix, dim, right);
+        MessageRenderer.WritePickerMatchSegments(
+            screen, metadataFrame, left + 4 + prefix.Length, metaLines[0], FuzzyMatcher.MatchPositions(_query, item.Metadata), dimStyle, right);
+        for (var c = 1; c < metaLines.Length; c++)
+        {
+            screen.WriteText(metaRow + c, left + 4, metaLines[c], dim, right);
+        }
+
+        return titleLines.Length + metaLines.Length;
+    }
+
+    /// <summary>标题折行（折行开关关时按旧显示宽截断单行；开时按 indicator 2 列后的可用列宽折行，至少 1 行）。</summary>
+    private string[] TitleLines(SessionPickerItem item, int width)
+    {
+        var pad = TuiSpacing.DialogPaddingX;
+        if (!MessageRenderer.WrapLongTextEnabled)
+        {
+            return [TruncateToDisplayWidth(item.Preview, Math.Max(1, width - 2 * pad - 5))];
+        }
+
+        return PermissionTextWrap.Wrap(item.Preview, Math.Max(1, width - 2 * pad - 2));
+    }
+
+    /// <summary>元数据折行（折行开关关时按旧显示宽截断单行；开时按前缀后的可用列宽折行，至少 1 行）。</summary>
+    private string[] MetaLines(SessionPickerItem item, string prefix, int pad, int width)
+    {
+        if (!MessageRenderer.WrapLongTextEnabled)
+        {
+            return [TruncateToDisplayWidth(item.Metadata, Math.Max(1, width - 2 * pad - 7 - prefix.Length))];
+        }
+
+        var prefixWidth = RuneWidth.OfText(prefix);
+        return PermissionTextWrap.Wrap(item.Metadata, Math.Max(1, width - 2 * pad - 4 - prefixWidth));
     }
 
     /// <summary>查询行渲染 — 空查询 dim 占位，有查询 " ❯ {query}"（对齐 QuickOpenDialog）。

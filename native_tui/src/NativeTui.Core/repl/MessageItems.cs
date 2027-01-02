@@ -12,14 +12,14 @@ public interface ITextMatchable
     bool ContainsText(string query);
 }
 
-/// <summary>用户消息项（整行灰底 + ❯ subtle + 正文）。</summary>
+/// <summary>用户消息项（整行灰底 + ❯ subtle + 正文；TASK423 长文本/多行按列宽折行，开关 <c>Message.UserWrapLines</c>）。</summary>
 public sealed class UserMessageItem(string text) : IScrollItem, ICursorNavigable, ITextMatchable
 {
     /// <summary>用户正文全文（复制/搜索/排队断言面 — 保留原文，不受显示截断影响）。</summary>
     public string Text => text;
 
     /// <summary>显示文本（TASK069-M6）：超 10k 截断为 head + `…截断…` + tail，避免大文件管道输入逐帧渲染卡顿。
-    /// 仅用于渲染；Text 保持全文供复制/搜索。截断标记中的换行由 RenderUser 折叠为空格（1 行高度语义）。</summary>
+    /// 仅用于渲染；Text 保持全文供复制/搜索。开关关闭（<c>Message.UserWrapLines</c>=0）时其中换行由 RenderUser 折叠为空格。</summary>
     public string DisplayText => UserMessageTruncator.Truncate(text);
 
     /// <summary>鼠标悬停态（TASK418 C-20）：悬停为真时 <see cref="MessageRenderer.RenderUser"/> 整行背景切
@@ -27,12 +27,40 @@ public sealed class UserMessageItem(string text) : IScrollItem, ICursorNavigable
     /// 渲染侧先消费本字段，悬停命中回填由 hover 链路补齐（见任务报告「需要主代理补的改动」）。</summary>
     public bool IsHovered { get; set; }
 
-    /// <summary>内容高度 = margin 1 + 正文 1。</summary>
-    public int MeasureHeight(int width) => 2;
+    /// <summary>折行结果缓存（按帧宽；<see cref="MeasureHeight"/> 与 <see cref="Render"/> 共用同一份行集，
+    /// 保证测高与实际渲染行数一致，避免滚动区后续消息被压叠）。</summary>
+    private string[]? _bodyLines;
 
-    /// <summary>margin 行留空，正文画在 frame.Y+1（显示截断后的 DisplayText）。</summary>
-    public void Render(Screen screen, Rect frame, Theme theme) =>
-        MessageRenderer.RenderUser(screen, frame with { Y = frame.Y + 1, Height = 1 }, theme, DisplayText, IsHovered);
+    /// <summary>缓存对应宽度（-1 = 未计算）。</summary>
+    private int _bodyLinesWidth = -1;
+
+    /// <summary>内容高度 = margin 1 + 折行后正文行数（开关 <c>Message.UserWrapLines</c>=0 时回退旧单行 1 行）。</summary>
+    public int MeasureHeight(int width) => 1 + BodyLines(width).Length;
+
+    /// <summary>margin 行留空，正文从 frame.Y+1 起按折行行数逐行渲染（显示截断后的 DisplayText）。</summary>
+    public void Render(Screen screen, Rect frame, Theme theme)
+    {
+        var bodyLines = BodyLines(frame.Width);
+        MessageRenderer.RenderUser(screen, frame with { Y = frame.Y + 1, Height = bodyLines.Length }, theme, DisplayText, IsHovered);
+    }
+
+    /// <summary>按帧宽折行后的正文行（测量与渲染同源；开关关闭时回退单行空串，高度保持旧 1 行）。</summary>
+    private string[] BodyLines(int width)
+    {
+        if (TuiParams.GetInt("Message.UserWrapLines") == 0)
+        {
+            return [string.Empty];
+        }
+
+        if (_bodyLines is not null && _bodyLinesWidth == width)
+        {
+            return _bodyLines;
+        }
+
+        _bodyLinesWidth = width;
+        _bodyLines = MessageRenderer.WrapUserLines(DisplayText, width).ToArray();
+        return _bodyLines;
+    }
 
     /// <summary>正文匹配（基于全文，不受显示截断影响）。</summary>
     public bool ContainsText(string query) => text.Contains(query, StringComparison.OrdinalIgnoreCase);

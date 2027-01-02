@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **150**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1546,6 +1546,7 @@
 | `CommandUsageMemory.DefaultCapacity` | int | 32 | 命令使用记忆默认容量 |
 | `Composer.FailureHint` | int | 0 | 上一回合失败/中断后空输入框的可行动占位提示（对齐 Claude Code 2.1.326）：1 = 失败回合且输入为空时 placeholder 改为「上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断」；0 = 关闭，占位文案保持既有默认值逐字不变。提交/成功响应/开始输入后恢复默认占位。 |
 | `Demo.AutoSwarmDelayMs` | int | 800 | Demo --auto-swarm 首帧渲染完成后到自动键入 swarm 的等待毫秒数 |
+| `Dialog.WrapLongText` | int | 1 | 阻塞式对话框/选择器长文本按可用宽度折行（TASK423）：权限/问答/模型/会话/全局搜索的描述句、题干、选项标签与底部提示折行并同步测高；0 = 旧单行右缘裁剪。 |
 | `EscapeFlushPolicy.NormalTimeoutMs` | int | 50 | 普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。 |
 | `EscapeFlushPolicy.PasteTimeoutMs` | int | 500 | 粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。 |
 | `Footer.ContextMeter` | int | 1 | 页脚上下文用量块条 + 百分比常驻显示（TASK418，对齐 Claude Code statusline bar）：1 = 显示，0 = 关闭。 |
@@ -1558,6 +1559,7 @@
 | `FuzzyMatcher.WordStartBonus` | int | 28 | 词首匹配奖励（分隔符/点/下划线/连字符/空格后首位或驼峰大写首）。 |
 | `GlobalSearchDialog.DefaultVisibleResultCount` | int | 8 | 全局搜索对话框默认可见结果行数 |
 | `GlobalSearchDialog.MaxResults` | int | 100 | 全局搜索结果收集上限 |
+| `HelpPanel.WrapLongLines` | int | 1 | 帮助面板长键位说明按面板可用宽度折行并派生高度（TASK423）：1 = 折行完整显示；0 = 旧静态单行裁剪。 |
 | `History.Capacity` | int | 100 | 历史环形缓冲容量（HistoryRing / HistorySearch 共用） |
 | `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
@@ -1568,6 +1570,7 @@
 | `MarkdownMessageItem.BodyIndentCols` | int | 2 | Markdown 消息正文缩进列数 |
 | `MarkdownMessageItem.MaxThinkingLines` | int | 200 | Markdown 思考内容最大行数 |
 | `Message.UserHoverBackground` | int | 1 | 鼠标悬停用户消息行背景高亮（TASK418，UserMessageBackgroundHover 接线）：1 = 悬停变色，0 = 关闭。 |
+| `Message.UserWrapLines` | int | 1 | 用户消息长文本/多行按显示列宽折行（TASK423 窄屏长文本收口）：1 = 保留换行并按主列宽度软折、续行缩进对齐；0 = 旧单行折叠换行+右缘裁剪。 |
 | `MessageItems.MaxThinkingLines` | int | 200 | 消息项思考内容最大行数 |
 | `MessageRenderer.DiffDimmedBackground` | int | 0 | diff 上下文行弱化底色（TASK418，DiffAddedDimmed/DiffRemovedDimmed 接线）：1 = 弱化底色，0 = 现状。 |
 | `MessageRenderer.ToolBlinkIntervalMs` | int | 600 | 工具行状态圆点闪烁方波周期（毫秒） |

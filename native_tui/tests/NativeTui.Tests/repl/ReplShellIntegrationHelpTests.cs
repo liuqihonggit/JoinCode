@@ -113,7 +113,7 @@ public sealed class ReplShellIntegrationHelpTests
 
         Question(shell);
 
-        Assert.Equal(before + HelpPanel.Height, shell.View.TailHeightOf(80));
+        Assert.Equal(before + HelpPanel.HeightFor(ConversationColumnLayout.Resolve(80, hasWorkspacePane: false).Width), shell.View.TailHeightOf(80));
     }
 
     /// <summary>渲染帧 — 面板打开时屏高含面板行数 + 帮助清单标题行写入前缓冲（输入框上方定位验证）。</summary>
@@ -128,7 +128,7 @@ public sealed class ReplShellIntegrationHelpTests
         shell.RenderAndFlush();
 
         var front = shell.FrontBuffer!;
-        Assert.Equal(closedRows + HelpPanel.Height, front.Rows);
+        Assert.Equal(closedRows + HelpPanel.HeightFor(ConversationColumnLayout.Resolve(80, hasWorkspacePane: false).Width), front.Rows);
         var foundTitle = false;
         for (var row = 0; row < front.Rows && !foundTitle; row++)
         {

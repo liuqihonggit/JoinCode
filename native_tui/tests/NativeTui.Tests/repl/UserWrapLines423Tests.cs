@@ -164,7 +164,7 @@ public sealed class UserWrapLines423Tests
         Assert.Equal(fill, screen[1, 39].StyleId);
         Assert.Equal(fill, screen[2, 39].StyleId);
 
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Subtle, Background = hoverBg });
+        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Bold = true, Background = hoverBg });
         Assert.Equal(pointer, screen[1, 0].StyleId);
     }
 

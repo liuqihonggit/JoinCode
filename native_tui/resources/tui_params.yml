@@ -617,3 +617,35 @@ params:
     type: int
     default: 1
     description: "帮助面板长键位说明按面板可用宽度折行并派生高度（TASK423）：1 = 折行完整显示；0 = 旧静态单行裁剪。"
+  - key: Typography.Hierarchy
+    type: int
+    default: 1
+    description: "TUI 排版层级总开关（TASK426）：基于 ANSI 粗体/暗淡/斜体/语义色/下划线建立标题>正文>辅助>提示层次；0 = 全部回退 TASK423 旧样式（不改变文本/宽度）。"
+  - key: Typography.DisplayTitles
+    type: int
+    default: 1
+    description: "展示标题强调（TASK426）：1 = Banner 品牌名与 Markdown H1 使用品牌主色 Claude + 粗体；0 = 回退默认前景（不伪造字号）。"
+  - key: Typography.HeadingScale
+    type: int
+    default: 1
+    description: "Markdown 标题分级（TASK426）：1 = H1/H2/H3/H4+ 区分品牌色+粗体+下划线 / Suggestion+粗体 / 粗体 / 粗体+暗淡；0 = 回退旧 h1 三修饰、h2+ 仅粗体。"
+  - key: Typography.BoldEmphasis
+    type: int
+    default: 1
+    description: "粗体强调层（TASK426）：栏目名、工具名、表头、选中项、用户指针等主标签加粗；0 = 不加粗（其余层级保持）。"
+  - key: Typography.DimSecondary
+    type: int
+    default: 1
+    description: "次要信息压暗层（TASK426）：副标题、元数据、说明、页脚提示、表头辅助等 dim；0 = 不压暗。"
+  - key: Typography.ItalicAccent
+    type: int
+    default: 1
+    description: "斜体辅助层（TASK426）：思考态、引用/注释、占位提示等 italic（可与 dim 叠加）；0 = 不使用斜体。"
+  - key: Interaction.CtrlWheelZoom
+    type: int
+    default: 1
+    description: "Ctrl+鼠标滚轮调整界面密度（TASK426）：1 = 上滚宽松/下滚紧凑，经既有 Spacing 留白栅格统一缩放并提示当前档位；0 = 回退旧行为（当普通滚轮滚动主视图）。"
+  - key: Zoom.DensityLevel
+    type: int
+    default: 0
+    description: "界面密度基准档位（TASK426，-2..2）：0 = 标准；Ctrl+滚轮在当前基准上会话级步进（不修改本参数/不落盘）。"

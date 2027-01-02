@@ -89,19 +89,30 @@ public sealed class StreamingMarkdownItemTests
     [Fact]
     public void HeadingBlock_LevelStyleApplied()
     {
-        // 稳定标题块 — h1 级别样式由布局层施加（Bold|Italic|Underline），流式渲染同 MarkdownMessageItem
-        using var screen = new Screen(cols: 40, rows: 3);
-        var projection = new StreamingMarkdownProjection(
-            [new MarkdownHeading(1, [new MarkdownSegment("Title", MarkdownStyle.None)])], string.Empty);
-        var projector = new StubProjector(_ => projection);
-        var item = new StreamingTextItem(projector);
-        item.Append("# Title\n");
+        // 稳定标题块 — h1 级别样式由布局层施加（Bold|Italic|Underline），流式渲染同 MarkdownMessageItem。
+        // TASK426 回归锁：HeadingScale=0 时回退旧 h1 三修饰、默认前景（标题分级映射见 TypographyMarkdownTests）。
+        var envName = TuiParams.EnvNameOf("Typography.HeadingScale");
+        var previous = Environment.GetEnvironmentVariable(envName);
+        Environment.SetEnvironmentVariable(envName, "0");
+        try
+        {
+            using var screen = new Screen(cols: 40, rows: 3);
+            var projection = new StreamingMarkdownProjection(
+                [new MarkdownHeading(1, [new MarkdownSegment("Title", MarkdownStyle.None)])], string.Empty);
+            var projector = new StubProjector(_ => projection);
+            var item = new StreamingTextItem(projector);
+            item.Append("# Title\n");
 
-        item.Render(screen, new Rect(0, 0, 40, 3), Theme.Dark);
+            item.Render(screen, new Rect(0, 0, 40, 3), Theme.Dark);
 
-        var heading = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Italic = true, Underline = true });
-        Assert.Equal("  ⎿  Title", RowText.Of(screen, 1, 0, 10));
-        Assert.Equal(heading, screen[1, 5].StyleId);
+            var heading = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Italic = true, Underline = true });
+            Assert.Equal("  ⎿  Title", RowText.Of(screen, 1, 0, 10));
+            Assert.Equal(heading, screen[1, 5].StyleId);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envName, previous);
+        }
     }
 
     [Fact]

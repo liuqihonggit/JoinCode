@@ -30,6 +30,18 @@ internal sealed class MouseController(ReplShell host) {
     public void HandleMouseEvent(MouseEvent evt)
     {
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
+        // TASK426 — Ctrl+滚轮界面密度缩放（Windows Terminal 鼠标上报时会转发 b=80/81，不自行缩放字体）：
+        // 优先于模态滚轮路由，任何界面下都能调整留白档位；Interaction.CtrlWheelZoom=0 时回退旧行为（普通滚轮滚动）。
+        if (isWheel && evt.Ctrl && !evt.Shift && TuiZoom.CtrlWheelEnabled)
+        {
+            var delta = evt.Kind == MouseKind.WheelUp ? 1 : -1;
+            TuiZoom.Step(delta);
+            host._hostState.Notifications.Enqueue(
+                TuiZoom.StepNotice(),
+                timeout: TimeSpan.FromMilliseconds(TuiParams.GetLong("UiStateController.NoPromptNoticeMs")));
+            return;
+        }
+
         // 模态对话框滚轮不再整段吞掉：合成 ↑/↓ 经既有模态按键链路由（列表焦点/历史匹配上下移动，
         // 与直接按方向键语义一致 — 权限/问答/命令确认/选择器/导出/快速打开/全局搜索/会话选择器/
         // 历史搜索/后台任务选中态通用）；帮助面板除外（静态键位清单无滚动面 — 滚轮照旧滚主视图）。

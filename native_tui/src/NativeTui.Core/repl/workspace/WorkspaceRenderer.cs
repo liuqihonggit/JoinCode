@@ -74,8 +74,8 @@ public static class WorkspaceRenderer
             screen.WriteText(row, paneX, new string(' ', paneWidth), paneStyle, screen.Cols);
         }
 
-        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = theme.Text });
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Foreground = theme.Subtle });
+        var bold = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Bold = true, Foreground = theme.Text }));
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true, Foreground = theme.Subtle }));
         var normal = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Text });
         var headerRow = 0;
         var titleRow = 1;

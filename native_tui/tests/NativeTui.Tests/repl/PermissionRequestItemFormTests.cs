@@ -57,7 +57,8 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal("❯ 1. 允许", RowText.Of(screen, 10, 0, 9));
         Assert.StartsWith(" Esc 取消", RowText.Of(screen, 14, 0, 40));
         Assert.DoesNotContain("ctrl+e", RowText.Of(screen, 14, 0, 40), StringComparison.Ordinal);
-        Assert.Equal(dim, screen[14, 1].StyleId);
+        var hint = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
+        Assert.Equal(hint, screen[14, 1].StyleId);
     }
 
     /// <summary>Bash 形态安全命令 — 无危险命中时警告行折叠（问题行紧随命令区）。</summary>

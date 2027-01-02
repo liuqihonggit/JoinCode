@@ -42,6 +42,8 @@ public sealed class PromptTransparencyEngineTests
         Assert.Equal("第二轮系统提示词", items[1].ExpandedContent);
         Assert.Contains("第 1 轮注入", items[0].Summary);
         Assert.Contains("第 2 轮注入", items[1].Summary);
+        Assert.DoesNotContain("📎", items[0].Summary);
+        Assert.DoesNotContain("📎", items[1].Summary);
     }
 
     [Fact]
@@ -54,6 +56,7 @@ public sealed class PromptTransparencyEngineTests
         var item = Assert.Single(shell.View.Messages.Items.OfType<PromptContextItem>());
         Assert.Equal(2, item.ToolCount);
         Assert.Contains("工具 2 个", item.Summary);
+        Assert.DoesNotContain("📎", item.Summary);
         Assert.Contains("【工具清单（本轮请求 tools）】", item.ExpandedContent);
         Assert.Contains("rg: 搜索", item.ExpandedContent);
     }

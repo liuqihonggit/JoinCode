@@ -67,7 +67,7 @@ public sealed class HelpPanel
         var pad = TuiSpacing.DialogPaddingX;
         MessageRenderer.RenderPermissionBorder(screen, frame with { Y = frame.Y, Height = 1 }, theme);
         MessageRenderer.RenderModelTitle(screen, frame with { Y = frame.Y + 1, Height = 1 }, theme, Lines[0]);
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         if (!WrapLongLines)
         {
             for (var i = 1; i < Lines.Length && i + 1 < frame.Height; i++)

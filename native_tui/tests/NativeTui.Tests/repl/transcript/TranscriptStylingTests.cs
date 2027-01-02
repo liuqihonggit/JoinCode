@@ -71,7 +71,7 @@ public sealed class TranscriptStylingTests
     {
         using var screen = new Screen(cols: 20, rows: 6);
         var data = new TranscriptScreenData(
-            ["📎 第 1 轮注入", "  ⎿  工具产出"],
+            ["▎ 第 1 轮注入", "  ⎿  工具产出"],
             0,
             4,
             new TranscriptFooterState(),

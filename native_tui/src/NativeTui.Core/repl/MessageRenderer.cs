@@ -33,7 +33,11 @@ public static partial class MessageRenderer
         }
 
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Subtle, Background = background });
+        // TASK426 排版层级：❯ 指针经 Strong 加粗并提为强调色（Suggestion），正文保持主色正常 weight；
+        // Typography.Hierarchy=0 或 BoldEmphasis=0 时 helper 原样回退旧 Subtle 前景/非粗体。
+        var pointerBase = new TextStyle { Foreground = theme.Subtle, Background = background };
+        var pointer = screen.Styles.GetOrAdd(TuiTypography.Strong(
+            TuiTypography.HierarchyEnabled ? pointerBase with { Foreground = theme.Suggestion } : pointerBase));
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Text, Background = background });
         var textRight = frame.Right - 1;
         var lines = WrapUserLines(text, frame.Width);
@@ -86,7 +90,9 @@ public static partial class MessageRenderer
             screen[frame.Y, col] = new Cell(new Rune(' '), fill, CellWidth.Default);
         }
 
-        var pointer = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Subtle, Background = background });
+        var pointerBase = new TextStyle { Foreground = theme.Subtle, Background = background };
+        var pointer = screen.Styles.GetOrAdd(TuiTypography.Strong(
+            TuiTypography.HierarchyEnabled ? pointerBase with { Foreground = theme.Suggestion } : pointerBase));
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Text, Background = background });
         var textRight = frame.Right - 1;
         screen.WriteText(frame.Y, frame.X, $"{Figures.Pointer} ", pointer, textRight);
@@ -172,7 +178,7 @@ public static partial class MessageRenderer
         return lines.Count > 0 ? lines : [string.Empty];
     }
 
-    /// <summary>渲染助手文本消息：● + 空格（minWidth 2）+ 正文，全部 text 色。
+    /// <summary>渲染助手文本消息：● + 空格（minWidth 2）+ 正文；TASK426 层级下圆点 Claude 色 + Strong，正文 text 色。
     /// 正文含换行或超宽时逐行渲染（续行与首行正文列对齐）。</summary>
     public static void RenderAssistant(Screen screen, Rect frame, Theme theme, string text) =>
         RenderAssistant(screen, frame, theme, WrapAssistantLines(text, frame.Width));
@@ -180,11 +186,16 @@ public static partial class MessageRenderer
     /// <summary>渲染已折行的助手正文（测量端算好的行直接消费 — 一帧只折一次）。</summary>
     internal static void RenderAssistant(Screen screen, Rect frame, Theme theme, IReadOnlyList<string> lines)
     {
-        var style = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Text });
-        screen.WriteText(frame.Y, frame.X, $"{Figures.MessageBullet} ", style, frame.Right);
+        // TASK426 排版层级：● 圆点经 Strong 加粗并提为品牌主色 Claude 与用户指针区分；正文保持主色正常 weight。
+        var bodyStyle = new TextStyle { Foreground = theme.Text };
+        var bulletBase = new TextStyle { Foreground = theme.Text };
+        var bullet = screen.Styles.GetOrAdd(TuiTypography.Strong(
+            TuiTypography.HierarchyEnabled ? bulletBase with { Foreground = theme.Claude } : bulletBase));
+        var body = screen.Styles.GetOrAdd(bodyStyle);
+        screen.WriteText(frame.Y, frame.X, $"{Figures.MessageBullet} ", bullet, frame.Right);
         for (var i = 0; i < lines.Count && frame.Y + i < screen.Rows; i++)
         {
-            screen.WriteText(frame.Y + i, frame.X + AssistantContentIndent, lines[i], style, frame.Right);
+            screen.WriteText(frame.Y + i, frame.X + AssistantContentIndent, lines[i], body, frame.Right);
         }
     }
 }

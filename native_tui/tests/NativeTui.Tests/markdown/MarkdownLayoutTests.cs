@@ -40,25 +40,71 @@ public sealed class MarkdownLayoutTests
     [Fact]
     public void Layout_Heading1AddsBoldItalicUnderline()
     {
-        var doc = new MarkdownDocument([new MarkdownHeading(1, [Seg("Title")])]);
+        // TASK426 回归锁：HeadingScale=0 时布局产物逐位回退旧 h1 三修饰（无语义位叠加）。
+        WithTypography("Typography.HeadingScale", 0, static () =>
+        {
+            var doc = new MarkdownDocument([new MarkdownHeading(1, [Seg("Title")])]);
 
-        var lines = MarkdownLayout.Layout(doc, width: 80);
+            var lines = MarkdownLayout.Layout(doc, width: 80);
 
-        var line = Assert.Single(lines);
-        Assert.Equal(MarkdownStyle.Bold | MarkdownStyle.Italic | MarkdownStyle.Underline, line[0].Style);
+            var line = Assert.Single(lines);
+            Assert.Equal(MarkdownStyle.Bold | MarkdownStyle.Italic | MarkdownStyle.Underline, line[0].Style);
+        });
     }
 
     [Fact]
     public void Layout_Heading2AndBeyondAddsBoldOnly()
     {
-        foreach (var level in new[] { 2, 3, 6 })
+        // TASK426 回归锁：HeadingScale=0 时 h2+ 仅 Bold（无语义位叠加）。
+        WithTypography("Typography.HeadingScale", 0, static () =>
+        {
+            foreach (var level in new[] { 2, 3, 6 })
+            {
+                var doc = new MarkdownDocument([new MarkdownHeading(level, [Seg("Sub")])]);
+
+                var line = Assert.Single(MarkdownLayout.Layout(doc, width: 80));
+
+                Assert.Equal(MarkdownStyle.Bold, line[0].Style);
+            }
+        });
+    }
+
+    [Fact]
+    public void Layout_HeadingScaleEnabled_AppendsLevelSemanticBits()
+    {
+        // TASK426：HeadingScale=1（默认）— 旧基础 flags 保留，另叠加 Heading1..4 语义位（H4+ 归 Heading4）。
+        var cases = new[]
+        {
+            (Level: 1, Bit: MarkdownStyle.Heading1, Base: MarkdownStyle.Bold | MarkdownStyle.Italic | MarkdownStyle.Underline),
+            (Level: 2, Bit: MarkdownStyle.Heading2, Base: MarkdownStyle.Bold),
+            (Level: 3, Bit: MarkdownStyle.Heading3, Base: MarkdownStyle.Bold),
+            (Level: 6, Bit: MarkdownStyle.Heading4, Base: MarkdownStyle.Bold),
+        };
+
+        foreach (var (level, bit, baseStyle) in cases)
         {
             var doc = new MarkdownDocument([new MarkdownHeading(level, [Seg("Sub")])]);
 
             var line = Assert.Single(MarkdownLayout.Layout(doc, width: 80));
 
-            Assert.Equal(MarkdownStyle.Bold, line[0].Style);
+            Assert.Equal(baseStyle | bit, line[0].Style);
         }
+    }
+
+    [Fact]
+    public void Layout_HierarchyDisabled_HeadingFlagsFallBackToBase()
+    {
+        // TASK426 回归锁：Typography.Hierarchy=0 总开关关闭时，标题不叠加任何 Heading 语义位。
+        WithTypography("Typography.Hierarchy", 0, static () =>
+        {
+            var h1 = Assert.Single(MarkdownLayout.Layout(
+                new MarkdownDocument([new MarkdownHeading(1, [Seg("Title")])]), width: 80));
+            Assert.Equal(MarkdownStyle.Bold | MarkdownStyle.Italic | MarkdownStyle.Underline, h1[0].Style);
+
+            var h2 = Assert.Single(MarkdownLayout.Layout(
+                new MarkdownDocument([new MarkdownHeading(2, [Seg("Sub")])]), width: 80));
+            Assert.Equal(MarkdownStyle.Bold, h2[0].Style);
+        });
     }
 
     [Fact]
@@ -228,6 +274,51 @@ public sealed class MarkdownLayoutTests
     }
 
     [Fact]
+    public void Layout_TableHeaderCellsCarryBoldAndTableHeaderBit()
+    {
+        // TASK426：表头单元格叠加 Bold + TableHeader 语义位；对齐/列宽/边框字符/行数与纯文本均不变。
+        var doc = new MarkdownDocument([new MarkdownTable(
+            [Cell(Seg("Name")), Cell(Seg("Value"))],
+            [[Cell(Seg("a")), Cell(Seg("bbbbbbb"))]])]);
+
+        var lines = MarkdownLayout.Layout(doc, width: 80);
+
+        Assert.Equal(
+        [
+            "┌──────┬─────────┐",
+            "│ Name │  Value  │",
+            "├──────┼─────────┤",
+            "│ a    │ bbbbbbb │",
+            "└──────┴─────────┘",
+        ], lines.Select(PlainText));
+
+        var headerCells = lines[1].Where(static segment => segment.Style.HasFlag(MarkdownStyle.TableHeader)).ToArray();
+        Assert.Equal(2, headerCells.Length);
+        Assert.All(headerCells, static segment => Assert.True(segment.Style.HasFlag(MarkdownStyle.Bold)));
+        Assert.Equal("Name", headerCells[0].Text);
+        Assert.Equal("Value", headerCells[1].Text);
+
+        // 数据行不携带表头位
+        Assert.DoesNotContain(lines[3], static segment => segment.Style.HasFlag(MarkdownStyle.TableHeader));
+    }
+
+    [Fact]
+    public void Layout_CodeBlockLinesCarryCodeBlockBit_VerbatimText()
+    {
+        // TASK426：代码块正文行携 CodeBlock 语义位；文本逐行原文，宽度/高度不变。
+        var doc = new MarkdownDocument([new MarkdownCode("cs", "var a = 1;\nvar b = 2;")]);
+
+        var lines = MarkdownLayout.Layout(doc, width: 80);
+
+        Assert.Equal(["var a = 1;", "var b = 2;"], lines.Select(PlainText));
+        Assert.All(lines, static line =>
+        {
+            var segment = Assert.Single(line);
+            Assert.Equal(MarkdownStyle.CodeBlock, segment.Style);
+        });
+    }
+
+    [Fact]
     public void Layout_BlocksSeparatedByBlankLine()
     {
         var doc = new MarkdownDocument(
@@ -249,6 +340,22 @@ public sealed class MarkdownLayoutTests
         var lines = MarkdownLayout.Layout(doc, width: 4);
 
         Assert.Equal(["中文", "字符", "测试"], lines.Select(PlainText));
+    }
+
+    /// <summary>在指定 Typography 开关取值下执行动作（try/finally 还原环境变量，避免测试间污染）。</summary>
+    private static void WithTypography(string key, int value, Action action)
+    {
+        var envName = TuiParams.EnvNameOf(key);
+        var previous = Environment.GetEnvironmentVariable(envName);
+        Environment.SetEnvironmentVariable(envName, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envName, previous);
+        }
     }
 
     /// <summary>拼接一行全部段的纯文本。</summary>

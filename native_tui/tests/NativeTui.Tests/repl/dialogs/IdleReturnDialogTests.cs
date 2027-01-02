@@ -209,7 +209,7 @@ public sealed class IdleReturnDialogTests
 
         dialog.Render(screen, new Rect(0, 0, 60, 12), Theme.Dark);
 
-        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion });
+        var suggestion = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = Theme.Dark.Suggestion }));
         Assert.Equal(suggestion, screen[5, 0].StyleId);
         Assert.Equal(suggestion, screen[5, 2].StyleId);
         Assert.Equal(0, screen[6, 0].StyleId);

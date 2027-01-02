@@ -242,7 +242,7 @@ public sealed class TranscriptController
         for (var index = 0; index < snapshot.Lines.Count; index++)
         {
             var kind = snapshot.KindAt(index);
-            foreach (var piece in TranscriptLines.Wrap(snapshot.Lines[index], width))
+            foreach (var piece in TranscriptLines.Wrap(snapshot.Lines[index], width, kind))
             {
                 wrapped.Add(piece);
                 kinds.Add(kind);

@@ -13,7 +13,9 @@ public static partial class MessageRenderer
         bool isActive = false, bool hasError = false, long animTimeMs = 0)
     {
         var bullet = screen.Styles.GetOrAdd(BulletStyle(theme, isActive, hasError));
-        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+        // TASK426 排版层级：工具名 Strong 加粗，括号/参数 Secondary 暗淡；开关关闭时 helper 回退旧样式。
+        var bold = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle()));
+        var argsStyle = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle()));
         var bulletChar = BulletChar(isActive, hasError, animTimeMs);
         // TASK418 P-16 — 图标仅替换形状，颜色仍走 BulletStyle；闪烁暗相位恒空格，布局不跳动。
         var prefix = bulletChar == " " ? " " : ToolBulletIcon(toolName);
@@ -21,12 +23,12 @@ public static partial class MessageRenderer
         var col = screen.WriteText(frame.Y, frame.X + 2, toolName, bold, frame.Right);
         var lines = ExpandTabs(args).Split('\n');
         var firstSegment = lines[0].TrimEnd('\r');
-        screen.WriteText(frame.Y, col, lines.Length == 1 ? $"({firstSegment})" : $"({firstSegment}", 0, frame.Right);
+        screen.WriteText(frame.Y, col, lines.Length == 1 ? $"({firstSegment})" : $"({firstSegment}", argsStyle, frame.Right);
         for (var i = 1; i < lines.Length; i++)
         {
             var text = lines[i].TrimEnd('\r');
             var isLast = i == lines.Length - 1;
-            screen.WriteText(frame.Y + i, col, isLast ? $"{text})" : text, 0, frame.Right);
+            screen.WriteText(frame.Y + i, col, isLast ? $"{text})" : text, argsStyle, frame.Right);
         }
     }
 
@@ -181,14 +183,16 @@ public static partial class MessageRenderer
     ///（现行为完整保留）；截断守卫在消息项 TruncateThinking — 行数按 \n 计与段渲染无关。</summary>
     public static void RenderThinkingContent(Screen screen, Rect frame, Theme theme, string content)
     {
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        // TASK426 排版层级：思考正文走 Hint（Secondary dim + Italic 斜体，分别受 DimSecondary/ItalicAccent 开关控制）；
+        // Hierarchy=0 时 helper 原样回退旧 dim 基调。
+        var hint = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle()));
         var indent = $"{Figures.ToolResultIndent}  ";
         var row = frame.Y;
         foreach (var line in ExpandTabs(content).Split('\n')) {
             var text = line.TrimEnd('\r');
             if (text.Length > 0) {
-                screen.WriteText(row, frame.X, indent, dim, frame.Right);
-                RenderThinkingInline(screen, row, frame.X + indent.Length, frame.Right, theme, text, dim);
+                screen.WriteText(row, frame.X, indent, hint, frame.Right);
+                RenderThinkingInline(screen, row, frame.X + indent.Length, frame.Right, theme, text, hint);
             }
             row++;
         }
@@ -199,8 +203,10 @@ public static partial class MessageRenderer
     public static void RenderExpandedThinkingContent(Screen screen, Rect frame, Theme theme, string content)
     {
         ExpandedBlockFill(screen, frame, theme);
-        // CoT 基调是 dim：文字样式须同时带 Dim + 展开块背景（折叠态同 dim 语义，仅底色不同）
-        var dimWithBg = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = theme.ExpandedBlockBackground });
+        // CoT 基调是 dim：文字样式须同时带 Dim + 展开块背景（折叠态同 dim 语义，仅底色不同）；
+        // TASK426 排版层级：同走 Hint（dim + Italic，开关受控），背景保持现有展开块对比。
+        var hintWithBg = screen.Styles.GetOrAdd(TuiTypography.Hint(
+            new TextStyle { Background = theme.ExpandedBlockBackground }));
         var indent = $"{Figures.ToolResultIndent}  ";
         var row = frame.Y;
         foreach (var line in ExpandTabs(content).Split('\n'))
@@ -213,8 +219,8 @@ public static partial class MessageRenderer
             var text = line.TrimEnd('\r');
             if (text.Length > 0)
             {
-                screen.WriteText(row, frame.X, indent, dimWithBg, frame.Right);
-                RenderThinkingInline(screen, row, frame.X + indent.Length, frame.Right, theme, text, dimWithBg,
+                screen.WriteText(row, frame.X, indent, hintWithBg, frame.Right);
+                RenderThinkingInline(screen, row, frame.X + indent.Length, frame.Right, theme, text, hintWithBg,
                     theme.ExpandedBlockBackground);
             }
             row++;
@@ -260,7 +266,8 @@ public static partial class MessageRenderer
 
         foreach (var segment in segments)
         {
-            var segmentStyle = MapMarkdownStyle(segment.Style, theme) with { Dim = true };
+            // TASK426 排版层级：行内语法样式保留（bold/italic/code 前景不破），dim 基调经 Secondary 开关受控叠加。
+            var segmentStyle = TuiTypography.Secondary(MapMarkdownStyle(segment.Style, theme));
             if (expandedBackground is { } bg)
             {
                 segmentStyle = segmentStyle with { Background = bg };
@@ -282,17 +289,19 @@ public static partial class MessageRenderer
     /// </summary>
     public static void RenderErrorLine(Screen screen, Rect frame, Theme theme, string text, bool isFirst)
     {
-        var style = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Error });
+        // TASK426 排版层级：错误图标 ● 经 Strong 加粗并保持 Error 前景；错误正文保持 Error 主对比（不压暗）。
+        var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Error });
+        var icon = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Error }));
         var errorText = ExpandTabs(text);
         if (!isFirst)
         {
             screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-            screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, style, frame.Right);
+            screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, body, frame.Right);
             return;
         }
 
-        screen.WriteText(frame.Y, frame.X, $"{Figures.MessageBullet} ", style, frame.Right);
-        screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, style, frame.Right);
+        screen.WriteText(frame.Y, frame.X, $"{Figures.MessageBullet} ", icon, frame.Right);
+        screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, body, frame.Right);
     }
 
     /// <summary>渲染错误正文截断的展开引导（dim，2 列缩进 — 基准 CtrlOToExpand）。</summary>
@@ -521,8 +530,9 @@ public static partial class MessageRenderer
     /// </summary>
     public static void RenderCondensedToolProgress(Screen screen, Rect frame, Theme theme, int toolUses)
     {
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+        // TASK426 排版层级：前缀/文案 Secondary dim、计数 Strong 加粗，均经 helper 开关受控；默认态与旧 Dim/Bold 一致。
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle()));
+        var bold = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle()));
         screen.WriteText(frame.Y, frame.X, Figures.ToolResultIndent, dim, frame.Right);
         var col = screen.WriteText(frame.Y, frame.X + Figures.ToolResultIndent.Length, "In progress… · ", dim, frame.Right);
         col = screen.WriteText(frame.Y, col, toolUses.ToString(), bold, frame.Right);

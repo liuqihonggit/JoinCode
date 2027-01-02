@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **153**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **161**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1570,6 +1570,7 @@
 | `History.Capacity` | int | 100 | 历史环形缓冲容量（HistoryRing / HistorySearch 共用） |
 | `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
+| `Interaction.CtrlWheelZoom` | int | 1 | Ctrl+鼠标滚轮调整界面密度（TASK426）：1 = 上滚宽松/下滚紧凑，经既有 Spacing 留白栅格统一缩放并提示当前档位；0 = 回退旧行为（当普通滚轮滚动主视图）。 |
 | `KillRing.MaxSize` | int | 10 | 环容量（基准 KILL_RING_MAX_SIZE）。 |
 | `Layout.MaxConversationWidth` | int | 120 | 超宽终端主对话列最大显示列数（TASK419，对齐 Codex tui.max_conversation_width）：终端列数大于该值时主区（消息、输入、页脚、对话框）限制到该宽度并水平居中，0 = 关闭保持全宽。 |
 | `Markdown.Strikethrough` | int | 1 | Markdown 删除线 ~~text~~ 投影接通（TASK418）：1 = 接通，0 = 维持忽略。 |
@@ -1675,6 +1676,12 @@
 | `ToolTitleFormatter.MaxCommandDisplayLines` | int | 2 | 工具标题命令参数最大展示行数 |
 | `TranscriptController.DefaultViewportHeight` | int | 24 | 默认视口行数（宿主设置前的占位 — 常见 24 行终端）。 |
 | `TranscriptLines.MaxThinkingLines` | int | 200 | 转录层思考内容最大行数 |
+| `Typography.BoldEmphasis` | int | 1 | 粗体强调层（TASK426）：栏目名、工具名、表头、选中项、用户指针等主标签加粗；0 = 不加粗（其余层级保持）。 |
+| `Typography.DimSecondary` | int | 1 | 次要信息压暗层（TASK426）：副标题、元数据、说明、页脚提示、表头辅助等 dim；0 = 不压暗。 |
+| `Typography.DisplayTitles` | int | 1 | 展示标题强调（TASK426）：1 = Banner 品牌名与 Markdown H1 使用品牌主色 Claude + 粗体；0 = 回退默认前景（不伪造字号）。 |
+| `Typography.HeadingScale` | int | 1 | Markdown 标题分级（TASK426）：1 = H1/H2/H3/H4+ 区分品牌色+粗体+下划线 / Suggestion+粗体 / 粗体 / 粗体+暗淡；0 = 回退旧 h1 三修饰、h2+ 仅粗体。 |
+| `Typography.Hierarchy` | int | 1 | TUI 排版层级总开关（TASK426）：基于 ANSI 粗体/暗淡/斜体/语义色/下划线建立标题>正文>辅助>提示层次；0 = 全部回退 TASK423 旧样式（不改变文本/宽度）。 |
+| `Typography.ItalicAccent` | int | 1 | 斜体辅助层（TASK426）：思考态、引用/注释、占位提示等 italic（可与 dim 叠加）；0 = 不使用斜体。 |
 | `UiStateController.NoPromptNoticeMs` | long | 3000 | 未注入提示词时提示停留时长（毫秒） |
 | `UserMessageTruncator.HeadChars` | int | 2500 | 用户消息截断保留头部字符数 |
 | `UserMessageTruncator.MaxDisplayChars` | int | 10000 | 显示字符上限（基准 MAX_DISPLAY_CHARS）。 |
@@ -1691,3 +1698,4 @@
 | `Workspace.MinTotalCols` | int | 72 | 工作区分栏最小总列数（低于此宽度不分栏，80 列标准终端可开） |
 | `Workspace.PngMaxDimension` | int | 4096 | 工作区 PNG 解码支持的最大宽/高像素 |
 | `Workspace.SeparatorWidth` | int | 1 | 工作区与主对话之间分隔列宽度 |
+| `Zoom.DensityLevel` | int | 0 | 界面密度基准档位（TASK426，-2..2）：0 = 标准；Ctrl+滚轮在当前基准上会话级步进（不修改本参数/不落盘）。 |

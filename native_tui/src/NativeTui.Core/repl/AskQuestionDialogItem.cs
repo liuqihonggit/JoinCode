@@ -161,8 +161,8 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
     {
         var available = Math.Max(1, frame.Width - 1);
         var answeredStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Success });
-        var currentStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
-        var pendingStyle = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var currentStyle = screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Suggestion }));
+        var pendingStyle = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
 
         var withTitles = BuildChips(withTitle: true);
         var totalWidth = withTitles.Sum(c => c.Width) + 2 * (withTitles.Count - 1);
@@ -291,7 +291,7 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
     private static void RenderOptionContinuation(Screen screen, Rect frame, Theme theme, string text, bool focused)
     {
         var style = focused
-            ? screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion })
+            ? screen.Styles.GetOrAdd(TuiTypography.Strong(new TextStyle { Foreground = theme.Suggestion }))
             : 0;
         screen.WriteText(frame.Y, frame.X, new string(' ', 5), 0, frame.Right);
         screen.WriteText(frame.Y, frame.X + 5, text, style, frame.Right);
@@ -299,7 +299,7 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
 
     /// <summary>提示行渲染 — dim 整行（折行续行同 1 列缩进）。</summary>
     private static void RenderHintLine(Screen screen, Rect frame, string text) =>
-        screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(new TextStyle { Dim = true }), frame.Right);
+        screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true })), frame.Right);
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
 }

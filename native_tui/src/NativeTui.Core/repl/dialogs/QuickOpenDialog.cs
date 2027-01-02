@@ -262,7 +262,7 @@ public sealed class QuickOpenDialog : IScrollItem
         var right = frame.Right - pad;
         if (_query.Length == 0)
         {
-            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var dim = screen.Styles.GetOrAdd(TuiTypography.Hint(new TextStyle { Dim = true }));
             screen.WriteText(frame.Y, left, $" {Figures.Pointer} {QueryPlaceholder}", dim, right);
             return;
         }
@@ -278,7 +278,7 @@ public sealed class QuickOpenDialog : IScrollItem
         if (_results.Count == 0)
         {
             var pad = TuiSpacing.DialogPaddingX;
-            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
             var hint = _query.Length == 0 ? EmptyQueryListHint : NoResultsText;
             screen.WriteText(row, frame.X + pad, $" {hint}", dim, frame.Right - pad);
             return row + 1;
@@ -330,7 +330,7 @@ public sealed class QuickOpenDialog : IScrollItem
     private void RenderOverflowRow(Screen screen, Rect frame)
     {
         var pad = TuiSpacing.DialogPaddingX;
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
         screen.WriteText(frame.Y, frame.X + pad, $" … 及 {HiddenCount} 项", dim, frame.Right - pad);
     }
 

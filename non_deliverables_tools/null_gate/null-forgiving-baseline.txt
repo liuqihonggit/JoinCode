@@ -146,7 +146,7 @@
 3 native_tui/tests/NativeTui.Tests/repl/MessageCursorTests.cs
 4 native_tui/tests/NativeTui.Tests/repl/ModelPickerEffortTests.cs
 12 native_tui/tests/NativeTui.Tests/repl/MouseParserTests.cs
-15 native_tui/tests/NativeTui.Tests/repl/MouseWiringTests.cs
+14 native_tui/tests/NativeTui.Tests/repl/MouseWiringTests.cs
 2 native_tui/tests/NativeTui.Tests/repl/ReplShellDialogWiringExportTests.cs
 6 native_tui/tests/NativeTui.Tests/repl/ReplShellDialogWiringGlobalSearchTests.cs
 1 native_tui/tests/NativeTui.Tests/repl/ReplShellDialogWiringQuickOpenTests.cs

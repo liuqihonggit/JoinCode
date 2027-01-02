@@ -56,11 +56,14 @@ public sealed class TranscriptStylingTests
 
         TranscriptRenderer.Render(screen, Theme.Dark, data);
 
-        // 行 0 是 ESC 提示，内容行从 row 1 起
-        Assert.Equal(Theme.Dark.UserMessageBackground, BackgroundAt(screen, 1, 0));
-        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 2, 0));
-        // 满行铺底（右缘也要有色 — 否则卡片是"半张")
-        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 2, 39));
+        // 行 0 是 ESC 提示，内容行从 row 1 起；TASK422 — 40 列窄屏退化 gutter=1，两侧 gutter 不着色
+        var gutter = TuiSpacing.EffectivePageGutterX(screen.Cols);
+        Assert.Equal(Color.Default, BackgroundAt(screen, 1, 0));
+        Assert.Equal(Theme.Dark.UserMessageBackground, BackgroundAt(screen, 1, gutter));
+        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 2, gutter));
+        // 满行铺底（右缘也要有色 — 否则卡片是"半张"）；右缘 gutter 同样不着色
+        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 2, screen.Cols - gutter - 1));
+        Assert.Equal(Color.Default, BackgroundAt(screen, 2, screen.Cols - 1));
     }
 
     [Fact]
@@ -111,8 +114,10 @@ public sealed class TranscriptStylingTests
 
         TranscriptRenderer.Render(screen, Theme.Dark, data);
 
-        Assert.Equal(Theme.Dark.DiffAdded, BackgroundAt(screen, 1, 0));
-        Assert.Equal(Theme.Dark.DiffRemoved, BackgroundAt(screen, 2, 0));
+        // TASK422 — 30 列 gutter=1，卡片底色从内区左缘铺起
+        var gutter = TuiSpacing.EffectivePageGutterX(screen.Cols);
+        Assert.Equal(Theme.Dark.DiffAdded, BackgroundAt(screen, 1, gutter));
+        Assert.Equal(Theme.Dark.DiffRemoved, BackgroundAt(screen, 2, gutter));
     }
 
     [Fact]

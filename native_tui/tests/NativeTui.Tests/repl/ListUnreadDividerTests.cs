@@ -98,7 +98,9 @@ public sealed class ListUnreadDividerTests
     [Fact]
     public void Render_CountGrowsWithNewMessages()
     {
-        using var screen = new Screen(cols: 40, rows: 12);
+        // TASK422：消息区需容纳 m1/divider/m2/m3 及 3 处 BlockGap（内容高 2+1+2+2+3=10）避免内容增长
+        // 触发位置跟随重新钉底清掉未读分界；chrome=7（footer1+间隔2+输入3+消息间隔1）→ rows=20 消息区 13 ≥ 10。
+        using var screen = new Screen(cols: 40, rows: 20);
         var view = new ReplView();
         view.Messages.Add(new UserMessageItem("m1"));
         view.Messages.ScrollBy(-1);

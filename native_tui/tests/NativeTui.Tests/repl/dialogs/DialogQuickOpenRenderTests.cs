@@ -20,12 +20,13 @@ public sealed class DialogQuickOpenRenderTests
 
         // 行序：margin0 / 边框1 / 标题2 / 查询3 / 空4 / 结果5-7 / 空8 / footer9
         Assert.Equal(new string('─', 40), RowText.Of(screen, 1, 0, 40));
-        Assert.Equal(" 快速打开", RowText.Of(screen, 2, 0, 40).TrimEnd());
-        Assert.Equal(" ❯ 输入以搜索文件…", RowText.Of(screen, 3, 0, 40).TrimEnd());
-        Assert.Equal("❯ README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
-        Assert.Equal("  src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
-        Assert.Equal("  docs/adr/0137.md", RowText.Of(screen, 7, 0, 40).TrimEnd());
-        Assert.Equal(" ↑↓ 导航 · enter 打开 · esc 关闭", RowText.Of(screen, 9, 0, 40).TrimEnd());
+        // TASK422 pad=1：标题/查询行/列表行/footer 整体内缩 1 列（首列留空），边框仍铺满。
+        Assert.Equal("  快速打开", RowText.Of(screen, 2, 0, 40).TrimEnd());
+        Assert.Equal("  ❯ 输入以搜索文件…", RowText.Of(screen, 3, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("   src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
+        Assert.Equal("   docs/adr/0137.md", RowText.Of(screen, 7, 0, 40).TrimEnd());
+        Assert.Equal("  ↑↓ 导航 · enter 打开 · esc 关闭", RowText.Of(screen, 9, 0, 40).TrimEnd());
     }
 
     /// <summary>焦点行高亮 — ❯ 与路径 suggestion 色 + 整行 SelectionBg 背景；非焦点行默认样式（对齐 RenderModelListRow 分色）。</summary>
@@ -38,10 +39,11 @@ public sealed class DialogQuickOpenRenderTests
         dialog.Render(screen, new Rect(0, 0, 40, 10), Theme.Dark);
 
         var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
-        Assert.Equal(suggestion, screen[5, 0].StyleId);
-        Assert.Equal(suggestion, screen[5, 2].StyleId);
-        Assert.Equal(0, screen[6, 0].StyleId);
-        Assert.Equal(0, screen[6, 2].StyleId);
+        // TASK422 pad=1：❯/名称列位整体 +1（col1 = ❯，col3 = 名称）。
+        Assert.Equal(suggestion, screen[5, 1].StyleId);
+        Assert.Equal(suggestion, screen[5, 3].StyleId);
+        Assert.Equal(0, screen[6, 1].StyleId);
+        Assert.Equal(0, screen[6, 3].StyleId);
     }
 
     /// <summary>导航后渲染 — 高亮跟随焦点行（❯ 下移到第二行）。</summary>
@@ -54,8 +56,8 @@ public sealed class DialogQuickOpenRenderTests
         dialog.TryHandleKey(KeyPress.Named(KeyKind.DownArrow));
         dialog.Render(screen, new Rect(0, 0, 40, 10), Theme.Dark);
 
-        Assert.Equal("  README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
-        Assert.Equal("❯ src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
+        Assert.Equal("   README.md", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ src/Program.cs", RowText.Of(screen, 6, 0, 40).TrimEnd());
     }
 
     /// <summary>空查询行 — 显示已输入查询文本（截断后的原文）。</summary>
@@ -68,8 +70,8 @@ public sealed class DialogQuickOpenRenderTests
         dialog.TryHandleKey(KeyPress.Char("a"));
         dialog.Render(screen, new Rect(0, 0, 40, 10), Theme.Dark);
 
-        Assert.Equal(" ❯ a", RowText.Of(screen, 3, 0, 40).TrimEnd());
-        Assert.Equal("❯ src/App.cs", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("  ❯ a", RowText.Of(screen, 3, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ src/App.cs", RowText.Of(screen, 5, 0, 40).TrimEnd());
     }
 
     /// <summary>空清单 — 列表区 1 行 dim 提示 "输入以搜索…"（基准空查询分支）。</summary>
@@ -82,9 +84,9 @@ public sealed class DialogQuickOpenRenderTests
         Assert.Equal(8, dialog.MeasureHeight(40));
         dialog.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
 
-        Assert.Equal(" 输入以搜索…", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("  输入以搜索…", RowText.Of(screen, 5, 0, 40).TrimEnd());
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(dim, screen[5, 1].StyleId);
+        Assert.Equal(dim, screen[5, 2].StyleId);
     }
 
     /// <summary>无匹配 — 列表区 1 行 dim 提示 "无匹配文件"（基准非空查询分支）。</summary>
@@ -97,7 +99,7 @@ public sealed class DialogQuickOpenRenderTests
         dialog.TryHandleKey(KeyPress.Char("z"));
         dialog.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
 
-        Assert.Equal(" 无匹配文件", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("  无匹配文件", RowText.Of(screen, 5, 0, 40).TrimEnd());
     }
 
     /// <summary>结果超出可见 — 溢出行 " … 及 N 项" dim + 可见 8 行 + MeasureHeight 含溢出行。</summary>
@@ -112,12 +114,12 @@ public sealed class DialogQuickOpenRenderTests
         dialog.Render(screen, new Rect(0, 0, 40, 16), Theme.Dark);
 
         // 行序：margin0 / 边框1 / 标题2 / 查询3 / 空4 / 结果5-12（可见 8）/ 溢出13 / 空14 / footer15
-        Assert.Equal("❯ f01.txt", RowText.Of(screen, 5, 0, 40).TrimEnd());
-        Assert.Equal("  f08.txt", RowText.Of(screen, 12, 0, 40).TrimEnd());
-        Assert.Equal(" … 及 4 项", RowText.Of(screen, 13, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ f01.txt", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal("   f08.txt", RowText.Of(screen, 12, 0, 40).TrimEnd());
+        Assert.Equal("  … 及 4 项", RowText.Of(screen, 13, 0, 40).TrimEnd());
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(dim, screen[13, 1].StyleId);
-        Assert.Equal(" ↑↓ 导航 · enter 打开 · esc 关闭", RowText.Of(screen, 15, 0, 40).TrimEnd());
+        Assert.Equal(dim, screen[13, 2].StyleId);
+        Assert.Equal("  ↑↓ 导航 · enter 打开 · esc 关闭", RowText.Of(screen, 15, 0, 40).TrimEnd());
     }
 
     /// <summary>长路径 — 显示宽截断尾缀 …（可用宽 = 帧宽 - 5，RuneWidth 计量）。</summary>
@@ -130,9 +132,9 @@ public sealed class DialogQuickOpenRenderTests
 
         dialog.Render(screen, new Rect(0, 0, 30, 10), Theme.Dark);
 
-        // 可用宽 = 30 - 5 = 25 → 截到 24 列 + "…"（ASCII 路径 24 字符）
-        var expected = string.Concat(longPath.AsSpan(0, 24), "…");
-        Assert.Equal(expected, RowText.Of(screen, 5, 2, 25));
+        // TASK422 pad=1：可用宽 = 30 - 2*1 - 5 = 23 → 截到 22 列 + "…"（ASCII 路径 22 字符），名称起于 col3。
+        var expected = string.Concat(longPath.AsSpan(0, 22), "…");
+        Assert.Equal(expected, RowText.Of(screen, 5, 3, 23));
     }
 
     /// <summary>中文路径 — 宽字符正确写入（CJK 2 列，不越界不截断可用范围内）。</summary>
@@ -144,7 +146,7 @@ public sealed class DialogQuickOpenRenderTests
 
         dialog.Render(screen, new Rect(0, 0, 40, 10), Theme.Dark);
 
-        Assert.Equal("❯ src/服务/配置.json", RowText.Of(screen, 5, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ src/服务/配置.json", RowText.Of(screen, 5, 0, 40).TrimEnd());
     }
 
     /// <summary>关闭后 — 零高度零渲染（宿主消费 IsClosed 移除项前的瞬时防御态）。</summary>

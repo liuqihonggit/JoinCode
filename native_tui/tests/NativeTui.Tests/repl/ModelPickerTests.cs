@@ -152,8 +152,9 @@ public sealed class ModelPickerTests
         Assert.Equal(border, screen[1, 0].StyleId);
 
         var title = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Foreground = Theme.Dark.Permission });
-        Assert.StartsWith(" 选择模型", RowText.Of(screen, 2, 0, 40));
-        Assert.Equal(title, screen[2, 1].StyleId);
+        // TASK422 pad=1：标题内缩 1 列，标题字符起于 col2。
+        Assert.StartsWith("  选择模型", RowText.Of(screen, 2, 0, 40));
+        Assert.Equal(title, screen[2, 2].StyleId);
     }
 
     /// <summary>渲染副标题 — 1 缩进 dim。</summary>
@@ -165,9 +166,9 @@ public sealed class ModelPickerTests
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
         var text = RowText.Of(screen, 3, 0, 60);
-        Assert.StartsWith(" 切换模型", text);
+        Assert.StartsWith("  切换模型", text);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(dim, screen[3, 1].StyleId);
+        Assert.Equal(dim, screen[3, 2].StyleId);
     }
 
     /// <summary>渲染列表行 — 焦点行 ❯ suggestion + 序号 dim + 名称；当前行尾 ✓ success；非焦点行空格指示。</summary>
@@ -178,20 +179,20 @@ public sealed class ModelPickerTests
         var coordinator = BeginCoordinator();
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
-        // row5 = 首项（非焦点）：空格指示 + "1. " + 名称
+        // row5 = 首项（非焦点）：空格指示 + "1. " + 名称（TASK422 pad=1 整体内缩 1 列）
         var first = RowText.Of(screen, 5, 0, 60);
-        Assert.StartsWith("  1. GPT X", first);
+        Assert.StartsWith("   1. GPT X", first);
 
         // row7 = 当前+焦点项：❯ + "2. " + 名称 + ✓
         var focused = RowText.Of(screen, 7, 0, 60);
-        Assert.StartsWith("❯ 2. GPT Mini ✓", focused);
+        Assert.StartsWith(" ❯ 2. GPT Mini ✓", focused);
         var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
-        Assert.Equal(suggestion, screen[7, 0].StyleId);
+        Assert.Equal(suggestion, screen[7, 1].StyleId);
         var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success, Background = Theme.Dark.SelectionBg });
-        Assert.Equal(success, screen[7, "❯ 2. GPT Mini ".Length].StyleId);
+        Assert.Equal(success, screen[7, " ❯ 2. GPT Mini ".Length].StyleId);
 
         // row9 = 第三项（非焦点、无 ✓）
-        Assert.StartsWith("  3. GPT Nano", RowText.Of(screen, 9, 0, 60));
+        Assert.StartsWith("   3. GPT Nano", RowText.Of(screen, 9, 0, 60));
     }
 
     /// <summary>渲染描述行 — 名称行下一行缩进 dim。</summary>
@@ -202,9 +203,9 @@ public sealed class ModelPickerTests
         var coordinator = BeginCoordinator();
         new ModelPickerDialog(coordinator).Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
-        Assert.StartsWith("     快速响应", RowText.Of(screen, 8, 0, 60));
+        Assert.StartsWith("      快速响应", RowText.Of(screen, 8, 0, 60));
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(dim, screen[8, 5].StyleId);
+        Assert.Equal(dim, screen[8, 6].StyleId);
     }
 
     /// <summary>渲染溢出行 — 超出 10 条可见折叠 "还有 N 条…"。</summary>
@@ -221,7 +222,7 @@ public sealed class ModelPickerTests
 
         // 13 项无描述：margin1 + 边框1 + 标题1 + 副标题1 + 空行1 + 可见10行 → 溢出行在 row15
         var overflow = RowText.Of(screen, 15, 0, 60);
-        Assert.StartsWith(" 还有 3 条…", overflow);
+        Assert.StartsWith("  还有 3 条…", overflow);
     }
 
     /// <summary>渲染快捷键行 — 尾行 "Enter 确认 · Esc 退出" dim。</summary>
@@ -234,7 +235,7 @@ public sealed class ModelPickerTests
         dialog.Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
         var hintRow = dialog.MeasureHeight(60) - 1;
-        Assert.StartsWith(" Enter 确认 · Esc 退出", RowText.Of(screen, hintRow, 0, 60));
+        Assert.StartsWith("  Enter 确认 · Esc 退出", RowText.Of(screen, hintRow, 0, 60));
     }
 
     /// <summary>MeasureHeight — 3 项带描述 = margin1 + 边框1 + 标题1 + 副标题1 + 空行1 + 3×2 + 空行1 + 快捷键1 = 13。</summary>

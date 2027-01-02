@@ -28,7 +28,14 @@ public sealed class PromptInputBox
     private static bool ModeLabelEnabled => TuiParams.GetInt("PromptInputBox.ModeLabel") == 1;
 
     /// <summary>圆角样式档左右合计占用列数（round 档各 1 列；plain 档 0）。</summary>
-    private static int SideColumns => TuiDisplayFlags.InputBorderStyle == InputBorderStyle.Round ? 2 : 0;
+    private static int RoundSideColumns => TuiDisplayFlags.InputBorderStyle == InputBorderStyle.Round ? 2 : 0;
+
+    /// <summary>输入框单侧内部留白列数（TASK422：圆角档边框侧列 1 + Spacing.InputPaddingX；plain 档仅 InputPaddingX）。
+    /// PromptCol/TextCol/RightBound 与折行宽统一扣此值；置 0（InputPaddingX=0）且 plain 档时回到旧贴边列位。</summary>
+    public static int ContentPaddingX => TuiSpacing.InputPaddingX + (TuiDisplayFlags.InputBorderStyle == InputBorderStyle.Round ? 1 : 0);
+
+    /// <summary>输入框左右合计占用列数（TASK422：2*ContentPaddingX — 折行宽 = cols - PromptWidth - 此值）。</summary>
+    private static int SideColumns => 2 * ContentPaddingX;
 
     /// <summary>
     /// 渲染到指定帧区域：row 0 顶部分隔线，row 1 起提示符 + 文本 + 光标（+ ghost 幽灵后缀），末行底部分隔线。
@@ -337,10 +344,10 @@ public sealed class PromptInputBox
     /// <summary>输入框布局列位（plain/round 两档统一由 <see cref="For"/> 计算，plain 档与旧列位逐字节一致）。</summary>
     private readonly record struct InputLayout(int Pad, int PromptCol, int TextCol, int ContinuationCol, int RightBound, int ContentCols, int FrameY, int FrameHeight, bool Round)
     {
-        /// <summary>由 frame 与圆角档计算列位：pad 为左/内缩列数（plain 0，round 1）。</summary>
+        /// <summary>由 frame 与圆角档计算列位：pad 为左/内缩列数（TASK422：圆角档 1 + Spacing.InputPaddingX；plain 档仅 InputPaddingX）。</summary>
         public static InputLayout For(Rect frame, bool round)
         {
-            var pad = round ? 1 : 0;
+            var pad = (round ? 1 : 0) + TuiSpacing.InputPaddingX;
             return new InputLayout(
                 pad,
                 frame.X + pad,

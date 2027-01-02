@@ -569,3 +569,39 @@ params:
     type: int
     default: 1
     description: "鼠标悬停用户消息行背景高亮（TASK418，UserMessageBackgroundHover 接线）：1 = 悬停变色，0 = 关闭。"
+  - key: Spacing.PageGutterX
+    type: int
+    default: 2
+    description: "主对话列左右留白列数（TASK422 留白/呼吸感专项）：消息/输入框/补全/面板/页脚共用同一主列栅格；0 = 旧全出血布局；窄屏（<60 列）自动退为至多 1 列、<24 列归零。"
+  - key: Spacing.BlockGap
+    type: int
+    default: 1
+    description: "消息项之间额外空行数（TASK422）：1 = 每两项之间多留 1 行呼吸间距，0 = 旧紧贴节奏。"
+  - key: Spacing.BannerBottomGap
+    type: int
+    default: 1
+    description: "启动 banner 底部留白行数（TASK422）：1 = 字标/信息列下方空 1 行再进入对话内容，0 = 旧高度。"
+  - key: Spacing.InputPaddingX
+    type: int
+    default: 1
+    description: "输入框内部左右 padding 列数（TASK422）：提示符/文本距输入框左右缘的留白（圆角档另加边框侧列 1）。"
+  - key: Spacing.InputGapY
+    type: int
+    default: 1
+    description: "输入框上下各新增的留白行数（TASK422）：上方叠加在既有 1 行间隔之上，下方插在输入框与补全列表/页脚之间；0 = 旧紧贴布局。"
+  - key: Spacing.SuggestionPaddingX
+    type: int
+    default: 1
+    description: "补全列表 SuggestionBox 内部左右 padding 列数（TASK422）：图标/名称/描述距列表左右缘的留白。"
+  - key: Spacing.SuggestionPaddingY
+    type: int
+    default: 1
+    description: "补全列表 SuggestionBox 上下 padding 行数（TASK422）：首行之上与末行（或溢出提示）之下各留空行。"
+  - key: Spacing.DialogPaddingX
+    type: int
+    default: 1
+    description: "选择器/对话框（QuickOpen/SessionPicker/GlobalSearch/ModelPicker/HelpPanel）内部左右额外 padding 列数（TASK422）。"
+  - key: Spacing.MarkdownBlockGap
+    type: int
+    default: 1
+    description: "Markdown 顶层块间空行数（TASK422）：默认 1 与既有空 1 行一致，0 = 块间不空行。"

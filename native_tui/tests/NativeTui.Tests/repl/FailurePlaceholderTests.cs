@@ -15,9 +15,9 @@ public sealed class FailurePlaceholderTests
     private const string LegacyPlaceholder = "输入消息，Enter 发送 · / 命令 · ? 快捷键";
     private const string FailureLabel = "上次请求失败";
 
-    /// <summary>输入文本行行号（footer 1 + 输入 3：顶线 Rows-4、文本 Rows-3、底线 Rows-2，
-    /// 与 HitTestWiringTests inputFrame.Y = Rows − 1 − 3 同口径，文本行 = frame.Y + 1）。</summary>
-    private const int InputTextRow = Rows - 3;
+    /// <summary>输入文本行行号（footer 1 + 输入框下方留白 InputGapY 1 + 输入 3：顶线 Rows-5、文本 Rows-4、底线 Rows-3；
+    /// TASK422 起输入框与页脚之间多 1 行呼吸间距，文本行 = frame.Y + 1）。</summary>
+    private const int InputTextRow = Rows - 4;
 
     private static ReplView EmptyReplView() => new() { Input = "" };
 

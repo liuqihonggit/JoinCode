@@ -226,9 +226,10 @@ public sealed class SessionPickerDialog : IScrollItem
     {
         if (_filtered.Count == 0)
         {
+            var pad = TuiSpacing.DialogPaddingX;
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
             var text = _items.Count == 0 ? " 无可恢复的会话" : NoMatchText;
-            screen.WriteText(row, frame.X, text, dim, frame.Right);
+            screen.WriteText(row, frame.X + pad, text, dim, frame.Right - pad);
             return row + 1;
         }
 
@@ -248,7 +249,10 @@ public sealed class SessionPickerDialog : IScrollItem
     /// TASK418：焦点行整行 SelectionBg 背景；标题/元数据命中字符叠加 Bold（各段独立子序列位置）。</summary>
     private void RenderItemRow(Screen screen, Rect frame, Theme theme, SessionPickerItem item, bool focused)
     {
-        var title = TruncateToDisplayWidth(item.Preview, Math.Max(1, frame.Width - 5));
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = frame.X + pad;
+        var right = frame.Right - pad;
+        var title = TruncateToDisplayWidth(item.Preview, Math.Max(1, frame.Width - 2 * pad - 5));
         var titlePositions = FuzzyMatcher.MatchPositions(_query, item.Preview);
         var bgOn = MessageRenderer.FocusRowBackgroundEnabled;
         if (focused)
@@ -262,39 +266,43 @@ public sealed class SessionPickerDialog : IScrollItem
                 MessageRenderer.FillPickerRowBackground(screen, frame, theme);
             }
 
-            screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
-            screen.WriteText(frame.Y, frame.X + 1, " ", suggestion, frame.Right);
-            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, title, titlePositions, suggestionStyle, frame.Right);
+            screen[frame.Y, left] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
+            screen.WriteText(frame.Y, left + 1, " ", suggestion, right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, title, titlePositions, suggestionStyle, right);
         }
         else
         {
-            screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, title, titlePositions, new TextStyle(), frame.Right);
+            screen.WriteText(frame.Y, left, "  ", 0, right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, left + 2, title, titlePositions, new TextStyle(), right);
         }
 
         var dimStyle = new TextStyle { Dim = true };
         var dim = screen.Styles.GetOrAdd(dimStyle);
         var idPrefix = item.SessionId.Length <= 8 ? item.SessionId : item.SessionId[..8];
         var prefix = $"[{idPrefix}] ";
-        var metadata = TruncateToDisplayWidth(item.Metadata, Math.Max(1, frame.Width - 7 - prefix.Length));
+        var metadata = TruncateToDisplayWidth(item.Metadata, Math.Max(1, frame.Width - 2 * pad - 7 - prefix.Length));
         var metaPositions = FuzzyMatcher.MatchPositions(_query, item.Metadata);
         var metadataRow = frame with { Y = frame.Y + 1, Height = 1 };
-        screen.WriteText(frame.Y + 1, frame.X + 4, prefix, dim, frame.Right);
-        MessageRenderer.WritePickerMatchSegments(screen, metadataRow, frame.X + 4 + prefix.Length, metadata, metaPositions, dimStyle, frame.Right);
+        screen.WriteText(frame.Y + 1, left + 4, prefix, dim, right);
+        MessageRenderer.WritePickerMatchSegments(screen, metadataRow, left + 4 + prefix.Length, metadata, metaPositions, dimStyle, right);
     }
 
-    /// <summary>查询行渲染 — 空查询 dim 占位，有查询 " ❯ {query}"（对齐 QuickOpenDialog）。</summary>
+    /// <summary>查询行渲染 — 空查询 dim 占位，有查询 " ❯ {query}"（对齐 QuickOpenDialog）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderQueryRow(Screen screen, Rect frame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = frame.X + pad;
+        var right = frame.Right - pad;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         if (_query.Length == 0)
         {
-            screen.WriteText(frame.Y, frame.X, $" {Figures.Pointer} {QueryPlaceholder}", dim, frame.Right);
+            screen.WriteText(frame.Y, left, $" {Figures.Pointer} {QueryPlaceholder}", dim, right);
             return;
         }
 
-        var text = TruncateToDisplayWidth(_query, Math.Max(1, frame.Width - 4));
-        screen.WriteText(frame.Y, frame.X, $" {Figures.Pointer} {text}", 0, frame.Right);
+        var text = TruncateToDisplayWidth(_query, Math.Max(1, frame.Width - 2 * pad - 4));
+        screen.WriteText(frame.Y, left, $" {Figures.Pointer} {text}", 0, right);
     }
 
     /// <summary>追加查询文本（字符或粘贴块）并重过滤。</summary>
@@ -347,11 +355,13 @@ public sealed class SessionPickerDialog : IScrollItem
     /// 对齐基准 LogSelector L428-434：标题、分支、tag、PR 都在匹配范围内。</summary>
     private static string SearchKeyOf(SessionPickerItem item) => $"{item.SessionId} {item.Preview} {item.Metadata}";
 
-    /// <summary>溢出行渲染 — 1 缩进 dim " … 及 N 项"。</summary>
+    /// <summary>溢出行渲染 — 1 缩进 dim " … 及 N 项"。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderOverflowRow(Screen screen, Rect frame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" … 及 {HiddenCount} 项", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + pad, $" … 及 {HiddenCount} 项", dim, frame.Right - pad);
     }
 
     /// <summary>显示宽截断 — 超宽时截到 maxWidth-1 显示列 + 尾缀 "…"。</summary>

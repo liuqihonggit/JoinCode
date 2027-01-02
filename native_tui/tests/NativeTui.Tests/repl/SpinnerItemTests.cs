@@ -219,16 +219,17 @@ public sealed class SpinnerItemTests
         var view = new ReplView { Footer = new FooterState { Busy = true } };
         view.Messages.Add(new UserMessageItem("hi"));
         view.Messages.Add(Item());
-        using var screen = new Screen(40, 8);
+        using var screen = new Screen(40, 12);
         view.Render(screen, Theme.Dark);
-        // rows=8：footer 1 行 + 输入 3 行（顶线/文本/底线）+ 间隔 1 行 → 消息区 0..2（高 3）
-        // 内容高 4（user 2 + spinner 2）> 视口 3，sticky → scrollTop=1：user 正文滚至行 0，spinner 占行 1-2
-        Assert.Equal(new Rune('h'), screen[0, 2].Value);
-        Assert.Equal(new Rune('·'), screen[2, 0].Value);
-        Assert.Equal("· Working… ", RowText.Of(screen, 2, 0, 11));
-        // 输入区行 4-6（顶线/❯/底线），footer 行 7
-        Assert.Equal(new Rune('─'), screen[4, 0].Value);
-        Assert.Equal(new Rune('❯'), screen[5, 0].Value);
-        Assert.Equal(new Rune('─'), screen[6, 0].Value);
+        // TASK422（cols=40 → 主列留白 1 列，内区列 1..39 宽 38）：rows=12，footer 1（行11）+ 间隔 1（行10）+
+        // 输入 3（行7-9）+ 消息间隔 1（行5）+ 上方留白 1（行4）→ chrome=7，消息区行 0..4（高 5）。
+        // 内容高 5（user 2 + BlockGap 1 + spinner 2）恰满视口：user 正文行 1（❯ 前缀 2 列后）、spinner 行 4。
+        Assert.Equal(new Rune('h'), screen[1, 3].Value);
+        Assert.Equal(new Rune('·'), screen[4, 1].Value);
+        Assert.Equal("· Working… ", RowText.Of(screen, 4, 1, 11));
+        // 输入区行 7-9（顶线/❯/底线，内区列 1 起），行 10 间隔，footer 行 11
+        Assert.Equal(new Rune('─'), screen[7, 1].Value);
+        Assert.Equal(new Rune('❯'), screen[8, 1 + PromptInputBox.ContentPaddingX].Value);
+        Assert.Equal(new Rune('─'), screen[9, 1].Value);
     }
 }

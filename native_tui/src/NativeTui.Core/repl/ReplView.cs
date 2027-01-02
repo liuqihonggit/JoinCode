@@ -153,9 +153,9 @@ public sealed class ReplView
         ? WorkspaceRenderer.MainWidthFor(cols)
         : ConversationColumnLayout.Resolve(cols, hasWorkspacePane: false).Width;
 
-    /// <summary>主对话当前主列左偏移（TASK419 限宽居中时为居中列左缘；分栏/未触发为 0，与 <see cref="MainWidth"/> 同一解析口径）。</summary>
+    /// <summary>主对话当前主列左偏移（TASK419 限宽居中时为居中列左缘；分栏时为分栏主列内 TASK422 留白 gutter，与 <see cref="MainWidth"/> 同一解析口径）。</summary>
     public int MainXOffset(int cols) => WorkspaceSplitVisible(cols)
-        ? 0
+        ? TuiSpacing.EffectivePageGutterX(WorkspaceRenderer.MainWidthFor(cols))
         : ConversationColumnLayout.Resolve(cols, hasWorkspacePane: false).XOffset;
 
     /// <summary>全局 verbose 开关（transcript 模式 — 渲染前经 IVerboseAware 投影给展开态 item）。</summary>
@@ -264,33 +264,53 @@ public sealed class ReplView
     /// </summary>
     public int MeasureContentHeight(int cols)
     {
+        SyncMessageSpacing();
         var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
-        return Messages.MeasureContentHeight(width) + 1 + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), width);
+        return Messages.MeasureContentHeight(width) + ChromeHeight(width, _footer.MeasureHeight(DisplayFooter(), width));
     }
 
-    /// <summary>inline 模式尾部动态区行数（间隔 1 + 输入区（软折行视觉行随宽度增长）+ 排队面板 + 建议区 + 操作条 + 帮助面板 + footer 高度）— 退出清理用。</summary>
+    /// <summary>inline 模式尾部动态区行数（间隔 1 + 输入区（软折行视觉行随宽度增长）+ TASK422 间距 + 排队面板 + 建议区 + 操作条 + 帮助面板 + footer 高度）— 退出清理用。</summary>
     public int TailHeightOf(int cols)
     {
         var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
-        return 1 + InputHeightOf(width) + QueueHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), width);
+        return ChromeHeight(width, _footer.MeasureHeight(DisplayFooter(), width));
+    }
+
+    /// <summary>TASK422 — 同步消息区间距 token（Spacing.BlockGap → ScrollBox.ItemGap；渲染与高度测量同源）。</summary>
+    private void SyncMessageSpacing() => Messages.ItemGap = TuiSpacing.BlockGap;
+
+    /// <summary>TASK422 — 主屏 chrome 区总高度（自底向上：footer + 操作条 + 建议区/输入框/排队/后台/帮助 + 间距 token）。
+    /// 与 <see cref="RenderChrome"/> 的布局链同源（TailHeightOf / MeasureContentHeight / 光标位共用）。</summary>
+    private int ChromeHeight(int width, int footerHeight)
+    {
+        var gap = TuiSpacing.InputGapY;
+        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
+        return footerHeight + ActionsHeight
+            + (suggestionHeight > 0 ? gap + suggestionHeight + gap : gap)
+            + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + HelpHeight
+            + 1 + gap;
     }
 
     /// <summary>
     /// 输入光标内容坐标（inline 模式帧尾光标位）— 视觉行投影（DSG044 L3）：行 = 输入区顶线下方第
     /// 光标视觉行（软折行后段行号正确）；列 = 视觉行首列 + 视觉行内显示宽度（首视觉行带前缀偏移，
     /// 续视觉行顶格 — 钳制行宽）；单行零折行与既有公式逐字节一致。
+    /// TASK422：行位扣输入框上下留白（InputGapY）与建议区前后留白；列位叠加输入框内部左右 padding。
     /// </summary>
     public CursorPos InputCursorPos(int contentRows, int cols, int cursorCol)
     {
         var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
         var footerHeight = _footer.MeasureHeight(DisplayFooter(), width);
-        // TASK418 — round 输入框档左右各占 1 列：折行内容宽与光标列位同步扣除/偏移（plain 档与旧口径一致）。
-        var round = TuiDisplayFlags.InputBorderStyle == InputBorderStyle.Round;
-        var sideCols = round ? 2 : 0;
-        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth - sideCols));
+        var gap = TuiSpacing.InputGapY;
+        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
+        var inputHeight = InputHeightOf(width);
+        var inputY = contentRows - footerHeight - ActionsHeight - (suggestionHeight > 0 ? suggestionHeight + gap : 0) - gap - inputHeight;
+        // TASK418/TASK422 — 输入框内部左右 padding（plain = InputPaddingX，round 另加边框侧列 1）：折行宽与光标列位同步扣除/偏移。
+        var pad = PromptInputBox.ContentPaddingX;
+        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth - 2 * pad));
         var (cursorVisual, displayCol) = PromptInputBox.LocateVisualCursor(Input, visualLines, cursorCol);
-        var row = contentRows - footerHeight - ActionsHeight - SuggestionHeight - InputHeightOf(width) + 1 + cursorVisual;
-        var col = (cursorVisual == 0 ? PromptInputBox.PromptWidth + displayCol : displayCol) + (round ? 1 : 0);
+        var row = inputY + 1 + cursorVisual;
+        var col = (cursorVisual == 0 ? PromptInputBox.PromptWidth + displayCol : displayCol) + pad;
         return new CursorPos(Math.Min(width, col), row);
     }
 
@@ -345,6 +365,7 @@ public sealed class ReplView
         // TASK419 — 超宽终端主列限宽居中（工作区分栏时由分栏宽度决定，不再二次居中）；
         // 消息区与下方 chrome 共用同一份主列矩形（XOffset, Width），保证画面与命中坐标一致。
         var column = ConversationColumnLayout.Resolve(screen.Cols, WorkspaceSplitVisible(screen.Cols));
+        SyncMessageSpacing();
         var chromeHeight = RenderChrome(screen, theme, compact, column);
         var messagesHeight = Math.Max(0, screen.Rows - chromeHeight);
         var messagesFrame = new Rect(column.XOffset, 0, column.Width, messagesHeight);
@@ -428,52 +449,64 @@ public sealed class ReplView
         var actionsHeight = ActionsHeight;
         var effectiveFooter = compact ? Footer : DisplayFooter();
         var footerHeight = compact ? 1 : _footer.MeasureHeight(effectiveFooter, column.Width);
-        var suggestionHeight = SuggestionHeight;
+        var suggestionHeight = Suggestions?.Count > 0 ? SuggestionHeight : 0;
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
-        // footer/操作条沿用既有 paddingX=2（相对主列左缘内缩 2 列）；建议区/输入框/排队/后台面板/帮助面板
-        // 与消息列同宽，一并收敛到主列矩形 — 旧布局（column.Centered=false）下 XOffset=0、Width=Cols，逐字节等价。
-        var footerFrame = new Rect(column.XOffset + 2, screen.Rows - footerHeight, Math.Max(0, column.Width - 4), footerHeight);
+        var helpHeight = HelpHeight;
+        var gap = TuiSpacing.InputGapY;
+        // TASK422 — 页脚相对主列左缘内缩：主列已含左右留白 gutter 时补足到屏幕左缘 2 列（gutter=2 时与旧全出血页脚同位）。
+        var inset = TuiSpacing.FooterInsetFromColumn;
+        var footerFrame = new Rect(column.XOffset + inset, screen.Rows - footerHeight, Math.Max(0, column.Width - 2 * inset), footerHeight);
         _footer.Render(screen, footerFrame, theme, effectiveFooter);
+        var cursor = footerFrame.Y;
 
         if (actionsHeight > 0 && MessageActions is { } actions)
         {
-            var actionsFrame = new Rect(column.XOffset + 2, screen.Rows - footerHeight - actionsHeight, Math.Max(0, column.Width - 4), actionsHeight);
+            var actionsFrame = new Rect(column.XOffset + inset, cursor - actionsHeight, Math.Max(0, column.Width - 2 * inset), actionsHeight);
             _actionsBar.Render(screen, actionsFrame, theme, actions);
+            cursor -= actionsHeight;
         }
 
-        if (suggestionHeight > 0 && Suggestions is { Count: > 0 })
+        if (suggestionHeight > 0 && Suggestions is { Count: > 0 } suggestions)
         {
-            var suggestionFrame = new Rect(column.XOffset, screen.Rows - footerHeight - actionsHeight - suggestionHeight, column.Width, suggestionHeight);
-            _suggestionBox.Render(screen, suggestionFrame, theme, Suggestions, SuggestionIndex, SuggestionNameColumnWidth, SuggestionArgumentMode);
+            cursor -= gap;
+            var suggestionFrame = new Rect(column.XOffset, cursor - suggestionHeight, column.Width, suggestionHeight);
+            _suggestionBox.Render(screen, suggestionFrame, theme, suggestions, SuggestionIndex, SuggestionNameColumnWidth, SuggestionArgumentMode);
+            cursor -= suggestionHeight;
         }
 
-        // S7 接线 — 输入区高度多行化（HeightFor(逻辑行数)：单行 3 与既有布局一致，多行随行数增长）
+        // TASK422 — 输入框与下方元素（补全列表/操作条/页脚）之间留 InputGapY 行呼吸间距。
+        cursor -= gap;
         var inputHeight = InputHeightOf(column.Width);
-        var inputFrame = new Rect(column.XOffset, screen.Rows - footerHeight - actionsHeight - suggestionHeight - inputHeight, column.Width, inputHeight);
+        var inputFrame = new Rect(column.XOffset, cursor - inputHeight, column.Width, inputHeight);
         _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder, permissionMode: Footer.Mode);
+        cursor -= inputHeight;
 
         if (queueHeight > 0)
         {
-            RenderQueuePanel(screen, new Rect(column.XOffset, inputFrame.Y - queueHeight, column.Width, queueHeight), theme);
+            RenderQueuePanel(screen, new Rect(column.XOffset, cursor - queueHeight, column.Width, queueHeight), theme);
+            cursor -= queueHeight;
         }
 
         // 后台任务面板在排队面板之上（排队输入紧贴输入框 — 现有语义零变化；常驻任务是环境状态居一层之上）
         if (backgroundHeight > 0)
         {
-            var panelFrame = new Rect(column.XOffset, inputFrame.Y - queueHeight - backgroundHeight, column.Width, backgroundHeight);
+            var panelFrame = new Rect(column.XOffset, cursor - backgroundHeight, column.Width, backgroundHeight);
             BackgroundTasks.Render(screen, panelFrame, theme);
             // TASK066 C2 接线 — 面板命中标注（面板级整块 + 行级逐行；Render 后调用 —
             // 行偏移公式与面板渲染一致（frame.Y + i，行高恒 1）；空面板零渲染不标注）
             BackgroundTasks.RegisterHitTargets(HitTests, panelFrame);
+            cursor -= backgroundHeight;
         }
 
-        if (HelpOpen && !FocusMode)
+        if (helpHeight > 0)
         {
-            _helpPanel.Render(screen, new Rect(column.XOffset, inputFrame.Y - queueHeight - backgroundHeight - HelpHeight, column.Width, HelpHeight), theme);
+            _helpPanel.Render(screen, new Rect(column.XOffset, cursor - helpHeight, column.Width, helpHeight), theme);
+            cursor -= helpHeight;
         }
 
-        return footerHeight + actionsHeight + suggestionHeight + queueHeight + backgroundHeight + HelpHeight + 1 + inputHeight;
+        // 消息区与 chrome 之间的留白 = 既有 1 行间隔 + TASK422 InputGapY 行呼吸间距（chrome 顶 = cursor）。
+        return screen.Rows - cursor + 1 + gap;
     }
 
     /// <summary>消息区命中标注（TASK066 C2 接线 — 渲染循环消费 IScrollItem.HitTestId）：

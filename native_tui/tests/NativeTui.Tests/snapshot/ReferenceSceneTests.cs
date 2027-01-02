@@ -12,19 +12,35 @@ public sealed class ReferenceSceneTests : IDisposable
 {
     private readonly string? _previousMargin = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
     private readonly string? _previousIcons = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS");
+    private readonly string? _previousGutter = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SPACING_PAGEGUTTERX");
+    private readonly string? _previousBlockGap = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BLOCKGAP");
+    private readonly string? _previousBannerGap = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BANNERBOTTOMGAP");
+    private readonly string? _previousInputPad = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTPADDINGX");
+    private readonly string? _previousInputGap = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTGAPY");
 
     /// <summary>场景是固定 80×24 的整帧；关闭 banner 上留白，使整帧行数与内容布局不随留白开关变化（留白由 banner 测试守）。
-    /// TASK418：既有 approved 快照守旧布局 — 显式关闭信息列图标（默认开）。</summary>
+    /// TASK418：既有 approved 快照守旧布局 — 显式关闭信息列图标（默认开）。
+    /// TASK422：既有 approved 快照守旧全出血布局 — 显式把主列留白/项间留白/banner 底留白/输入框内边距与上下留白置 0（留白由 422 测试守）。</summary>
     public ReferenceSceneTests()
     {
         Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
         Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", "0");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_PAGEGUTTERX", "0");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BLOCKGAP", "0");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BANNERBOTTOMGAP", "0");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTPADDINGX", "0");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTGAPY", "0");
     }
 
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
         Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", _previousIcons);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_PAGEGUTTERX", _previousGutter);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BLOCKGAP", _previousBlockGap);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_BANNERBOTTOMGAP", _previousBannerGap);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTPADDINGX", _previousInputPad);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_SPACING_INPUTGAPY", _previousInputGap);
     }
 
     [Fact]

@@ -44,9 +44,10 @@ public sealed class SessionPickerItemRowTests
         dialog.Render(screen, new Rect(0, 0, 60, 20), Theme.Dark);
 
         // 列表自第 5 行起；焦点项主行带 ❯，副行 4 空格缩进 dim「[ID前8位] 元数据」
+        // TASK422 pad=1：主行整体内缩 1 列，❯ 不再贴首列，改用 Contains 锚定。
         var title = RowText.Of(screen, 5, 0, 60);
         Assert.Contains("fix login redirect", title);
-        Assert.StartsWith("❯", title);
+        Assert.Contains("❯", title);
         Assert.DoesNotContain("条消息", title);
 
         var metadata = RowText.Of(screen, 6, 0, 60);

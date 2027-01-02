@@ -3,10 +3,12 @@ namespace NativeTui.Core.Repl;
 /// <summary>
 /// transcript 全屏渲染器（S6 收敛）— 消费 <see cref="TranscriptScreenData"/> 渲染整屏模态：
 /// 行窗口 [ScrollOffset, ScrollOffset+ViewportHeight) 自屏顶逐行写入（超宽由 WriteText
-/// rightBound 裁剪），屏底 1 行 transcript footer（paddingX=2 对齐 FooterBar 组装先例）：
+/// rightBound 裁剪），屏底 1 行 transcript footer（起始列 max(gutter,2) 对齐 FooterBar 锚点）：
 /// 搜索栏打开 = `/` + 查询 + 右对齐 `N/M` 徽章（TranscriptSearchBar 形态）；
 /// 查询激活（栏关）= 标题+提示 · n/N 跳转 + 右对齐徽章；
 /// 默认 = dim 标题+提示（TranscriptModeFooter 汉化文案）。
+/// TASK422 留白：整屏内容收敛到主列左右留白 g = <see cref="TuiSpacing.EffectivePageGutterX(int)"/>
+/// 内区（卡片底色/选区铺底只铺 g..Cols-g，两侧 gutter 不着色）；g=0 时逐字节回退旧全出血布局。
 /// 纯静态渲染 — 状态唯一来源是 TranscriptController（经 ReplShell 每帧投影）。
 /// <para>
 /// TASK175 版式修复 — 此前整屏清一色默认前景，工具结果、CoT、错误块与正文挤成一片"白纸"。
@@ -24,8 +26,11 @@ public static class TranscriptRenderer
     /// <summary>footer 行行数（视口行数扣减依据 — 屏底恒 1 行）。</summary>
     public const int FooterRows = 1;
 
-    /// <summary>footer 内容左起列（paddingX=2 — 对齐 FooterBar 组装层 frame.X=2 先例）。</summary>
+    /// <summary>footer 内容左起列锚点（paddingX=2 — 对齐 FooterBar 组装层 frame.X=2 先例；gutter 内缩不小于此值）。</summary>
     private const int FooterPaddingX = 2;
+
+    /// <summary>当前帧生效的主列左右留白列数（窄屏退化由 <see cref="TuiSpacing.EffectivePageGutterX(int)"/> 负责；0 = 旧全出血布局，逐字节等价）。</summary>
+    private static int GutterOf(Screen screen) => TuiSpacing.EffectivePageGutterX(screen.Cols);
 
     /// <summary>渲染整屏 transcript（首行提示 → 行窗口 → footer 行；屏高 ≥ 2）。</summary>
     public static void Render(Screen screen, Theme theme, TranscriptScreenData data)
@@ -35,22 +40,27 @@ public static class TranscriptRenderer
         RenderFooter(screen, theme, data);
     }
 
-    /// <summary>首行红色提示 — 告知用户可 ESC 或 ↑ 退出（右对齐补一条 dim 浏览提示，避免只看到红色警告）。</summary>
+    /// <summary>首行红色提示 — 告知用户可 ESC 或 ↑ 退出（右对齐补一条 dim 浏览提示，避免只看到红色警告）；
+    /// 文案起点与右缘均收敛到主列留白内区（TASK422）。</summary>
     private static void RenderHeader(Screen screen, Theme theme)
     {
+        var gutter = GutterOf(screen);
+        var rightBound = screen.Cols - gutter;
         var errorStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Error });
-        var col = screen.WriteText(0, 0, "按 ESC 退出", errorStyle, screen.Cols);
+        var col = screen.WriteText(0, gutter, "按 ESC 退出", errorStyle, rightBound);
         var hint = $"{Figures.MiddotSeparator}全文转录{Figures.MiddotSeparator}/ 搜索";
-        var hintCol = screen.Cols - RuneWidth.OfText(hint);
+        var hintCol = rightBound - RuneWidth.OfText(hint);
         if (hintCol > col + 1)
         {
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Foreground = theme.Subtle });
-            screen.WriteText(0, hintCol, hint, dim, screen.Cols);
+            screen.WriteText(0, hintCol, hint, dim, rightBound);
         }
     }
 
     /// <summary>帧尾光标位（inline 模式 — ReplShell frameEnd 消费）：
-    /// 搜索栏打开 = 查询文本尾（可感知插入点）；否则屏底行首（浏览态无编辑光标）。</summary>
+    /// 搜索栏打开 = 查询文本尾（可感知插入点）；否则屏底行首（浏览态无编辑光标）。
+    /// 列位对齐 footer 起始列 max(gutter, FooterPaddingX)；<see cref="TuiSpacing.EffectivePageGutterX(int)"/>
+    /// 上限为 PageGutterX=2，故 max(gutter,2) 恒等于 FooterPaddingX=2，光标公式无需终端列数即可与 footer 对齐。</summary>
     public static CursorPos CursorPos(TranscriptScreenData data, int screenRows)
     {
         if (data.Footer.SearchQuery is { } query)
@@ -66,6 +76,8 @@ public static class TranscriptRenderer
     private static void RenderLines(Screen screen, Theme theme, TranscriptScreenData data)
     {
         var matchesByLine = GroupMatchesByLine(data.Matches);
+        var gutter = GutterOf(screen);
+        var rightBound = screen.Cols - gutter;
         for (var viewRow = 0; viewRow < data.ViewportHeight && viewRow + 1 < screen.Rows - FooterRows; viewRow++)
         {
             var lineIndex = data.ScrollOffset + viewRow;
@@ -82,7 +94,9 @@ public static class TranscriptRenderer
                 data.Lines[lineIndex],
                 data.KindAt(lineIndex),
                 matchesByLine.GetValueOrDefault(lineIndex),
-                data.Selection);
+                data.Selection,
+                gutter,
+                rightBound);
         }
     }
 
@@ -96,12 +110,14 @@ public static class TranscriptRenderer
         string text,
         TranscriptLineKind kind,
         List<TranscriptMatch>? matches,
-        TranscriptSelection? selection)
+        TranscriptSelection? selection,
+        int gutter,
+        int rightBound)
     {
         var style = StyleFor(theme, kind);
         if (style.Background != Color.Default)
         {
-            FillRow(screen, row, style.Background);
+            FillRow(screen, row, style.Background, gutter, rightBound);
         }
 
         var lineSelected = selection?.IsLineSelected(lineIndex) == true;
@@ -110,26 +126,27 @@ public static class TranscriptRenderer
         {
             if (lineSelected)
             {
-                FillSelectionRow(screen, row);
+                FillSelectionRow(screen, row, gutter, rightBound);
             }
             return;
         }
 
-        WriteWithMatches(screen, row, text, style, matches, lineSelected, charSelection);
+        WriteWithMatches(screen, row, text, style, matches, lineSelected, charSelection, gutter, rightBound);
     }
 
-    /// <summary>满行铺底（与主屏 RenderUser 灰底、diff 红绿条同构的"卡片"底板）。</summary>
-    private static void FillRow(Screen screen, int row, Color background)
+    /// <summary>满行铺底（与主屏 RenderUser 灰底、diff 红绿条同构的"卡片"底板）；
+    /// 底色只铺主列留白内区，两侧 gutter 不着色，形成左右呼吸（TASK422）。</summary>
+    private static void FillRow(Screen screen, int row, Color background, int gutter, int rightBound)
     {
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
-        screen.WriteText(row, 0, new string(' ', screen.Cols), fill, screen.Cols);
+        screen.WriteText(row, gutter, new string(' ', rightBound - gutter), fill, rightBound);
     }
 
-    /// <summary>整行选区铺底（反色整行 — 不依赖主题色，深浅色终端都可读）。</summary>
-    private static void FillSelectionRow(Screen screen, int row)
+    /// <summary>整行选区铺底（反色整行 — 不依赖主题色，深浅色终端都可读）；同样限制在留白内区。</summary>
+    private static void FillSelectionRow(Screen screen, int row, int gutter, int rightBound)
     {
         var fill = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        screen.WriteText(row, 0, new string(' ', screen.Cols), fill, screen.Cols);
+        screen.WriteText(row, gutter, new string(' ', rightBound - gutter), fill, rightBound);
     }
 
     /// <summary>行种类 → 文本样式（底色 + 前景 + 弱化）。工具结果与每轮注入共用展开块底色，
@@ -165,21 +182,23 @@ public static class TranscriptRenderer
         TextStyle style,
         List<TranscriptMatch>? matches,
         bool lineSelected,
-        (int Start, int EndExclusive)? charSelection)
+        (int Start, int EndExclusive)? charSelection,
+        int gutter,
+        int rightBound)
     {
         var baseId = screen.Styles.GetOrAdd(lineSelected ? style with { Inverse = true } : style);
         var charStart = charSelection?.Start ?? -1;
         var charEnd = charSelection?.EndExclusive ?? -1;
         if (matches is not { Count: > 0 } && charStart < 0)
         {
-            screen.WriteText(row, 0, text, baseId, screen.Cols);
+            screen.WriteText(row, gutter, text, baseId, rightBound);
             return;
         }
 
         var highlightId = screen.Styles.GetOrAdd(style with { Inverse = true, Bold = true });
         var selectionId = screen.Styles.GetOrAdd(style with { Inverse = true });
         var cursor = 0;
-        var col = 0;
+        var col = gutter;
 
         // 收集所有需要切段的位置：搜索命中段（搜索反色粗体优先）+ 字符选区段（仅反色）。
         var ranges = new List<(int Start, int Length, int StyleId)>();
@@ -225,16 +244,16 @@ public static class TranscriptRenderer
             }
             if (start > cursor)
             {
-                col = screen.WriteText(row, col, text.AsSpan(cursor, start - cursor), baseId, screen.Cols);
+                col = screen.WriteText(row, col, text.AsSpan(cursor, start - cursor), baseId, rightBound);
             }
             var length = range.Length - (start - range.Start);
-            col = screen.WriteText(row, col, text.AsSpan(start, length), range.StyleId, screen.Cols);
+            col = screen.WriteText(row, col, text.AsSpan(start, length), range.StyleId, rightBound);
             cursor = start + length;
         }
 
         if (cursor < text.Length)
         {
-            screen.WriteText(row, col, text.AsSpan(cursor), baseId, screen.Cols);
+            screen.WriteText(row, col, text.AsSpan(cursor), baseId, rightBound);
         }
     }
 
@@ -266,16 +285,19 @@ public static class TranscriptRenderer
         return grouped;
     }
 
-    /// <summary>footer 行渲染（屏底 1 行）— 搜索栏 / 查询激活带徽章 / 默认标题+提示 三形态。</summary>
+    /// <summary>footer 行渲染（屏底 1 行）— 搜索栏 / 查询激活带徽章 / 默认标题+提示 三形态；
+    /// 起始列取 max(gutter, FooterPaddingX)，右缘锚点沿用既有 FooterPaddingX（TASK422）。</summary>
     private static void RenderFooter(Screen screen, Theme theme, TranscriptScreenData data)
     {
         var row = screen.Rows - FooterRows;
+        var gutter = GutterOf(screen);
+        var startCol = Math.Max(gutter, FooterPaddingX);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var right = screen.Cols - FooterPaddingX;
         if (data.Footer.SearchQuery is { } query)
         {
             // 搜索栏形态：`/` dim 前缀 + 查询默认色（编辑焦点可感知）+ 右对齐徽章
-            var col = screen.WriteText(row, FooterPaddingX, "/", dim, right);
+            var col = screen.WriteText(row, startCol, "/", dim, right);
             if (query.Length > 0)
             {
                 screen.WriteText(row, col, query, 0, right);
@@ -288,7 +310,7 @@ public static class TranscriptRenderer
         if (data.Footer.SearchActive)
         {
             // 查询提交态（栏关 — n/N 继续工作）：标题+提示 追加 n/N 导航提示 + 右对齐徽章
-            var col = screen.WriteText(row, FooterPaddingX, data.Footer.FullText, dim, right);
+            var col = screen.WriteText(row, startCol, data.Footer.FullText, dim, right);
             screen.WriteText(row, col, $"{Figures.MiddotSeparator}n/N 跳转", dim, right);
             RenderBadge(screen, row, right, data.Footer, dim);
             return;
@@ -299,7 +321,7 @@ public static class TranscriptRenderer
             // 选择模式：左标签（选区类型/选择模式）；有操作状态时优先展示状态（窄终端也不被提示挤掉），
             // 再追加可截断的键位提示。
             var accent = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
-            var col = screen.WriteText(row, FooterPaddingX, data.Footer.SelectLabel, accent, right);
+            var col = screen.WriteText(row, startCol, data.Footer.SelectLabel, accent, right);
             if (data.Footer.Status is { Length: > 0 } status)
             {
                 col = screen.WriteText(row, col, $"{Figures.MiddotSeparator}{status}", accent, right);
@@ -313,7 +335,7 @@ public static class TranscriptRenderer
             return;
         }
 
-        screen.WriteText(row, FooterPaddingX, data.Footer.FullText, dim, right);
+        screen.WriteText(row, startCol, data.Footer.FullText, dim, right);
     }
 
     /// <summary>搜索徽章右对齐（`N/M` — 无匹配 0/M 不渲染，对齐基准徽章只在有匹配时出现）。</summary>

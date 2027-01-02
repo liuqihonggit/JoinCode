@@ -9,8 +9,8 @@ namespace NativeTui.Tests.Repl;
 /// </summary>
 public sealed class ExportDialogTests
 {
-    /// <summary>footer 快捷键提示期望串（RenderModelShortcuts 1 缩进拼接形态）。</summary>
-    private const string ExpectedShortcuts = " ↑↓ 选择 · 1/2 直选 · enter 确认 · esc 取消";
+    /// <summary>footer 快捷键提示期望串（RenderModelShortcuts 1 缩进拼接形态；TASK422 pad=1 整体内缩 1 列）。</summary>
+    private const string ExpectedShortcuts = "  ↑↓ 选择 · 1/2 直选 · enter 确认 · esc 取消";
 
     /// <summary>渲染到 40×9 屏（对话框满高）并返回屏幕。</summary>
     private static Screen RenderToScreen(ExportDialog dialog)
@@ -155,8 +155,9 @@ public sealed class ExportDialogTests
         using var screen = RenderToScreen(new ExportDialog());
 
         Assert.Equal(new string('─', 60), RowText.Of(screen, 1, 0, 60));
-        Assert.Equal(" 导出对话", RowText.Of(screen, 2, 0, 60).TrimEnd());
-        Assert.Equal(" 选择导出方式：", RowText.Of(screen, 3, 0, 60).TrimEnd());
+        // TASK422 pad=1：标题/副标题经 RenderModelTitle/RenderModelSubtitle 整体内缩 1 列；选项行走 PermissionOption 不变。
+        Assert.Equal("  导出对话", RowText.Of(screen, 2, 0, 60).TrimEnd());
+        Assert.Equal("  选择导出方式：", RowText.Of(screen, 3, 0, 60).TrimEnd());
         Assert.Equal(string.Empty, RowText.Of(screen, 4, 0, 60).TrimEnd());
         Assert.Equal("❯ 1. 复制到剪贴板", RowText.Of(screen, 5, 0, 60).TrimEnd());
         Assert.Equal("  2. 保存为 Markdown 文件", RowText.Of(screen, 6, 0, 60).TrimEnd());

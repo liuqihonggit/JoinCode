@@ -34,14 +34,15 @@ public sealed class WideCharRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "你好", cursorCol: 2);
 
-        // "你"占 PromptWidth..+1（Wide+SpacerTail），"好"占 +2..+3，光标在 +4（反色块）
-        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, PromptInputBox.PromptWidth].Width);
-        Assert.Equal(CellWidth.SpacerTail, screen[FrameY + 1, PromptInputBox.PromptWidth + 1].Width);
-        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, PromptInputBox.PromptWidth + 2].Width);
-        Assert.Equal(CellWidth.SpacerTail, screen[FrameY + 1, PromptInputBox.PromptWidth + 3].Width);
+        // "你"占 PromptWidth..+1（Wide+SpacerTail），"好"占 +2..+3，光标在 +4（反色块）；TASK422：列位叠加输入框左 padding
+        var textCol = PromptInputBox.ContentPaddingX + PromptInputBox.PromptWidth;
+        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, textCol].Width);
+        Assert.Equal(CellWidth.SpacerTail, screen[FrameY + 1, textCol + 1].Width);
+        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, textCol + 2].Width);
+        Assert.Equal(CellWidth.SpacerTail, screen[FrameY + 1, textCol + 3].Width);
         // 光标反色块在 +4（原实现错画在 +2 — 落在"好"字符上）
         var inverseStyle = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverseStyle, screen[FrameY + 1, PromptInputBox.PromptWidth + 4].StyleId);
+        Assert.Equal(inverseStyle, screen[FrameY + 1, textCol + 4].StyleId);
     }
 
     /// <summary>ghost 起点 — 中文文本后 ghost 渲染不重叠（起点 = PromptWidth + 显示宽度）。</summary>
@@ -53,8 +54,9 @@ public sealed class WideCharRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "你好", cursorCol: 2, ghostSuffix: "x");
 
-        // ghost 'x' 应在列 PromptWidth+4（宽度换算后），而非 char 数的 +2（会撞"好"）
-        Assert.Equal(new Rune('x'), screen[FrameY + 1, PromptInputBox.PromptWidth + 4].Value);
-        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, PromptInputBox.PromptWidth + 2].Width);
+        // ghost 'x' 应在列 左padding+PromptWidth+4（宽度换算后），而非 char 数的 +2（会撞"好"）
+        var textCol = PromptInputBox.ContentPaddingX + PromptInputBox.PromptWidth;
+        Assert.Equal(new Rune('x'), screen[FrameY + 1, textCol + 4].Value);
+        Assert.Equal(CellWidth.Wide, screen[FrameY + 1, textCol + 2].Width);
     }
 }

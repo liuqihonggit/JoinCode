@@ -93,17 +93,23 @@ public sealed class SwarmGroupItemTests
             shell.SeedContent();
             shell.RenderAndFlush();
 
-            // 内容行号 = banner 实际高度（含随开关变化的上留白），不写死行数
-            var bannerOffset = new BannerItem("1.0.0", "m", "b", "/tmp").MeasureHeight(100);
+            // TASK422 — BlockGap=1 项间留白叠加 BannerBottomGap/InputGapY，消息行位相对旧节奏整体下移，
+            // 不再按 banner 高度推算固定行号；从渲染结算帧取蜂群组框，按组内行位
+            // （margin 0 / 组头 1 / n1 2 / n2 3）定位点击行，与命中表注册矩形同源。
+            var groupFrame = shell.View.Messages.LastRenderedFrames
+                .Single(frame => ReferenceEquals(frame.Item, group)).Frame;
+            var headerRow = groupFrame.Y + 1;
+            var nodeRow = groupFrame.Y + 3;
+
             shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty,
-                Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 5, bannerOffset + 3, false, false, false)));
+                Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 5, nodeRow, false, false, false)));
             Assert.Equal("n2", group.ExpandedNodeId);
             Assert.Equal(7, group.MeasureHeight(100));
 
             // 关闭开关后点击组头不再折叠
             Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", "1");
             shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty,
-                Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 5, bannerOffset, false, false, false)));
+                Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 5, headerRow, false, false, false)));
             Assert.True(group.IsExpanded);
         }
         finally

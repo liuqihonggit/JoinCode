@@ -140,9 +140,12 @@ public sealed class ReplShellResizeTests
             "跨尺寸必须 FullReset，不然旧帧残影留在 scrollback");
         var screen = shell.FrontBuffer!;
         Assert.Equal(120, screen.Cols);
+        // TASK422：主列左右留白后输入框边框绘制在主列内区（cols - 2*gutter），两侧 gutter 列留空。
+        var gutter = TuiSpacing.EffectivePageGutterX(screen.Cols);
+        var innerWidth = screen.Cols - 2 * gutter;
         Assert.True(Enumerable.Range(0, screen.Rows).Any(row =>
-            RowText.Of(screen, row, 0, screen.Cols) == new string('─', screen.Cols)),
-            "输入框边框必须按当前帧 cols 满宽绘制");
+            RowText.Of(screen, row, gutter, innerWidth) == new string('─', innerWidth)),
+            "输入框边框必须按当前帧主列宽绘制");
     }
 
     /// <summary>视口模式 — cols/rows 均取自尺寸源，任一变化触发重建。</summary>

@@ -123,18 +123,20 @@ public sealed class PromptInputBoxTests
     [Fact]
     public void Render_TopAndBottomFullWidthRules()
     {
-        using var screen = new Screen(cols: 12, rows: 3);
+        using var screen = new Screen(cols: 14, rows: 3);
         var box = new PromptInputBox();
-        box.Render(screen, new Rect(0, 0, 12, 3), Theme.Dark, text: "hi", cursorCol: 2);
+        box.Render(screen, new Rect(0, 0, 14, 3), Theme.Dark, text: "hi", cursorCol: 2);
         var border = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.PromptBorder });
-        // 顶边与底边均为全宽纯 ─（render-border borderLeft/Right=false 时角字符为空串）
-        Assert.Equal("────────────", RowText.Of(screen, 0, 0, 12));
-        Assert.Equal("────────────", RowText.Of(screen, 2, 0, 12));
+        var pad = PromptInputBox.ContentPaddingX;
+        // 顶/底分隔线始终占满整框宽度（TASK422 内部左右 padding 只内缩文本列，不切边框线）
+        var rule = new string('─', 14);
+        Assert.Equal(rule, RowText.Of(screen, 0, 0, 14));
+        Assert.Equal(rule, RowText.Of(screen, 2, 0, 14));
         Assert.Equal(border, screen[0, 0].StyleId);
-        Assert.Equal(border, screen[2, 11].StyleId);
+        Assert.Equal(border, screen[2, 13].StyleId);
         // 中间行 ❯ hi（❯ 默认色，非 busy 不 dim）
-        Assert.Equal(0, screen[1, 0].StyleId);
-        Assert.Equal($"{Figures.Pointer} hi", RowText.Of(screen, 1, 0, 4).TrimEnd());
+        Assert.Equal(0, screen[1, pad].StyleId);
+        Assert.Equal($"{Figures.Pointer} hi", RowText.Of(screen, 1, pad, 4).TrimEnd());
     }
 
     [Fact]
@@ -144,9 +146,10 @@ public sealed class PromptInputBoxTests
         var box = new PromptInputBox();
         box.Render(screen, new Rect(0, 0, 12, 3), Theme.Dark, text: "hi", cursorCol: 2);
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        // 光标在文本 offset 2（"hi" 之后）→ 屏幕列 = 前缀 2 + 2 = 4，反色空格块
-        Assert.Equal(new Rune(' '), screen[1, 4].Value);
-        Assert.Equal(inverse, screen[1, 4].StyleId);
+        // 光标在文本 offset 2（"hi" 之后）→ 屏幕列 = 左 padding + 前缀 2 + 2，反色空格块
+        var col = PromptInputBox.ContentPaddingX + 4;
+        Assert.Equal(new Rune(' '), screen[1, col].Value);
+        Assert.Equal(inverse, screen[1, col].StyleId);
     }
 
     [Fact]
@@ -156,9 +159,10 @@ public sealed class PromptInputBoxTests
         var box = new PromptInputBox();
         box.Render(screen, new Rect(0, 0, 12, 3), Theme.Dark, text: "hi", cursorCol: 1);
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        // 光标在 'h' 与 'i' 之间 → 'i'（屏幕列 3）反色
-        Assert.Equal(new Rune('i'), screen[1, 3].Value);
-        Assert.Equal(inverse, screen[1, 3].StyleId);
+        // 光标在 'h' 与 'i' 之间 → 'i'（屏幕列 padding + 3）反色
+        var col = PromptInputBox.ContentPaddingX + 3;
+        Assert.Equal(new Rune('i'), screen[1, col].Value);
+        Assert.Equal(inverse, screen[1, col].StyleId);
     }
 
     [Fact]
@@ -168,8 +172,9 @@ public sealed class PromptInputBoxTests
         var box = new PromptInputBox();
         box.Render(screen, new Rect(0, 0, 12, 3), Theme.Dark, text: "", cursorCol: 0, busy: true);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        Assert.Equal(new Rune(Figures.Pointer[0]), screen[1, 0].Value);
-        Assert.Equal(dim, screen[1, 0].StyleId);
+        var col = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune(Figures.Pointer[0]), screen[1, col].Value);
+        Assert.Equal(dim, screen[1, col].StyleId);
     }
 
     [Fact]
@@ -180,14 +185,15 @@ public sealed class PromptInputBoxTests
         box.Render(screen, new Rect(0, 0, 20, 3), Theme.Dark, text: "run /comp", cursorCol: 9, ghostSuffix: "act");
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        // ghost "act" 自文本末尾列（2 前缀 + 9 文本 = 列 11）起；光标也在列 11 → 首字符 'a' 反色（基准光标覆盖 ghost 起点）
-        Assert.Equal("act", RowText.Of(screen, 1, 11, 3));
-        Assert.Equal(inverse, screen[1, 11].StyleId);
+        // ghost "act" 自文本末尾列（padding + 前缀 2 + 9 文本）起；光标也在该列 → 首字符 'a' 反色（基准光标覆盖 ghost 起点）
+        var ghostCol = PromptInputBox.ContentPaddingX + 11;
+        Assert.Equal("act", RowText.Of(screen, 1, ghostCol, 3));
+        Assert.Equal(inverse, screen[1, ghostCol].StyleId);
         // 后续 ghost 字符 dim 渲染
-        Assert.Equal(dim, screen[1, 12].StyleId);
-        Assert.Equal(dim, screen[1, 13].StyleId);
+        Assert.Equal(dim, screen[1, ghostCol + 1].StyleId);
+        Assert.Equal(dim, screen[1, ghostCol + 2].StyleId);
         // 正文保持默认样式
-        Assert.Equal(0, screen[1, 2].StyleId);
+        Assert.Equal(0, screen[1, PromptInputBox.ContentPaddingX + 2].StyleId);
     }
 
     [Fact]
@@ -195,9 +201,10 @@ public sealed class PromptInputBoxTests
     {
         using var screen = new Screen(cols: 8, rows: 3);
         var box = new PromptInputBox();
-        // 文本 "hi"（占列 2-3），ghost "xyz" 从列 4 起，frame 右界 8 → 只渲染 "xyz" 完整放下前 4 列
+        // 文本 "hi" 之后 ghost "xyz" 起于 padding + 4，frame 右侧 padding 列留空 → 只放下 "xy"
         box.Render(screen, new Rect(0, 0, 8, 3), Theme.Dark, text: "hi", cursorCol: 2, ghostSuffix: "xyzw");
-        Assert.Equal("xyzw", RowText.Of(screen, 1, 4, 4));
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal("xy", RowText.Of(screen, 1, pad + 4, 8 - pad - (pad + 4)));
     }
 
     [Fact]
@@ -206,8 +213,8 @@ public sealed class PromptInputBoxTests
         using var screen = new Screen(cols: 12, rows: 3);
         var box = new PromptInputBox();
         box.Render(screen, new Rect(0, 0, 12, 3), Theme.Dark, text: "hi", cursorCol: 2, ghostSuffix: "");
-        // 空 ghost：光标列（4）之外无渲染（列 5 为空白）
-        Assert.Equal(Cell.Blank, screen[1, 5]);
+        // 空 ghost：光标列（padding + 4）之外无渲染（下一列空白）
+        Assert.Equal(Cell.Blank, screen[1, PromptInputBox.ContentPaddingX + 5]);
     }
 }
 

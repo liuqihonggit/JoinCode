@@ -277,24 +277,30 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     }
 
     /// <summary>查询行 — ❯ 前缀 + 查询回显 + Searching 时行尾 dim spinner 帧字符
-    ///（AnimTimeMs 帧拍相位 — 复用 SpinnerMath 帧序列与全局 50ms 时钟同相位）。</summary>
+    ///（AnimTimeMs 帧拍相位 — 复用 SpinnerMath 帧序列与全局 50ms 时钟同相位）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderQueryRow(Screen screen, Rect rowFrame)
     {
-        screen.WriteText(rowFrame.Y, rowFrame.X, QueryPrompt, 0, rowFrame.Right);
-        var col = screen.WriteText(rowFrame.Y, rowFrame.X + QueryPrompt.Length, Query, 0, rowFrame.Right);
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = rowFrame.X + pad;
+        var right = rowFrame.Right - pad;
+        screen.WriteText(rowFrame.Y, left, QueryPrompt, 0, right);
+        var col = screen.WriteText(rowFrame.Y, left + QueryPrompt.Length, Query, 0, right);
         if (Searching)
         {
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
             var frame = SpinnerMath.SpinnerFrames[SpinnerMath.FrameOf(AnimTimeMs) % SpinnerMath.SpinnerFrames.Length];
-            screen.WriteText(rowFrame.Y, col + 1, frame, dim, rowFrame.Right);
+            screen.WriteText(rowFrame.Y, col + 1, frame, dim, right);
         }
     }
 
-    /// <summary>状态行 — 1 空格缩进 dim（空结果时占据结果区首行）。</summary>
+    /// <summary>状态行 — 1 空格缩进 dim（空结果时占据结果区首行）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderStatusRow(Screen screen, Rect rowFrame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(rowFrame.Y, rowFrame.X, $" {StatusText}", dim, rowFrame.Right);
+        screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" {StatusText}", dim, rowFrame.Right - pad);
     }
 
     /// <summary>结果行 — 选中 = ❯ + suggestion 高亮；非选中 = 2 空格指示 + 默认样式；
@@ -302,6 +308,9 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     /// TASK418：选中行整行 SelectionBg 背景；行文本子串命中区间叠加 Bold。</summary>
     private void RenderResultRow(Screen screen, Rect rowFrame, Theme theme, SearchMatch match, bool isSelected)
     {
+        var pad = TuiSpacing.DialogPaddingX;
+        var left = rowFrame.X + pad;
+        var right = rowFrame.Right - pad;
         var plainDim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var bgDim = screen.Styles.GetOrAdd(MessageRenderer.PickerRowStyle(theme, new TextStyle { Dim = true }));
         var dim = isSelected && MessageRenderer.FocusRowBackgroundEnabled ? bgDim : plainDim;
@@ -314,11 +323,11 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
             MessageRenderer.FillPickerRowBackground(screen, rowFrame, theme);
         }
 
-        screen.WriteText(rowFrame.Y, rowFrame.X, isSelected ? $"{Figures.Pointer} " : "  ", isSelected ? selection : plainDim, rowFrame.Right);
-        var col = screen.WriteText(rowFrame.Y, rowFrame.X + 2, $"{match.File}:{match.Line}", dim, rowFrame.Right);
-        col = screen.WriteText(rowFrame.Y, col, " ", dim, rowFrame.Right);
+        screen.WriteText(rowFrame.Y, left, isSelected ? $"{Figures.Pointer} " : "  ", isSelected ? selection : plainDim, right);
+        var col = screen.WriteText(rowFrame.Y, left + 2, $"{match.File}:{match.Line}", dim, right);
+        col = screen.WriteText(rowFrame.Y, col, " ", dim, right);
         var textPositions = SubstringPositions(Query, match.Text);
-        MessageRenderer.WritePickerMatchSegments(screen, rowFrame, col, match.Text, textPositions, isSelected ? selectionStyle : new TextStyle(), rowFrame.Right);
+        MessageRenderer.WritePickerMatchSegments(screen, rowFrame, col, match.Text, textPositions, isSelected ? selectionStyle : new TextStyle(), right);
     }
 
     /// <summary>TASK418 — 查询子串在文本中的命中字符索引（ordinal 大小写敏感；空查询 / 无命中返回空）。</summary>
@@ -350,19 +359,23 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         return positions;
     }
 
-    /// <summary>溢出行 — 1 空格缩进 dim "… 还有 N 条"（Truncated 时尾缀 "+"，基准 truncated matches 语义）。</summary>
+    /// <summary>溢出行 — 1 空格缩进 dim "… 还有 N 条"（Truncated 时尾缀 "+"，基准 truncated matches 语义）。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderOverflowRow(Screen screen, Rect rowFrame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var suffix = Truncated ? "+" : string.Empty;
-        screen.WriteText(rowFrame.Y, rowFrame.X, $" … 还有 {HiddenCount} 条{suffix}", dim, rowFrame.Right);
+        screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" … 还有 {HiddenCount} 条{suffix}", dim, rowFrame.Right - pad);
     }
 
-    /// <summary>footer 行 — 1 空格缩进 dim 键位说明。</summary>
+    /// <summary>footer 行 — 1 空格缩进 dim 键位说明。
+    /// TASK422：整体内缩 <see cref="TuiSpacing.DialogPaddingX"/> 列，右界同步收窄；pad=0 逐字节回退旧布局。</summary>
     private void RenderFooterRow(Screen screen, Rect rowFrame)
     {
+        var pad = TuiSpacing.DialogPaddingX;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(rowFrame.Y, rowFrame.X, $" {FooterText}", dim, rowFrame.Right);
+        screen.WriteText(rowFrame.Y, rowFrame.X + pad, $" {FooterText}", dim, rowFrame.Right - pad);
     }
 
     /// <summary>窗口滚动跟随 — 选中项越出可见区上/下界时平移窗口，最终钳制在合法范围。</summary>

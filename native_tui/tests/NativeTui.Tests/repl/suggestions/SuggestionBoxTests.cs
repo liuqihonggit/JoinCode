@@ -4,14 +4,40 @@ namespace NativeTui.Tests.Repl.Suggestions;
 /// SuggestionBox 渲染测试 — 对齐基准 PromptInputFooterSuggestions.tsx：
 /// 最多 6 条可见；两列布局（/命令名 + 描述，命令列宽固定防布局跳动）；
 /// 选中项 Suggestion 色 / 未选中 dim；滚动窗口以选中项为中心；描述超宽截断。
+/// TASK422：全部用例在 SuggestionPaddingX/Y=0 的旧布局基线下断言（逐字节回退），
+/// padding 生效后的新列位/行位/高度由 SuggestionSpacing422Tests 覆盖。
 /// </summary>
+[Collection("suggest-polish-418")]
 public sealed class SuggestionBoxTests
 {
     /// <summary>建议项构造辅助。</summary>
     private static List<CommandSuggestion> Items(int count, string description = "desc") =>
         Enumerable.Range(0, count).Select(i => new CommandSuggestion($"cmd{i}", description, [], IsHidden: false)).ToList();
 
-    /// <summary>可见高度 = min(条数, 6)，超出上限时多一行溢出提示。</summary>
+    /// <summary>TASK422 作用域：把补全列表左右/上下 padding 归零（旧布局逐字节基线），Dispose 还原环境变量。</summary>
+    private sealed class LegacySpacingScope : IDisposable
+    {
+        private readonly string? _previousX;
+        private readonly string? _previousY;
+
+        /// <summary>创建作用域 — 强制 SuggestionPaddingX/Y 为 0。</summary>
+        public LegacySpacingScope()
+        {
+            _previousX = Environment.GetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"));
+            _previousY = Environment.GetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"));
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"), "0");
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"), "0");
+        }
+
+        /// <summary>还原被覆盖的环境变量。</summary>
+        public void Dispose()
+        {
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingX"), _previousX);
+            Environment.SetEnvironmentVariable(TuiParams.EnvNameOf("Spacing.SuggestionPaddingY"), _previousY);
+        }
+    }
+
+    /// <summary>可见高度 = min(条数, 6)，超出上限时多一行溢出提示（paddingY=0 旧基线）。</summary>
     [Theory]
     [InlineData(0, 0)]
     [InlineData(3, 3)]
@@ -19,6 +45,7 @@ public sealed class SuggestionBoxTests
     [InlineData(10, 7)]
     public void MeasureHeight_MinOfCountAndSix(int count, int expected)
     {
+        using var scope = new LegacySpacingScope();
         var box = new SuggestionBox();
         Assert.Equal(expected, box.MeasureHeight(count));
     }
@@ -30,6 +57,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_Overflow_ShowsRemainingCountAndKeyHints()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 60, rows: 8);
         var box = new SuggestionBox();
 
@@ -48,6 +76,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_NoOverflow_NoHintRow()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 60, rows: 8);
         var box = new SuggestionBox();
 
@@ -60,6 +89,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_ShowsSlashCommandAndDescription()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 0, nameColumnWidth: 12);
@@ -76,6 +106,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_SelectedUsesSuggestionColor_OthersDim()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 1, nameColumnWidth: 12);
@@ -91,6 +122,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_DescriptionStartsAtFixedColumn()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(1), selectedIndex: 0, nameColumnWidth: 12);
@@ -103,6 +135,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_ScrollsSelectedCentered()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 7, nameColumnWidth: 12);
@@ -116,6 +149,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_ScrollClampsToStart()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 1, nameColumnWidth: 12);
@@ -128,6 +162,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_ScrollClampsToEnd()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 6);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 9, nameColumnWidth: 12);
@@ -140,6 +175,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_DescriptionTruncatedToFrame()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 20, rows: 6);
         var box = new SuggestionBox();
         var items = new List<CommandSuggestion> { new("cmd0", "0123456789abcdefghij", [], IsHidden: false) };
@@ -152,6 +188,7 @@ public sealed class SuggestionBoxTests
     [Fact]
     public void Render_TruncatesToFrameHeight()
     {
+        using var scope = new LegacySpacingScope();
         using var screen = new Screen(cols: 40, rows: 2);
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 2), Theme.Dark, Items(5), selectedIndex: 0, nameColumnWidth: 12);

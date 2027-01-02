@@ -111,9 +111,11 @@ public sealed class EngineInjectionTests
 
         TranscriptRenderer.Render(screen, Theme.Dark, data);
 
-        // 内容行从 row 1 起；工具结果满行铺卡片底色，注入行不铺（否则注入仍"长在"文件内容卡片里）
-        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 1, 0));
-        Assert.Equal(Color.Default, BackgroundAt(screen, 2, 0));
+        // 内容行从 row 1 起；工具结果满行铺卡片底色，注入行不铺（否则注入仍"长在"文件内容卡片里）。
+        // TASK422 — 40 列 gutter=1，底色从内区左缘铺起，两侧 gutter 不着色。
+        var gutter = TuiSpacing.EffectivePageGutterX(screen.Cols);
+        Assert.Equal(Theme.Dark.ExpandedBlockBackground, BackgroundAt(screen, 1, gutter));
+        Assert.Equal(Color.Default, BackgroundAt(screen, 2, gutter));
     }
 
     private static Color BackgroundAt(Screen screen, int row, int col) =>

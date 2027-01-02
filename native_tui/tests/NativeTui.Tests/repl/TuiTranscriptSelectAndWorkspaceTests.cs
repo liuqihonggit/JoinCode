@@ -217,13 +217,14 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         using var screen = new Screen(40, 10);
         TranscriptRenderer.Render(screen, Theme.Dark, data);
         var row = controller.ViewportHeight - 1; // 底部最后一行（alpha 位于 0，beta 行 1；视口显示第 8 行对应折行后的行）
-        // 直接找含 alpha 的屏幕行并断言其 Inverse 样式生效。
+        // 直接找含 alpha 的屏幕行并断言其 Inverse 样式生效。TASK422 — 文本从 gutter 列起写。
+        var gutter = TuiSpacing.EffectivePageGutterX(screen.Cols);
         var found = false;
         for (var r = 0; r < screen.Rows - 1; r++)
         {
-            if (screen[r, 0].Value.ToString() == "a")
+            if (screen[r, gutter].Value.ToString() == "a")
             {
-                var style = screen.Styles.Get(screen[r, 0].StyleId);
+                var style = screen.Styles.Get(screen[r, gutter].StyleId);
                 found = style.Inverse;
             }
         }

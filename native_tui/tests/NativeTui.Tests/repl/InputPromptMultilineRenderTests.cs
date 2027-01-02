@@ -19,14 +19,15 @@ public sealed class InputPromptMultilineRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "abc", cursorCol: 2);
 
-        // 首行 ❯ 前缀 + 文本；底线在 frame.Y+2（3 高 frame）
-        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX].Value);
-        Assert.Equal(new Rune('a'), screen[FrameY + 1, PromptInputBox.PromptWidth].Value);
-        Assert.Equal(new Rune('c'), screen[FrameY + 1, PromptInputBox.PromptWidth + 2].Value);
-        Assert.Equal(new Rune('─'), screen[FrameY + 2, FrameX].Value);
-        // 光标反色块在文本 offset 2 处（PromptWidth+2）
+        // 首行 ❯ 前缀 + 文本；底线在 frame.Y+2（3 高 frame）；TASK422：内部左右留白 PromptInputBox.ContentPaddingX
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX + pad].Value);
+        Assert.Equal(new Rune('a'), screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth].Value);
+        Assert.Equal(new Rune('c'), screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth + 2].Value);
+        Assert.Equal(new Rune('─'), screen[FrameY + 2, FrameX + pad].Value);
+        // 光标反色块在文本 offset 2 处（pad + PromptWidth + 2）
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverse, screen[FrameY + 1, PromptInputBox.PromptWidth + 2].StyleId);
+        Assert.Equal(inverse, screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth + 2].StyleId);
     }
 
     [Fact]
@@ -38,8 +39,9 @@ public sealed class InputPromptMultilineRenderTests
         // 单行文本 + 5 高 frame：文本仍在 row 1，底线在 frame 末行（frame.Y + Height - 1）
         box.Render(screen, new Rect(FrameX, FrameY, 40, 5), Theme.Dark, "abc", cursorCol: 0);
 
-        Assert.Equal(new Rune('a'), screen[FrameY + 1, PromptInputBox.PromptWidth].Value);
-        Assert.Equal(new Rune('─'), screen[FrameY + 4, FrameX].Value);
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('a'), screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth].Value);
+        Assert.Equal(new Rune('─'), screen[FrameY + 4, FrameX + pad].Value);
     }
 
     [Fact]
@@ -50,14 +52,15 @@ public sealed class InputPromptMultilineRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 5), Theme.Dark, "aaa\nbbb\nccc", cursorCol: 0);
 
-        // 首行：❯ + aaa（PromptWidth 起）
-        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX].Value);
-        Assert.Equal(new Rune('a'), screen[FrameY + 1, PromptInputBox.PromptWidth].Value);
-        // 续行顶格无前缀（frame.X 起）
-        Assert.Equal(new Rune('b'), screen[FrameY + 2, FrameX].Value);
-        Assert.Equal(new Rune('c'), screen[FrameY + 3, FrameX].Value);
+        // 首行：❯ + aaa（pad + PromptWidth 起）
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX + pad].Value);
+        Assert.Equal(new Rune('a'), screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth].Value);
+        // 续行顶格无前缀（frame.X + pad 起 — TASK422 内部左右留白）
+        Assert.Equal(new Rune('b'), screen[FrameY + 2, FrameX + pad].Value);
+        Assert.Equal(new Rune('c'), screen[FrameY + 3, FrameX + pad].Value);
         // 底线在 frame 末行（5 高 → frame.Y+4）
-        Assert.Equal(new Rune('─'), screen[FrameY + 4, FrameX].Value);
+        Assert.Equal(new Rune('─'), screen[FrameY + 4, FrameX + pad].Value);
     }
 
     [Fact]
@@ -70,7 +73,7 @@ public sealed class InputPromptMultilineRenderTests
         box.Render(screen, new Rect(FrameX, FrameY, 40, 5), Theme.Dark, "aaa\nbbb\nccc", cursorCol: 6);
 
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverse, screen[FrameY + 2, FrameX + 2].StyleId);
+        Assert.Equal(inverse, screen[FrameY + 2, FrameX + PromptInputBox.ContentPaddingX + 2].StyleId);
     }
 
     [Fact]
@@ -83,7 +86,7 @@ public sealed class InputPromptMultilineRenderTests
         box.Render(screen, new Rect(FrameX, FrameY, 40, 4), Theme.Dark, "a\n你好", cursorCol: 4);
 
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverse, screen[FrameY + 2, FrameX + 4].StyleId);
+        Assert.Equal(inverse, screen[FrameY + 2, FrameX + PromptInputBox.ContentPaddingX + 4].StyleId);
     }
 
     [Fact]
@@ -95,12 +98,13 @@ public sealed class InputPromptMultilineRenderTests
         // 4 行文本，frame 3 高（可见 1 行），光标在末行尾（"l4" 后，全文偏移 11）
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "l1\nl2\nl3\nl4", cursorCol: 11);
 
-        // 续行顶格（无前缀）— "l4" 占 FrameX/FrameX+1，光标 inverse 在 FrameX+2
-        Assert.Equal(new Rune('l'), screen[FrameY + 1, FrameX].Value);
-        Assert.Equal(new Rune('4'), screen[FrameY + 1, FrameX + 1].Value);
-        Assert.Equal(new Rune('─'), screen[FrameY + 2, FrameX].Value);
+        // 续行顶格（无前缀）— "l4" 占 pad / pad+1，光标 inverse 在 pad+2
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('l'), screen[FrameY + 1, FrameX + pad].Value);
+        Assert.Equal(new Rune('4'), screen[FrameY + 1, FrameX + pad + 1].Value);
+        Assert.Equal(new Rune('─'), screen[FrameY + 2, FrameX + pad].Value);
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverse, screen[FrameY + 1, FrameX + 2].StyleId);
+        Assert.Equal(inverse, screen[FrameY + 1, FrameX + pad + 2].StyleId);
     }
 
     [Fact]
@@ -112,8 +116,9 @@ public sealed class InputPromptMultilineRenderTests
         // 4 行文本，frame 3 高（可见 1 行），光标在首行 → 窗口滑到首行
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "l1\nl2\nl3\nl4", cursorCol: 0);
 
-        Assert.Equal(new Rune('l'), screen[FrameY + 1, PromptInputBox.PromptWidth].Value);
-        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX].Value);
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('l'), screen[FrameY + 1, FrameX + pad + PromptInputBox.PromptWidth].Value);
+        Assert.Equal(new Rune('❯'), screen[FrameY + 1, FrameX + pad].Value);
     }
 
     [Fact]
@@ -124,9 +129,10 @@ public sealed class InputPromptMultilineRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 5), Theme.Dark, "aaa\nbbb", cursorCol: 0, ghostSuffix: " ghost");
 
-        // ghost 在末行（行 1）文本之后：frame.X + "bbb" 宽 3
-        Assert.Equal(new Rune(' '), screen[FrameY + 2, FrameX + 3].Value);
-        Assert.Equal(new Rune('g'), screen[FrameY + 2, FrameX + 4].Value);
+        // ghost 在末行（行 1）文本之后：frame.X + pad + "bbb" 宽 3
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune(' '), screen[FrameY + 2, FrameX + pad + 3].Value);
+        Assert.Equal(new Rune('g'), screen[FrameY + 2, FrameX + pad + 4].Value);
     }
 
     [Fact]
@@ -137,7 +143,7 @@ public sealed class InputPromptMultilineRenderTests
 
         box.Render(screen, new Rect(FrameX, FrameY, 40, 3), Theme.Dark, "ab", cursorCol: 0, ghostSuffix: "X");
 
-        Assert.Equal(new Rune('X'), screen[FrameY + 1, PromptInputBox.PromptWidth + 2].Value);
+        Assert.Equal(new Rune('X'), screen[FrameY + 1, FrameX + PromptInputBox.ContentPaddingX + PromptInputBox.PromptWidth + 2].Value);
     }
 
     [Theory]
@@ -180,17 +186,18 @@ public sealed class InputPromptMultilineRenderTests
         var box = new PromptInputBox();
         var text = new string('a', 30) + new string('b', 10);
 
-        // 折行宽度 = frame.Width - PromptWidth = 18 → 40 字符折 3 视觉行 → 高度 5
+        // 折行宽度 = frame.Width - PromptWidth - 2*pad = 20 - 2 - 2 = 16 → 40 字符折 3 视觉行 → 高度 5
         box.Render(screen, new Rect(0, 0, 20, 5), Theme.Dark, text, cursorCol: 0);
 
-        Assert.Equal(new Rune('❯'), screen[1, 0].Value);
-        Assert.Equal(new Rune('a'), screen[1, PromptInputBox.PromptWidth].Value);
-        // 第 2 视觉行顶格（第 18 个 a 起）
-        Assert.Equal(new Rune('a'), screen[2, 0].Value);
-        // 第 3 视觉行含 b 段尾 4 字符（尾部可见 — 旧右界截断不可见）
-        Assert.Equal(new Rune('b'), screen[3, 0].Value);
-        Assert.Equal(new Rune('b'), screen[3, 3].Value);
-        Assert.Equal(new Rune('─'), screen[4, 0].Value);
+        var pad = PromptInputBox.ContentPaddingX;
+        Assert.Equal(new Rune('❯'), screen[1, pad].Value);
+        Assert.Equal(new Rune('a'), screen[1, pad + PromptInputBox.PromptWidth].Value);
+        // 第 2 视觉行顶格（第 16 个 a 起）
+        Assert.Equal(new Rune('a'), screen[2, pad].Value);
+        // 第 3 视觉行含 b 段尾 8 字符（尾部可见 — 旧右界截断不可见）
+        Assert.Equal(new Rune('b'), screen[3, pad].Value);
+        Assert.Equal(new Rune('b'), screen[3, pad + 3].Value);
+        Assert.Equal(new Rune('─'), screen[4, pad].Value);
     }
 
     /// <summary>光标在折行后段仍可见（旧行为光标超右界不画）— 反色块落在第 2 视觉行正确列。</summary>
@@ -203,9 +210,9 @@ public sealed class InputPromptMultilineRenderTests
 
         box.Render(screen, new Rect(0, 0, 20, 5), Theme.Dark, text, cursorCol: 22);
 
-        // 光标在 offset 22 → 第 2 视觉行（顶格）列 22-18=4 处
+        // 光标在 offset 22 → 第 2 视觉行（顶格，行内显示列 22-16=6）列 pad+6 处
         var inverse = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
-        Assert.Equal(inverse, screen[2, 4].StyleId);
+        Assert.Equal(inverse, screen[2, PromptInputBox.ContentPaddingX + 6].StyleId);
     }
 
     /// <summary>折行高度公式（视觉行数 + 2 分隔线）— ReplView 布局消费。</summary>

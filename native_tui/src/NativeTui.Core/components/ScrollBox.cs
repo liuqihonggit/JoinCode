@@ -71,6 +71,10 @@ public sealed class ScrollBox
     ///（写入按帧 clip）、窗口外项跳过渲染高度保留。基准 useVirtualScroll.ts:24 = 80。</summary>
     public int OverscanRows { get; set; }
 
+    /// <summary>相邻内容项之间追加的空白行数（TASK422 — 呼吸感节奏；0 = 旧紧贴布局；末项之后不加）。
+    /// 仅影响项与项的间距：项自身 frame 高度不变，命中 rect 不覆盖留白行。</summary>
+    public int ItemGap { get; set; }
+
     /// <summary>上次 Render 实际调用渲染的项数（TASK066 F6 — overscan 窗口/离屏冻结测试断言面：
     /// 精确视口 = 相交项数；overscan 窗口 = 视口±N 行内项数（更远项冻结不渲染））。</summary>
     internal int LastRenderedCount { get; private set; }
@@ -99,9 +103,13 @@ public sealed class ScrollBox
     /// <summary>内容项数量。</summary>
     public int Count => _items.Count;
 
-    /// <summary>内容总高度（全部项按指定宽度测量求和）— inline 模式建屏（屏高 = 内容高）用。</summary>
-    public int MeasureContentHeight(int width) =>
-        _items.Snapshot().Sum(item => item.MeasureHeight(width));
+    /// <summary>内容总高度（全部项按指定宽度测量求和 + 项间 ItemGap）— inline 模式建屏（屏高 = 内容高）用。</summary>
+    public int MeasureContentHeight(int width)
+    {
+        var snapshot = _items.Snapshot();
+        var gap = Math.Max(0, ItemGap);
+        return snapshot.Sum(item => item.MeasureHeight(width)) + (snapshot.Length > 1 ? gap * (snapshot.Length - 1) : 0);
+    }
 
     /// <summary>
     /// 在指定位置插入内容项 — REPL 尾部常驻项（spinner）场景：
@@ -150,7 +158,8 @@ public sealed class ScrollBox
     // 单次读取自洽数组避免 Count 与 heights 错位（真机 IndexOutOfRangeException）。
     var items = _items.Snapshot();
     var heights = items.Select(item => item.MeasureHeight(frame.Width)).ToArray();
-    var contentHeight = heights.Sum();
+    var gap = Math.Max(0, ItemGap);
+    var contentHeight = heights.Sum() + (items.Length > 1 ? gap * (items.Length - 1) : 0);
         var maxScroll = Math.Max(0, contentHeight - frame.Height);
         if (Sticky || (_lastMaxScroll >= 0 && _lastScrollTop == _lastMaxScroll && maxScroll > _lastMaxScroll))
         {
@@ -187,7 +196,7 @@ public sealed class ScrollBox
                     }
                 }
 
-                itemTop = itemBottom;
+                itemTop = itemBottom + (i < items.Length - 1 ? gap : 0);
             }
         }
 

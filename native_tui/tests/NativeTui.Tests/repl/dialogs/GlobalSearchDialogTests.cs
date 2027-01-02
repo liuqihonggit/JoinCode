@@ -153,8 +153,9 @@ public sealed class GlobalSearchDialogTests
         using var screen = new Screen(40, 16);
         dialog.Render(screen, new Rect(0, 0, 40, 16), Theme.Dark);
         // 初始焦点首项（基准 FuzzyPicker setFocusedIndex(0) 同语义 — SelectedIndex=0 高亮）
-        Assert.Equal("❯ src/file1.ts:1 text 1", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
-        Assert.Equal(" … 还有 12 条", RowText.Of(screen, FirstResultRow + 8, 0, 40).TrimEnd());
+        // TASK422 pad=1：结果行/溢出行整体内缩 1 列。
+        Assert.Equal(" ❯ src/file1.ts:1 text 1", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
+        Assert.Equal("  … 还有 12 条", RowText.Of(screen, FirstResultRow + 8, 0, 40).TrimEnd());
 
         for (var i = 0; i < 8; i++)
         {
@@ -163,8 +164,8 @@ public sealed class GlobalSearchDialogTests
 
         Assert.Equal(8, dialog.SelectedIndex);
         dialog.Render(screen, new Rect(0, 0, 40, 16), Theme.Dark);
-        Assert.Equal("  src/file2.ts:2 text 2", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
-        Assert.Equal("❯ src/file9.ts:9 text 9", RowText.Of(screen, FirstResultRow + 7, 0, 40).TrimEnd());
+        Assert.Equal("   src/file2.ts:2 text 2", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ src/file9.ts:9 text 9", RowText.Of(screen, FirstResultRow + 7, 0, 40).TrimEnd());
     }
 
     /// <summary>高度三档 — 空结果状态行 8 / 3 结果 10 / 溢出 16（Measure 与 Render 同参数防行数漂移）。</summary>
@@ -257,10 +258,11 @@ public sealed class GlobalSearchDialogTests
         dialog.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
 
         Assert.Equal(new string('─', 40), RowText.Of(screen, BorderRow, 0, 40));
-        Assert.Equal($" {GlobalSearchDialog.TitleText}", RowText.Of(screen, TitleRow, 0, 40).TrimEnd());
-        Assert.Equal(" ❯ abc", RowText.Of(screen, QueryRow, 0, 40).TrimEnd());
-        Assert.Equal("❯ a.ts:7 const x", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
-        Assert.Equal($" {GlobalSearchDialog.FooterText}", RowText.Of(screen, 7, 0, 40).TrimEnd());
+        // TASK422 pad=1：标题/查询行/结果行/footer 整体内缩 1 列，边框仍铺满。
+        Assert.Equal($"  {GlobalSearchDialog.TitleText}", RowText.Of(screen, TitleRow, 0, 40).TrimEnd());
+        Assert.Equal("  ❯ abc", RowText.Of(screen, QueryRow, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ a.ts:7 const x", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
+        Assert.Equal($"  {GlobalSearchDialog.FooterText}", RowText.Of(screen, 7, 0, 40).TrimEnd());
     }
 
     /// <summary>非选中行形态 — 2 空格指示 + file:line + text（默认样式无高亮）。</summary>
@@ -273,8 +275,8 @@ public sealed class GlobalSearchDialogTests
         using var screen = new Screen(40, 9);
         dialog.Render(screen, new Rect(0, 0, 40, 9), Theme.Dark);
 
-        Assert.Equal("❯ a.ts:1 first", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
-        Assert.Equal("  b.ts:2 second", RowText.Of(screen, FirstResultRow + 1, 0, 40).TrimEnd());
+        Assert.Equal(" ❯ a.ts:1 first", RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd());
+        Assert.Equal("   b.ts:2 second", RowText.Of(screen, FirstResultRow + 1, 0, 40).TrimEnd());
     }
 
     /// <summary>超宽截断 — 行文本超框宽由 rightBound 截断（40 列整，尾部不越界）。</summary>
@@ -288,9 +290,10 @@ public sealed class GlobalSearchDialogTests
         using var screen = new Screen(40, 8);
         dialog.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
 
-        var rowText = RowText.Of(screen, FirstResultRow, 0, 40);
-        Assert.Equal(40, rowText.Length);
-        Assert.StartsWith("❯ a.ts:1 ", rowText);
+        // TASK422 pad=1：右界收窄到 frame.Right - 1，内容不越界到末列；行首内缩 1 列。
+        var rowText = RowText.Of(screen, FirstResultRow, 0, 40).TrimEnd();
+        Assert.True(rowText.Length <= 39);
+        Assert.StartsWith(" ❯ a.ts:1 ", rowText);
         Assert.EndsWith("x", rowText);
     }
 
@@ -319,7 +322,7 @@ public sealed class GlobalSearchDialogTests
             using var screen = new Screen(40, 8);
             dialog.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
             var queryRow = RowText.Of(screen, QueryRow, 0, 40).TrimEnd();
-            Assert.Equal(expected is null ? " ❯ q" : $" ❯ q {expected}", queryRow);
+            Assert.Equal(expected is null ? "  ❯ q" : $"  ❯ q {expected}", queryRow);
         }
     }
 
@@ -328,15 +331,15 @@ public sealed class GlobalSearchDialogTests
     public async Task Render_StatusRow_ThreeBranches()
     {
         var dialog = NewDialog();
-        AssertStatusRow(dialog, " 输入以搜索…");
+        AssertStatusRow(dialog, "  输入以搜索…");
 
         dialog.TryHandleKey(KeyPress.Char("q"));
-        AssertStatusRow(dialog, " 无匹配");
+        AssertStatusRow(dialog, "  无匹配");
 
         var gate = new TaskCompletionSource();
         var searching = NewDialog(new FakeSearchSource([Match(1)]) { CompletionGate = gate });
         var searchTask = searching.BeginSearchAsync("held");
-        AssertStatusRow(searching, " 搜索中…");
+        AssertStatusRow(searching, "  搜索中…");
 
         gate.SetResult();
         await searchTask;

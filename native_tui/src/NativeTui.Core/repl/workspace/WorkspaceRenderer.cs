@@ -4,6 +4,7 @@ namespace NativeTui.Core.Repl;
 /// 工作区右侧分栏渲染器（TASK407）— 在主屏右缘画竖线分隔 + 标签栏 + 内容区 + 底部提示。
 /// 内容区支持：文档/代码（行号 + 文本）、图片（真彩色半块字符 ▀ 上/下半像素缩略图）、
 /// 子代理转录（预折行文本）。所有颜色走主题/真彩色，不依赖外部图片库。
+/// TASK422：面板文本右界内收 1 列（PageGutterX>0 时），左内缩 paneX+1 与分隔竖线不动，主列宽公式不变。
 /// </summary>
 public static class WorkspaceRenderer
 {
@@ -81,7 +82,8 @@ public static class WorkspaceRenderer
         var footerRow = screen.Rows - 1;
         var contentRow = 2;
         var contentRows = Math.Max(1, footerRow - contentRow);
-        var right = screen.Cols - 1;
+        // TASK422 — 面板文本右界内收 1 列：PageGutterX>0 时右缘不贴终端边；0 时回退旧 right = Cols-1。
+        var right = screen.Cols - 1 - (TuiSpacing.PageGutterX > 0 ? 1 : 0);
 
         // 标签栏
         var tabText = string.Join("  ", data.Tabs.Select((tab, index) => index == data.ActiveIndex ? $"[{tab}]" : $" {tab} "));

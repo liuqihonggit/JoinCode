@@ -253,7 +253,7 @@ internal static class RgSubCommand {
         var inlineValue = eqIdx > 0 ? arg[(eqIdx + 1)..] : null;
         if (TryApplyLongBooleanOption(name, ctx)) return true;
         if (TryApplyLongValueOption(args, ref i, name, inlineValue, ctx)) return true;
-        Console.Error.WriteLine($"未知选项: {name}（用 jcc rg --help 查看可用选项）");
+        Console.Error.WriteLine($"未知选项: {name}（用 jcc-rg --help 查看可用选项）");
         return false;
     }
 
@@ -366,7 +366,7 @@ internal static class RgSubCommand {
         if (state.LineRegexp && ctx.Pattern is not null)
             ctx.Pattern = $"^(?:{ctx.Pattern})$";
         if (ctx.Pattern is null && !ctx.ListFiles && !ctx.TypeList) {
-            Console.Error.WriteLine("错误: 缺少 pattern 参数。用法: jcc rg <pattern> <path> [path...] 或 jcc rg --files <path>");
+            Console.Error.WriteLine("错误: 缺少 pattern 参数。用法: jcc-rg <pattern> <path> [path...] 或 jcc-rg --files <path>；完整选项见 --help");
             PrintUsage();
             return false;
         }
@@ -378,9 +378,7 @@ internal static class RgSubCommand {
                 ctx.StdinPathInferred = true;
             } else {
                 Console.Error.WriteLine("错误: 必须指定搜索路径。禁止无路径搜索（会扫盘卡死）。");
-                Console.Error.WriteLine("用法: jcc rg <pattern> <path> [path...]");
-                Console.Error.WriteLine("示例: jcc rg \"WorktreeToolNameEnumConstants\" core/ --type cs -l");
-                Console.Error.WriteLine("      jcc rg \"class SearchService\" app/JoinCode -n --content");
+                Console.Error.WriteLine("用法: jcc-rg <pattern> <path> [path...]；完整选项见 --help");
                 return false;
             }
         }
@@ -580,59 +578,19 @@ internal static class RgSubCommand {
 
     private static bool IsRootOrUnsafePath(string? path) => PathSafetyValidator.IsRootOrUnsafePath(path);
 
-
-
-
-
-
-
-
+    /// <summary>
+    /// 残余回退用法输出 — 选项/示例/退出码的唯一真相是内嵌协议模型（ADR 0271 D1/D3）。
+    /// <para>协议开关开启时 --help/-h 已由 <see cref="ProtocolEntry"/> 从协议模型渲染；本方法只覆盖
+    /// 聚簇短选项（如 -ih）与参数解析错误等残余路径。内嵌 JSON 由构建期 jcc-rg.yaml 校验生成，
+    /// 正常不会解析失败；兜底退化为一行最小用法，保证回退路径不崩。</para>
+    /// </summary>
     private static void PrintUsage() {
-        Console.WriteLine("jcc rg <pattern> <path> [path...] — ripgrep 兼容搜索（mmap +AOT + PLINQ 并行 + 零 GC）");
-        Console.WriteLine();
-        Console.WriteLine("""
-            用法示例:
-              jcc rg "finally\s*\{" core/ --type cs -g "!**/tests/**"
-              jcc rg "TODO|FIXME" src/ -i -n -C 2
-              jcc rg "class\s+\w+Service" app/JoinCode -A 2 -B 1 --content
-              jcc rg "public" modules/ --stream | head -1            # 流式输出，首行立即到达
-              echo "TODO" | jcc rg - modules/abstractions --type cs    # stdin 作为 pattern
-              git diff | jcc rg "TODO" -                                # stdin 作为搜索内容（对齐 rg -）
-
-            --stream 流式输出:
-              搜索到结果立即输出到 stdout，不等全量搜索完成
-              适用于管道场景（| head / | grep），首行立即到达
-              输出顺序不确定（先完成的文件先输出），与 ripgrep 并行搜索一致
-              限制: 不能与 --json/--sort/--head-limit/--offset 同用（需全量排序/分页）
-
-            stdin 支持（- 占位符）:
-              - 作为 pattern（第一个位置参数）: 从 stdin 读取搜索词
-              - 作为 path（后续位置参数）: 从 stdin 读取要搜索的内容，写入临时文件
-              - 两者不能同时为 '-'（stdin 只能读一次）
-              - 不写 path 且 stdin 被重定向时自动按 '-' 处理，但最多等 3 秒没数据就报错（避免挂死）
-                显式写 '-' 时不设上限，慢管道（git diff 之类）也能等完
-
-            常用选项:
-              -r, --replace <文本>      把匹配替换成该文本（注意不是「递归」：给了 path 就递归）
-              -c, --count               每文件只输出匹配数
-              -l, --files-with-matches  只列有匹配的文件名
-              -i / -F / -n / -C N       忽略大小写 / 固定字符串 / 行号 / 上下文 N 行
-
-            宽容策略:
-              1. PowerShell 把 \s 传成 \\s → 自动修复为 \s
-              2. 缺少 path → stdin 被重定向时按 '-' 读（限 3 秒）；否则立即报错退出（禁止无路径扫盘）
-              3. 根目录（C:\ / /）→ 拒绝扫盘
-              4. 超时 → 硬终止返回退出码 124
-              5. 无匹配 → 退出码 1（对齐 rg）
-              6. 二进制文件自动跳过，遵守 .gitignore
-              7. mmap 零拷贝读取大文件（>64KB），PLINQ 并行，Span 零 GC 行遍历
-
-            退出码:
-              0 = 有匹配
-              1 = 无匹配（与 ripgrep 一致）
-              2 = 参数/用法错误（路径非法、pattern 与 path 同时为 '-' 等）
-              124 = 搜索超时（已硬终止）
-            """);
+        try {
+            var protocol = JccProtocolJson.Parse(JccProtocolDocument.ProtocolText);
+            Console.WriteLine(ProtocolHelpRenderer.RenderOverview(protocol, HelpFormat.Text));
+        } catch (Exception) {
+            Console.WriteLine("用法: jcc-rg <pattern> <path> [path...]；完整选项见 --help");
+        }
     }
 
 }

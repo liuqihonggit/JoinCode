@@ -8,6 +8,9 @@ public sealed class ProtocolNegotiationResult {
     /// <summary>是否发生降级（请求版本高于当前支持版本）。</summary>
     public bool Degraded { get; init; }
 
+    /// <summary>请求主版本高于当前支持主版本（大版本降级；2.0 请求对 1.1 支持即属此类）。</summary>
+    public bool MajorDowngrade { get; init; }
+
     /// <summary>降级提示文本（写 stderr，不污染 stdout JSON）。</summary>
     public string? Warning { get; init; }
 
@@ -16,8 +19,10 @@ public sealed class ProtocolNegotiationResult {
 }
 
 /// <summary>
-/// 协议版本协商（P7）— 请求版本高于当前支持版本时降级到当前支持版本并给出警告；
+/// 协议版本协商（P7 / TASK425 P16）— 请求版本高于当前支持版本时降级到当前支持版本并给出警告；
 /// 请求版本低于或等于当前版本时直接使用当前版本；非法版本号拒绝。
+/// <para>2.0 wire 演化兼容：大版本请求（MajorDowngrade）明确标注为不支持的新主版本，
+/// 1.1 消费方忽略 2.0 新增的可选能力/字段；协议字段只做加法，删除/改名留待未来主版本升级。</para>
 /// </summary>
 public static class ProtocolNegotiation {
     /// <summary>对请求版本与支持版本做协商；requested 为空表示不指定版本。</summary>
@@ -28,14 +33,19 @@ public static class ProtocolNegotiation {
             return new ProtocolNegotiationResult { Agreed = supported, Error = "--jcc-protocol-version 版本格式非法: " + requested };
         if (!TryParseParts(supported.Value, out var supportedParts))
             return new ProtocolNegotiationResult { Agreed = supported, Error = "协议版本配置非法: " + supported.Value };
-        if (Compare(askedParts, supportedParts) > 0) {
-            return new ProtocolNegotiationResult {
-                Agreed = supported,
-                Degraded = true,
-                Warning = $"请求的协议版本 {requested} 高于当前支持 {supported}，已降级为 {supported}",
-            };
-        }
-        return new ProtocolNegotiationResult { Agreed = supported };
+        if (Compare(askedParts, supportedParts) <= 0)
+            return new ProtocolNegotiationResult { Agreed = supported };
+
+        var majorDowngrade = askedParts.Length > 0 && supportedParts.Length > 0 && askedParts[0] > supportedParts[0];
+        var warning = majorDowngrade
+            ? $"请求的协议版本 {requested} 主版本高于当前支持 {supported}，已降级为 {supported}；高版本新增能力/字段将被忽略"
+            : $"请求的协议版本 {requested} 高于当前支持 {supported}，已降级为 {supported}";
+        return new ProtocolNegotiationResult {
+            Agreed = supported,
+            Degraded = true,
+            MajorDowngrade = majorDowngrade,
+            Warning = warning,
+        };
     }
 
     private static bool TryParseParts(string text, out int[] parts) {

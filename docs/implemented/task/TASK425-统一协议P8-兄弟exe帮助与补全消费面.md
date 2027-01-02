@@ -1,6 +1,6 @@
-# TASK425 — 统一协议 P8：兄弟 exe 的 `--help` / `--jcc-complete` 消费面
+# TASK425 — 统一协议 P8–P16：跨 exe 补全、TUI 投影、协议演化与文档回写
 
-- 状态：完成（P8 已通过 PR #1250 合并；P9–P12 续写并本机真机验收通过，待 PR/CI）
+- 状态：完成（P8–P12 见 §5 历史验收表；P13–P16 已由主代理集成、全量构建、门禁与真机二值验收并清理，见 §10）
 - 日期：2027-01-03
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [TASK424](TASK424-JCC统一协议-分期施工总账.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)
 
@@ -225,3 +225,84 @@
 - 兄弟 exe 回退/错误路径手写文案（updater PrintUsage、perception 错误用法行、rg PrintUsage 长文案）仅在开关关闭/参数解析错误时出现，按 ADR 0271 作为最小兼容路径保留。
 - host 旧 `jcc schema` 子命令仍可达，但其 schema 由 `CliOptionGenerator.ProtocolYaml` 从 `jcc.yaml` root.parameters 投影，非独立第二真相；host 其它子命令手写帮助（14 个文件）留后续。
 - 真实 settings.yml 其余常用键（fileCheckpointingEnabled/showTurnDuration/memoryAutoRecallEnabled/autoDreamEnabled 等）需先核对消费点再补登记 codingMap。
+
+## 10. P13–P16：宿主残留收敛、配置/对象空间、协议演化与验收（2027-01-03 完成）
+
+> 实现由蜂群并行产出（隔离 worktree，未编译），主代理负责集成、全量构建、门禁、真机二值验收、修正与清理。验收证据保存在主仓 `.xxx/logs/p13-p16/`（gitignored，不作为 PR 交付物）。
+
+### 10.1 P13a jcc-gh 协议单源闭合
+
+- **协议树**：`resources/protocol/jcc-gh.yaml` 新增 `ci alerts`（`GhCiAlerts`）节点；移除 `ProtocolHelpRenderer.RenderCommand` 中「无参叶子返回 null」门控，命中协议的叶子（`auth status`/`alias list`/`extension list` 等）统一走协议 Text/Markdown/Man 渲染，未知路由回退旧帮助。
+- **80 条审计项处置**：逐条核对运行期 handler，确认对应目标均不被接受（5 个 dormant codespace 工具、DUP 直绑、handler 未声明参数），不为凑数伪造登记。
+- **单源门禁**：新增 `non_deliverables_tools/scripts/Verify-GhProtocolConsistency.py`（C1–C6：YAML 动作节点 ↔ handler `[McpTool]`、参数/别名/枚举与 `gh_cli.yml` 一致）；已接入 `.github/workflows/ci-architecture.yml`。根级单动作分组简称（`api`/`browse`/`status`/`licenses`）按 `Gh` 前缀归一映射到 handler 成员。
+- **决策**：`jcc-gh.yaml` 是帮助/补全/schema/config 对外出口的唯一真相；执行期仍由 handler 特性 + `gh_cli.yml` 驱动，通过静态一致门禁锁定两侧不漂移。
+
+### 10.2 P13b jcc-rg 运行时单源闭合
+
+- **短选项补齐**：`jcc-rg.yaml` 补 6 个 `shortName`（`-0`/`-a`/`-L`/`-z`/`-P`/`-D`）与退出码，共 65 长选项 / 30 短选项；`-0` 在 YAML 中加引号，避免生成器把整数 `-0` 序列化为 JSON Number 导致反序列化失败。
+- **帮助与解析**：`RgSubCommand.PrintUsage()` 改由内嵌协议模型渲染，错误路径仅保留最小提示；新增 `Verify-RgProtocolSync.py` 双向核对解析器长/短选项 ↔ YAML，并接入 `ci-architecture.yml`。
+- **真机**：`jcc-rg --help` 展示 `-0, --null`、`-D, --max-depth`；`jcc-rg -D 1 "JccProtocol" <file>` 实测命中并 exit 0。
+
+### 10.3 P14 宿主残留 `[CliOption]` 协议化
+
+- `mcp_list`（`--category`）、`mcp_serve`（`--transport/--port/--host/--token`）、`mcp_call`/`slash_call`（`--args-file/--args-stdin`）参数登记进 `resources/protocol/jcc.yaml` root 子命令。
+- 归档 `modules/apps/cli/core/services/McpListArg.cs`、`McpServeArg.cs`、`ToolCallArg.cs`（`.del` 存档于主仓 `.xxx/`，ADR 0008）；`CliOptionGenerator.ProtocolYaml` 仅补发消费点仍引用的 `*CliOptionConstants`，不再生成旧 Parser/Result/Schema。
+- 旧 `jcc schema` 子命令保留为根参数协议投影；slash 位置参数动态候选未强行塞入无位置参数槽的协议，继续走引擎/动态执行器路径。
+- **真机**：`jcc --jcc-schema --path mcp_list|mcp_serve|mcp_call` 均 exit 0，参数分别与上述登记一致；`jcc -h mcp_list` exit 0。
+
+### 10.4 P15a 配置空间绑定、真实配置与 ApiKeyRedLine 修正
+
+- **FR-6 编译期绑定**：`ConfigEntry.Binding`、`ConfigLayer.FallbackOrigin`；`JccProtocol.Generator` 接入 Roslyn 校验 binding 存在性与类型兼容（`JCCP010`/`JCCP011` 带 YAML 行号），生成零反射常量 `JccProtocolBindingMap`。
+- **真实配置项**：`jcc.yaml` codingMap 新增并绑定 `current.fileCheckpointingEnabled`、`current.showTurnDuration`、`current.memoryAutoRecallEnabled`、`current.autoDreamEnabled`（绑定 `WorkflowConfig`）；`jcc-gh` 两配置层补 Unix `~/.config/gh/` 回退，含点号嵌套键写路径改最长前缀匹配。
+- **主代理修正**：修复 netstandard2.0 生成器 `pair.Left.Left/pair.Right` 元组访问、`Substring` 替代 Range 语法、XML 注释尖括号；修复 `ApiKeyRedLine` 将 `--jcc-config --key current.fileCheckpointingEnabled` 明文配置键误判为不透明密钥的假阳性（`--set` 密钥值仍完整检查）；根参数补登 `--update`/`--delete`。
+- **真机**：`jcc --jcc-schema` 中 4 个新键带 `binding=JoinCode.Abstractions.Configuration.WorkflowConfig.*`；`jcc --jcc-config --key current.<新键>` 开关开 exit 0 并返回来源层级/文件/行号，开关关 exit 3 报未知选项；`jcc-gh --jcc-schema` 两层含 `fallbackLocation: "~/.config/gh/..."`；`jcc -h config` 列出 16 个配置项。
+
+### 10.5 P15b 对象空间真实实体、更新/删除与归属
+
+- L0 `ProtocolObjectRuntime` 新增 `--update`/`--delete` 与 `object-update`/`object-delete` capability 门控；ObjectRef 配置写入校验 objectId 格式与存在性（失败 exit 3 不落盘）。
+- 宿主新增 `HostObjectStore` 桥接真实 `Session`/`PlanEntity` 实体与持久化记录合并（真实实体优先），创建/更新/删除覆盖实体与文件记录；共享文件存储带 `ownerExe`（宿主固定 `jcc`，兄弟 exe 取当前进程名）、临时文件替换原子写、无显式锁。
+- **主代理修正**：`HostObjectStore` 创建实体改用 `DisposeAsync().AsTask().GetAwaiter().GetResult()` 释放、更新逻辑拍平满足嵌套深度/资源释放分析器；`ProtocolFileObjectStore.CreateRecord` 补 `OwnerExe` 归属。
+- **真机（临时 USERPROFILE）**：`--jcc-object --create` → `--id` 详情 → `--update` → 详情字段更新 → `--delete` → `--list` 为空，全部 exit 0；非法 ObjectRef `current.session=session:1:does-not-exist` exit 3 且不落盘；存储文件 `ownerExe: "jcc"`。
+
+### 10.6 P16 动态候选执行器、协议 2.0 协商、根帮助配置章节与 TUI
+
+- **动态执行器下沉**：新增 L0 `ProtocolDynamicRunner`（白名单、无 shell、`ArgumentList`、超时杀进程树、非 0/解析失败降级为空候选 exit 0，支持 `lines/json/csv/objectIds`）；宿主 `DynamicCompletionRunner` 改为委托 L0，兄弟 exe 本地 `ProtocolEntry` 同步接入。
+- **协议演化**：`JccProtocol.Capabilities` 可选字段与 `ProtocolNegotiationResult.MajorDowngrade`（主版本高于支持版本时标降级并输出忽略说明）；协议值仍为 `1.1`，2.0 为加法可选字段预案。
+- **帮助配置章节**：协议渲染的 Text/Markdown/Man 概览在有 codingMap 条目时追加同源配置章节（`jcc-gh --help` 有、`jcc-rg` 无）；宿主 `jcc --help` 仍保留主题式入口帮助（`jcc -h config` 输出协议配置表），属既有富帮助边界。
+- **TUI `/config`**：`ArgumentCompletionAssembly` 将 `jcc.yaml` codingMap 中 Enum 条目的 `enumValues` 并入 `/config set <key>` 第三 token 候选（大小写不敏感去重，不覆盖既有候选）；本机未做 TUI 交互截图验收，仅编译与静态核对。
+- **真机**：`jcc --jcc-complete --path "prompt --session" --partial ""` 开关开返回真实会话 `Session:1:session-69f97095`、exit 0；开关关 exit 3 未知选项；`jcc --jcc-schema --jcc-protocol-version 2.0` exit 0、stdout 为 1.1、stderr 输出降级警告；根补全 `--partial --` 开关开返回 40 个候选、关 exit 3。
+- **重建固化**：协议 YAML/模型/生成器改动后必须对 `gh`/`JoinCode` 等执行 `dotnet build --no-incremental`；历史一次性提取脚本留 `.xxx/` 不入库。
+
+### 10.7 验收与门禁记录
+
+- **构建**：`dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore --no-incremental` → **0 警告 / 0 错误**；`modules/tools/gh/gh.csproj`、`modules/tools/rg/rg.csproj` 同参数重建均 0 警告 / 0 错误。
+- **单测**：`dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj -c Debug --no-restore` → **51/51 通过**。
+- **静态门禁**：`Verify-GhProtocolConsistency.py`（172 动作对齐）、`Verify-RgProtocolSync.py`（65 长 / 30 短）、`Verify-FeatureFlagCatalog.py`、`Verify-JccaRegulation.py`、`Verify-TaskNumbering.py`、`Verify-DocMetadata.py --check-index`、`Verify-LineEndings.py`、`Verify-ConstClassification.py`（407 项在册，含 `ProtocolDynamicRunner` 两项按内部实现常量登记）全部 exit 0；`ci-architecture.yml` 已接入 gh/rg 两项协议门禁。
+- **真机二值证据**（`.xxx/logs/p13-p16/`）：
+  - `p13a-gh-auth-status-help-on.txt` / `p13a-gh-auth-status-help-off.txt`：无参叶子协议帮助 vs 旧帮助；
+  - `p13a-gh-ci-alerts-help.txt`：`ci alerts --help` exit 0；
+  - `p13b-rg-help-on.txt` / `p13b-rg-help-off.txt`：协议根帮助含 `-0`/`-D` vs 旧帮助；
+  - `p14-schema-mcp-*.json`、`p14-help-mcp-list.txt`：三命令参数协议投影；
+  - `p15a-jcc-schema.json`、`p15a-config-*-on.txt` / `-off.txt`、`p15a-gh-schema.json`；
+  - `p15b-object-*.txt`（list/create/detail/update/delete、ObjectRef 非法校验）；
+  - `p16-dynamic-complete-on.txt` / `p16-dynamic-complete-off.txt`、`p16-schema-v2.json` / `.err`、`p16-complete-root-on.txt` / `p16-complete-root-off.txt`、`p16-gh-help-on.txt` / `p16-gh-help-root-off.txt`。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| jcc-gh 协议树补 `ci alerts`、无参叶子协议渲染、gh 一致门禁 | `jcc-gh` help/schema；CI architecture | 已实现 | 已验收（真机 on/off + 门禁 + CI 接入） |
+| jcc-rg 6 短名补齐、PrintUsage 协议渲染、双向门禁 | `jcc-rg` help/解析；CI architecture | 已实现 | 已验收（真机 `-D`/help on/off + 门禁） |
+| 宿主 mcp_list/mcp_serve/mcp_call/slash_call 参数入协议 | `jcc` schema/help；旧 Arg 源码归档 | 已实现 | 已验收（schema/help 真机） |
+| FR-6 binding 生成器与 4 真实配置键、Unix 回退、点号写、ApiKeyRedLine | `jcc --jcc-schema/--jcc-config/--jcc-schema gh` | 已实现 | 已验收（构建 + 单测 + 真机 on/off；Unix 回退仅 schema 验证） |
+| 对象真实实体桥接、update/delete、ObjectRef 校验、ownerExe | `jcc --jcc-object` / `--jcc-config` | 已实现 | 已验收（临时 HOME CRUD + 非法引用 exit 3） |
+| 动态候选执行器 L0 共享 | 宿主跨 exe 补全、兄弟 `--jcc-complete` | 已实现 | 已验收（真实 `prompt --session` 动态候选 on/off） |
+| 协议 2.0 大版本降级与 capabilities | `--jcc-schema --jcc-protocol-version 2.0` | 已实现 | 已验收（exit 0、1.1 stdout、stderr 降级警告） |
+| 协议概览追加配置章节 | `jcc-gh --help`（有配置）/ `jcc-rg`（无配置） | 已实现 | 已验收（gh on/off、rg 无配置章节；宿主主题式根帮助保留） |
+| TUI `/config set` 协议 Enum 候选并集 | `ArgumentCompletionAssembly` | 已实现 | 已编译；未做 TUI 交互截图验收 |
+
+### 10.8 保留边界（明确不在本轮清理范围）
+
+- 宿主根参数解析仍走既有 `CliArg` / `CliOptionGenerator` 生成解析器，`--help` 文本主题（`options`/`examples`/`scenario`）仍为富帮助手写层；本轮只收敛 mcp 子命令参数并归档其 `[CliOption]` 源码。
+- 兄弟 exe 中无真实持久配置/对象的后端（`jcc-rg`/`jcc-update`/`jcc-sandbox`/`jcc-perception` 的部分空间）保持 `codingMap/registry` 空表，不伪造登记。
+- `jcc-gh` 执行期仍以 handler 特性 + `gh_cli.yml` 为输入，由静态门禁保证与 YAML 不漂移（未改为运行期直接消费 YAML）。
+- TUI `/model`、`/advisor`、`/mcp`、`/plugin` 等实时服务候选仍由引擎服务投影；TUI `/config` 变更新增仅在编译/静态层核对，交互截图待后续 UI 验收。
+- `jcc-gh` Unix 回退路径与含点号嵌套节点写路径已落协议与代码，本机 Windows 真机仅验证 schema 声明与 Windows 读路径，Unix 写路径未在 Unix 主机实测。

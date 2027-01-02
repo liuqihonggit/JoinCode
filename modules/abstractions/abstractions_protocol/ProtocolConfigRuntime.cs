@@ -11,7 +11,11 @@ public static class ProtocolConfigRuntime {
     private const string WriteCapability = "config-write";
 
     /// <summary>识别并处理协议配置入口；返回 true 时 <paramref name="exitCode"/> 即进程退出码；开关关闭或未命中返回 false。</summary>
-    public static bool TryHandle(string[] args, JccProtocol protocol, IProtocolConfigStore store, out int exitCode) {
+    public static bool TryHandle(string[] args, JccProtocol protocol, IProtocolConfigStore store, out int exitCode)
+        => TryHandle(args, protocol, store, validator: null, exitCode: out exitCode);
+
+    /// <summary>识别并处理协议配置入口；ObjectRef 配置项写入前经 <paramref name="validator"/> 校验引用；validator 为 null 时沿用非空校验。</summary>
+    public static bool TryHandle(string[] args, JccProtocol protocol, IProtocolConfigStore store, IProtocolObjectRefValidator? validator, out int exitCode) {
         exitCode = 0;
         if (Array.IndexOf(args, ConfigFlag) < 0)
             return false;
@@ -40,7 +44,7 @@ public static class ProtocolConfigRuntime {
         var layers = store.ResolveLayers(protocol);
         if (setArg is not null) {
             if (key is not null) return Fail("--set 与 --key 不能同时使用", out exitCode);
-            return ExecuteSet(protocol, layers, store, setArg, layerName, out exitCode);
+            return ExecuteSet(protocol, layers, store, validator, setArg, layerName, out exitCode);
         }
         if (key is not null) {
             var entry = ProtocolConfigProjector.FindEntry(protocol, key);
@@ -56,7 +60,7 @@ public static class ProtocolConfigRuntime {
 
     private static bool ExecuteSet(
         JccProtocol protocol, IReadOnlyList<ProtocolConfigLayerFile> layers, IProtocolConfigStore store,
-        string setArg, string? layerName, out int exitCode) {
+        IProtocolObjectRefValidator? validator, string setArg, string? layerName, out int exitCode) {
         exitCode = 0;
         if (!HasCapability(protocol, WriteCapability))
             return Fail($"当前 exe 未声明 {WriteCapability} 能力，拒绝写入配置", out exitCode);
@@ -69,6 +73,10 @@ public static class ProtocolConfigRuntime {
         if (entry.IsSensitive) return Fail("敏感配置项禁止命令行回写: " + key, out exitCode);
         if (!ProtocolConfigProjector.TryNormalizeValue(entry, raw, out var normalized, out var valueError))
             return Fail(valueError, out exitCode);
+        if (entry.Type == ProtocolValueType.ObjectRef && validator is not null) {
+            if (!validator.TryValidateRef(entry, normalized, out var refError))
+                return Fail(refError, out exitCode);
+        }
 
         var targetName = string.IsNullOrWhiteSpace(layerName) ? "user" : layerName;
         var target = layers.FirstOrDefault(l => string.Equals(l.Layer.Name, targetName, StringComparison.OrdinalIgnoreCase));

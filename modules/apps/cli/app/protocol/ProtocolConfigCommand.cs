@@ -11,7 +11,7 @@ internal static class ProtocolConfigCommand {
         /// <inheritdoc/>
         public IReadOnlyList<JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile> ResolveLayers(JccProtocol protocol) =>
             ProtocolConfigStore.ResolveLayers(protocol)
-                .Select(static l => new JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile { Layer = l.Layer, File = l.File })
+                .Select(static l => new JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile { Layer = l.Layer, File = l.File, FallbackFile = l.FallbackFile })
                 .ToArray();
 
         /// <inheritdoc/>
@@ -34,6 +34,7 @@ internal static class ProtocolConfigCommand {
             return false;
         if (!JccFeatureFlags.JccProtocolEnabled || !JccFeatureFlags.JccProtocolConfigEnabled)
             return false;
-        return ProtocolConfigRuntime.TryHandle(args, ProtocolRuntime.Model, new HostConfigStore(), out exitCode);
+        return ProtocolConfigRuntime.TryHandle(
+            args, ProtocolRuntime.Model, new HostConfigStore(), new HostObjectRefValidator(), out exitCode);
     }
 }

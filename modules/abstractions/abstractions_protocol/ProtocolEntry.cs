@@ -39,7 +39,8 @@ public static class ProtocolEntry {
 
         if (hasConfig && FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolConfig)) {
             if (TryParse(protocolText, out var protocol)) {
-                if (ProtocolConfigRuntime.TryHandle(args, protocol, ProtocolFileConfigStore.Default, out exitCode))
+                var refValidator = new ProtocolFileObjectRefValidator(ProtocolFileObjectStore.Default);
+                if (ProtocolConfigRuntime.TryHandle(args, protocol, ProtocolFileConfigStore.Default, refValidator, out exitCode))
                     return true;
             }
         }
@@ -116,7 +117,8 @@ public static class ProtocolEntry {
                 partial = args[++i];
             }
         }
-        var outcome = ProtocolCompletion.Complete(protocol, route, partial, null);
+        var outcome = ProtocolCompletion.Complete(
+            protocol, route, partial, source => ProtocolDynamicRunner.Resolve(protocol, source));
         foreach (var candidate in outcome.Candidates ?? [])
             Console.Out.WriteLine(candidate);
         return true;

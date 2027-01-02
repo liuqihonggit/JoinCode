@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **61** 个门禁脚本。
+共 **63** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -29,6 +29,7 @@
 | [`Verify-FailFastConsumers.py`](../../non_deliverables_tools/scripts/Verify-FailFastConsumers.py) | TASK100 S10 / §25.7 D6 — 锁住「实例型消费点必须显式开启 failFastOnMissing」。 | `ci-unit-tests.yml` |
 | [`Verify-FastRunnerSubset.py`](../../non_deliverables_tools/scripts/Verify-FastRunnerSubset.py) | 校验 fastrunner 用例集是正式测试集的子集（ADR 0186）。 | `ci-unit-tests.yml` |
 | [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
+| [`Verify-GhProtocolConsistency.py`](../../non_deliverables_tools/scripts/Verify-GhProtocolConsistency.py) | jcc-gh 协议一致性静态门禁 — 校验 jcc-gh.yaml 动作参数/别名 与 handler 特性 + gh_cli.yml 不漂移。 | `ci-architecture.yml` |
 | [`Verify-GuiHostConfigIo.py`](../../non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py) | GUI 宿主配置 I/O 门禁：Host 层不得绕过共享配置入口读写用户配置文件。 | `ci-architecture.yml` |
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
 | [`Verify-HostProcessIsolation.py`](../../non_deliverables_tools/scripts/Verify-HostProcessIsolation.py) | 宿主 ↔ 分组进程隔离门禁 — 宿主不引用 process 实现，分组 exe 不反向依赖宿主（ADR 0267 / TASK392 P3）。 | `ci-architecture.yml` |
@@ -54,6 +55,7 @@
 | [`Verify-ProfileFragments.py`](../../non_deliverables_tools/scripts/Verify-ProfileFragments.py) | 校验 profile 分片结构 — 「分片存在、无环、无重复 consumer:node、根清单完整」。 | `ci-unit-tests.yml` |
 | [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
 | [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |
+| [`Verify-RgProtocolSync.py`](../../non_deliverables_tools/scripts/Verify-RgProtocolSync.py) | jcc-rg 协议单源一致性门禁（ADR 0271 D1/D3，P13b）— 静态对照解析器与 jcc-rg.yaml。 | `ci-architecture.yml` |
 | [`Verify-ServiceClassification.py`](../../non_deliverables_tools/scripts/Verify-ServiceClassification.py) | 服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。 | `ci-unit-tests.yml` |
 | [`Verify-SharedMetricsIsolation.py`](../../non_deliverables_tools/scripts/Verify-SharedMetricsIsolation.py) | 静态隔离门禁：读写进程级全局计数器的测试必须归入同一 xUnit Collection。 | `ci-architecture.yml` |
 | [`Verify-SituationHostSwitch.py`](../../non_deliverables_tools/scripts/Verify-SituationHostSwitch.py) | TASK336 跨电脑切换可重复真机验收脚本（DSG076 / ADR 0240）。 | —（本地） |

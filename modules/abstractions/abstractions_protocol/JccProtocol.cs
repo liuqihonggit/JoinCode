@@ -33,6 +33,12 @@ public sealed class JccProtocol {
 
     /// <summary>跨 exe 发现策略（本 exe 已知的同目录兄弟 exe 名单；P7）。</summary>
     public DiscoveryPolicy? Discovery { get; init; }
+
+    /// <summary>
+    /// 协议能力声明（2.0 wire 演化的可选扩展；1.1 省略或为空数组）。
+    /// 向后兼容策略：只做加法可选字段；1.1 消费方忽略未知能力名与未知字段（ADR 0271 / TASK425 P16）。
+    /// </summary>
+    public string[] Capabilities { get; init; } = [];
 }
 
 /// <summary>跨 exe 发现策略 — 只列可发现的同目录 exe 名（不含路径）。</summary>

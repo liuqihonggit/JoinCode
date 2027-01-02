@@ -35,6 +35,9 @@ public sealed class ConfigEntryView {
 
     /// <summary>关联命令（双向关联：命令参数可覆盖或消费本配置）。</summary>
     public string[] RelatedCommands { get; init; } = [];
+
+    /// <summary>编译期绑定目标（C# 配置对象/成员，格式：类型元数据名.成员名；无对应对象时为 null）。</summary>
+    public string? Binding { get; init; }
 }
 
 /// <summary>`--jcc-config` 列表视图信封。</summary>
@@ -148,6 +151,7 @@ public static class ProtocolConfigProjector {
             IsSensitive = entry.IsSensitive,
             Source = source,
             RelatedCommands = entry.RelatedCommands ?? [],
+            Binding = entry.Binding,
         };
     }
 
@@ -231,5 +235,6 @@ public static class ProtocolConfigProjector {
         Children = entry.Children,
         IsObjectRef = entry.IsObjectRef,
         ObjectTypeId = entry.ObjectTypeId,
+        Binding = entry.Binding,
     };
 }

@@ -22,6 +22,10 @@ public sealed class ConfigLayer {
     [JsonPropertyName("location")]
     public string Origin { get; init; } = "";
 
+    /// <summary>跨平台回退位置（主位置在当前平台不存在/不可用时回退；JSON 名 fallbackLocation）。</summary>
+    [JsonPropertyName("fallbackLocation")]
+    public string? FallbackOrigin { get; init; }
+
     /// <summary>本层是否可写。</summary>
     public bool Writable { get; init; }
 }
@@ -64,4 +68,12 @@ public sealed class ConfigEntry {
 
     /// <summary>ObjectRef 指向的 registry 类型 id。</summary>
     public RegistryTypeId? ObjectTypeId { get; init; }
+
+    /// <summary>
+    /// 编译期绑定目标 — 配置 key 对应的 C# 配置对象/成员，格式：类型元数据名.成员名
+    /// （如 `JoinCode.Abstractions.Configuration.WorkflowConfig.FileCheckpointingEnabled`）。
+    /// 生成器在编译期用 Roslyn 符号分析校验目标存在且类型兼容；无对应 C# 配置对象时为 null。
+    /// JSON 名 binding。
+    /// </summary>
+    public string? Binding { get; init; }
 }

@@ -25,7 +25,10 @@ public sealed class ProtocolRuntimeTests {
 
         public ProtocolObjectRecord[] LoadRecords() => Records.ToArray();
 
-        public void SaveRecords(ProtocolObjectRecord[] records) => Records.Clear();
+        public void SaveRecords(ProtocolObjectRecord[] records) {
+            Records.Clear();
+            Records.AddRange(records);
+        }
 
         public ProtocolObjectRecord CreateRecord(RegistryType type, Dictionary<string, string> values, string summary) =>
             new() {
@@ -34,6 +37,26 @@ public sealed class ProtocolRuntimeTests {
                 Summary = summary,
                 Fields = values.Select(static kv => new ObjectValueEntry { Name = kv.Key, Value = kv.Value }).ToArray(),
             };
+
+        public ProtocolObjectRecord? UpdateRecord(RegistryType type, ProtocolObjectRecord existing, Dictionary<string, string> values, string summary) {
+            var updated = new ProtocolObjectRecord {
+                ObjectId = existing.ObjectId,
+                ObjectClass = existing.ObjectClass,
+                Summary = summary,
+                Fields = values.Select(static kv => new ObjectValueEntry { Name = kv.Key, Value = kv.Value }).ToArray(),
+            };
+            var idx = Records.FindIndex(r => string.Equals(r.ObjectId, existing.ObjectId, StringComparison.Ordinal));
+            if (idx >= 0) Records[idx] = updated;
+            else Records.Add(updated);
+            return updated;
+        }
+
+        public bool DeleteRecord(string objectId) {
+            var found = Records.FirstOrDefault(r => string.Equals(r.ObjectId, objectId, StringComparison.Ordinal));
+            if (found is null) return false;
+            Records.Remove(found);
+            return true;
+        }
 
         public bool TryParseObjectId(string objectId) => !string.IsNullOrWhiteSpace(objectId);
 
@@ -139,6 +162,126 @@ public sealed class ProtocolRuntimeTests {
         Assert.Empty(store.Records);
     }
 
+    [Fact]
+    public void Object_Update_MergesFieldsAndReturnsResult() {
+        var protocol = BuildObjectProtocol(["object-create", "object-update"], ["create", "update"]);
+        var store = new FakeObjectStore();
+        Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--create", "{\"title\":\"a\"}", "--type", "note"],
+            protocol, store, out var createCode) ? createCode : -1);
+        var id = Assert.Single(store.Records).ObjectId;
+
+        var (outText, errText, exit) = Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--update", "{\"title\":\"b\"}", "--id", id],
+            protocol, store, out var code) ? code : -1);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("\"summary\": \"b\"", outText, StringComparison.Ordinal);
+        Assert.Equal("b", Assert.Single(store.Records).Fields.Single(f => f.Name == "title").Value);
+        Assert.Empty(errText);
+    }
+
+    [Fact]
+    public void Object_Update_WithoutCapability_IsRejected() {
+        var protocol = BuildObjectProtocol(["object-create"], ["create", "update"]);
+        var store = new FakeObjectStore();
+        Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--create", "{\"title\":\"a\"}", "--type", "note"],
+            protocol, store, out var createCode) ? createCode : -1);
+        var id = Assert.Single(store.Records).ObjectId;
+
+        var (_, errText, exit) = Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--update", "{\"title\":\"x\"}", "--id", id],
+            protocol, store, out var code) ? code : -1);
+
+        Assert.Equal(3, exit);
+        Assert.Contains("object-update", errText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Object_Delete_RemovesRecord() {
+        var protocol = BuildObjectProtocol(["object-create", "object-delete"], ["create", "delete"]);
+        var store = new FakeObjectStore();
+        Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--create", "{\"title\":\"a\"}", "--type", "note"],
+            protocol, store, out var createCode) ? createCode : -1);
+        var id = Assert.Single(store.Records).ObjectId;
+
+        var (outText, _, exit) = Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--delete", "--id", id],
+            protocol, store, out var code) ? code : -1);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("\"deleted\": true", outText, StringComparison.Ordinal);
+        Assert.Empty(store.Records);
+    }
+
+    [Fact]
+    public void Object_Delete_WithoutCapability_IsRejected() {
+        var protocol = BuildObjectProtocol(["object-create"], ["create", "delete"]);
+        var store = new FakeObjectStore();
+        Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--create", "{\"title\":\"a\"}", "--type", "note"],
+            protocol, store, out var createCode) ? createCode : -1);
+        var id = Assert.Single(store.Records).ObjectId;
+
+        var (_, errText, exit) = Capture(() => ProtocolObjectRuntime.TryHandle(
+            ["--jcc-object", "--delete", "--id", id],
+            protocol, store, out var code) ? code : -1);
+
+        Assert.Equal(3, exit);
+        Assert.Contains("object-delete", errText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Config_Set_ObjectRef_UnknownReference_RejectedAndNotWritten() {
+        var protocol = BuildConfigProtocol(["config-read", "config-write"]);
+        var store = new FakeConfigStore();
+        store.Layers.Add(new ProtocolConfigLayerFile { Layer = protocol.CodingMap.Layers[1], File = "settings.yml" });
+        var objectStore = new FakeObjectStore();
+        var validator = new ProtocolFileObjectRefValidator(objectStore);
+
+        var (_, errText, exit) = Capture(() => ProtocolConfigRuntime.TryHandle(
+            ["--jcc-config", "--set", "demo.session=Session:9:missing"], protocol, store, validator, out var code) ? code : -1);
+
+        Assert.Equal(3, exit);
+        Assert.Contains("不存在", errText, StringComparison.Ordinal);
+        Assert.Empty(store.Files);
+    }
+
+    [Fact]
+    public void Config_Set_ObjectRef_WrongType_Rejected() {
+        var protocol = BuildConfigProtocol(["config-read", "config-write"]);
+        var store = new FakeConfigStore();
+        store.Layers.Add(new ProtocolConfigLayerFile { Layer = protocol.CodingMap.Layers[1], File = "settings.yml" });
+        var objectStore = new FakeObjectStore();
+        objectStore.Records.Add(new ProtocolObjectRecord { ObjectId = "Plan:1:plan-aaaa", ObjectClass = "plan", Summary = "p", Fields = [] });
+        var validator = new ProtocolFileObjectRefValidator(objectStore);
+
+        var (_, errText, exit) = Capture(() => ProtocolConfigRuntime.TryHandle(
+            ["--jcc-config", "--set", "demo.session=Plan:1:plan-aaaa"], protocol, store, validator, out var code) ? code : -1);
+
+        Assert.Equal(3, exit);
+        Assert.Contains("session", errText, StringComparison.Ordinal);
+        Assert.Empty(store.Files);
+    }
+
+    [Fact]
+    public void Config_Set_ObjectRef_ValidReference_Writes() {
+        var protocol = BuildConfigProtocol(["config-read", "config-write"]);
+        var store = new FakeConfigStore();
+        store.Layers.Add(new ProtocolConfigLayerFile { Layer = protocol.CodingMap.Layers[1], File = "settings.yml" });
+        var objectStore = new FakeObjectStore();
+        objectStore.Records.Add(new ProtocolObjectRecord { ObjectId = "Session:1:session-aaa", ObjectClass = "session", Summary = "s", Fields = [] });
+        var validator = new ProtocolFileObjectRefValidator(objectStore);
+
+        var (_, _, exit) = Capture(() => ProtocolConfigRuntime.TryHandle(
+            ["--jcc-config", "--set", "demo.session=Session:1:session-aaa"], protocol, store, validator, out var code) ? code : -1);
+
+        Assert.Equal(0, exit);
+        Assert.Equal("Session:1:session-aaa", store.Files["settings.yml"]["demo.session"].Value);
+    }
+
     private static (string Out, string Err, int Exit) Capture(Func<int> action) {
         using var outWriter = new StringWriter();
         using var errWriter = new StringWriter();
@@ -167,13 +310,14 @@ public sealed class ProtocolRuntimeTests {
             Entries = [
                 new ConfigEntry { Key = "demo.timeout", Type = ProtocolValueType.Int, Summary = "超时秒数", DefaultValue = "3" },
                 new ConfigEntry { Key = "demo.token", Type = ProtocolValueType.String, Summary = "访问令牌", IsSensitive = true },
+                new ConfigEntry { Key = "demo.session", Type = ProtocolValueType.ObjectRef, Summary = "会话引用", ObjectTypeId = new RegistryTypeId("session") },
             ],
         },
     };
 
-    private static JccProtocol BuildObjectProtocol() => new() {
+    private static JccProtocol BuildObjectProtocol(string[]? capabilities = null, string[]? operations = null) => new() {
         ProtocolVersion = new ProtocolVersion("1.1"),
-        Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示", Capabilities = ["config-read"] },
+        Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示", Capabilities = capabilities ?? ["config-read"] },
         Root = new CommandNode { Name = "demo", Summary = "根" },
         Registry = new ObjectRegistry {
             Types = [
@@ -181,7 +325,7 @@ public sealed class ProtocolRuntimeTests {
                     TypeId = new RegistryTypeId("note"),
                     Summary = "笔记",
                     SummaryField = "title",
-                    Operations = ["create"],
+                    Operations = operations ?? ["create"],
                     Fields = [new ObjectField { Name = "title", Type = new FieldType("string") }],
                 },
             ],

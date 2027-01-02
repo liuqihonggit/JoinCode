@@ -32,6 +32,14 @@ public static class JccProtocolJson {
     public static string Serialize(ObjectCreateResult result) =>
         RelaxedJsonSerializer.Serialize(result, JccProtocolJsonContext.Default);
 
+    /// <summary>把对象更新结果序列化为 JSON 文本。</summary>
+    public static string Serialize(ObjectUpdateResult result) =>
+        RelaxedJsonSerializer.Serialize(result, JccProtocolJsonContext.Default);
+
+    /// <summary>把对象删除结果序列化为 JSON 文本。</summary>
+    public static string Serialize(ObjectDeleteResult result) =>
+        RelaxedJsonSerializer.Serialize(result, JccProtocolJsonContext.Default);
+
     /// <summary>把对象存储文件序列化为 JSON 文本。</summary>
     public static string Serialize(ProtocolObjectStoreFile store) =>
         RelaxedJsonSerializer.Serialize(store, JccProtocolJsonContext.Default);

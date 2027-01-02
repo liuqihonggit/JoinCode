@@ -1,6 +1,6 @@
 namespace JccProtocol.Generator;
 
-/// <summary>一条协议构建诊断 — Code 为 JCCP001..JCCP009，Line 为 jcc.yaml 行号（1 起）。</summary>
+/// <summary>一条协议构建诊断 — Code 为 JCCP001..JCCP011，Line 为 jcc.yaml 行号（1 起）。</summary>
 internal sealed class ProtocolDiagnostic {
     public ProtocolDiagnostic(string code, int line, string message) {
         Code = code;
@@ -13,10 +13,26 @@ internal sealed class ProtocolDiagnostic {
     public string Message { get; }
 }
 
+/// <summary>一条配置项编译期绑定引用 — 由生成器在 Roslyn 编译期做符号存在性与类型兼容校验。</summary>
+internal sealed class BindingTarget {
+    public BindingTarget(int line, string key, string binding, string valueShape) {
+        Line = line;
+        Key = key;
+        Binding = binding;
+        ValueShape = valueShape;
+    }
+
+    public int Line { get; }
+    public string Key { get; }
+    public string Binding { get; }
+    public string ValueShape { get; }
+}
+
 /// <summary>一次协议编译的结果 — Wire 为合法的协议 JSON 文本；有诊断时 Wire 为 null。</summary>
 internal sealed class ProtocolCompilation {
     public string? Wire { get; set; }
     public List<ProtocolDiagnostic> Diagnostics { get; } = new List<ProtocolDiagnostic>();
+    public List<BindingTarget> BindingTargets { get; } = new List<BindingTarget>();
 }
 
 /// <summary>
@@ -24,7 +40,7 @@ internal sealed class ProtocolCompilation {
 /// </summary>
 internal sealed class ProtocolCompiler {
     private static readonly string[] ValueKinds = { "String", "Int", "Bool", "Float", "Enum", "ObjectRef" };
-    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "discovery", "exitCodes", "envVars" };
+    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "discovery", "exitCodes", "envVars", "capabilities" };
     private static readonly string[] CompletionKeys = { "allowedCommands", "defaultTimeoutMs" };
     private static readonly string[] DiscoveryKeys = { "exes" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
@@ -37,23 +53,25 @@ internal sealed class ProtocolCompiler {
     private static readonly string[] ConstraintKeys = { "kind", "parameters" };
     private static readonly string[] ExampleKeys = { "description", "commandLine" };
     private static readonly string[] CodingMapKeys = { "layers", "entries" };
-    private static readonly string[] LayerKeys = { "name", "priority", "location", "writable" };
-    private static readonly string[] ConfigKeys = { "key", "type", "summary", "description", "defaultValue", "enumValues", "isSecret", "deprecatedBy", "relatedCommands", "children", "isObjectRef", "objectTypeId" };
+    private static readonly string[] LayerKeys = { "name", "priority", "location", "fallbackLocation", "writable" };
+    private static readonly string[] ConfigKeys = { "key", "type", "summary", "description", "defaultValue", "enumValues", "isSecret", "deprecatedBy", "relatedCommands", "children", "isObjectRef", "objectTypeId", "binding" };
     private static readonly string[] RegistryKeys = { "types" };
     private static readonly string[] RegistryTypeKeys = { "typeId", "summary", "summaryField", "fields", "operations" };
     private static readonly string[] FieldKeys = { "name", "type", "isRef", "summary" };
 
     private readonly YamlMapping _doc;
     private readonly List<ProtocolDiagnostic> _diags;
+    private readonly List<BindingTarget> _bindingTargets;
     private readonly Dictionary<string, YamlMapping> _types = new Dictionary<string, YamlMapping>(StringComparer.Ordinal);
     private readonly HashSet<string> _configKeys = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> _commandNames = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<KeyValuePair<int, string>> _relatedConfigRefs = new List<KeyValuePair<int, string>>();
     private readonly List<KeyValuePair<int, string>> _relatedCommandRefs = new List<KeyValuePair<int, string>>();
 
-    private ProtocolCompiler(YamlMapping doc, List<ProtocolDiagnostic> diags) {
+    private ProtocolCompiler(YamlMapping doc, ProtocolCompilation compilation) {
         _doc = doc;
-        _diags = diags;
+        _diags = compilation.Diagnostics;
+        _bindingTargets = compilation.BindingTargets;
     }
 
     public static ProtocolCompilation Compile(string content) {
@@ -70,7 +88,7 @@ internal sealed class ProtocolCompiler {
             compilation.Diagnostics.Add(new ProtocolDiagnostic("JCCP002", node.Line, "jcc.yaml 顶层必须是映射"));
             return compilation;
         }
-        var compiler = new ProtocolCompiler(map, compilation.Diagnostics);
+        var compiler = new ProtocolCompiler(map, compilation);
         compilation.Wire = compiler.Run();
         return compilation;
     }
@@ -85,6 +103,7 @@ internal sealed class ProtocolCompiler {
         ValidateRoot();
         ValidateCompletion();
         ValidateDiscovery();
+        ValidateCapabilities();
         ValidateExitCodes();
         ValidateEnvVars();
         ValidateCodingMap();
@@ -504,6 +523,19 @@ internal sealed class ProtocolCompiler {
         }
     }
 
+    private void ValidateCapabilities() {
+        var items = TextItems(_doc, "capabilities", "顶层", false, false);
+        if (items == null)
+            return;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var capability in items) {
+            if (!IsLowerKebab(capability))
+                Report("JCCP005", LineOf(_doc, "capabilities"), "capabilities 必须为小写 kebab 能力名: '" + capability + "'");
+            else if (!seen.Add(capability))
+                Report("JCCP008", LineOf(_doc, "capabilities"), "capabilities 重复: " + capability);
+        }
+    }
+
     private void ValidateCodingMap() {
         var node = Find(_doc, "codingMap");
         if (node == null) {
@@ -578,10 +610,35 @@ internal sealed class ProtocolCompiler {
             }
             var isObjectRef = Flag(map, "isObjectRef", ctx, false, false);
             ValidateObjectRef(valueKind, isObjectRef, map, ctx);
+            var binding = Text(map, "binding", ctx, false);
+            if (binding != null) {
+                var bindingLine = LineOf(map, "binding");
+                if (TryParseBinding(binding, out _, out _)) {
+                    _bindingTargets.Add(new BindingTarget(bindingLine, key ?? binding, binding, valueKind ?? ""));
+                } else {
+                    Report("JCCP010", bindingLine, "binding 格式必须为 `<类型元数据名>.<成员名>`: '" + binding + "'");
+                }
+            }
             var children = Items(map, "children", ctx, false);
             if (children != null)
                 ValidateConfigEntries(children, ctx + ".children");
         }
+    }
+
+    /// <summary>解析绑定目标为 (类型元数据名, 成员名)；格式非法返回 false。</summary>
+    internal static bool TryParseBinding(string binding, out string metadataName, out string memberName) {
+        metadataName = "";
+        memberName = "";
+        if (string.IsNullOrWhiteSpace(binding)) return false;
+        var lastDot = binding.LastIndexOf('.');
+        if (lastDot <= 0 || lastDot == binding.Length - 1) return false;
+        metadataName = binding.Substring(0, lastDot);
+        memberName = binding.Substring(lastDot + 1);
+        if (!IsIdentifier(memberName)) return false;
+        foreach (var segment in metadataName.Split('.')) {
+            if (!IsIdentifier(segment)) return false;
+        }
+        return true;
     }
 
     private void ValidateValueKind(string? label, YamlMapping map, string where) {

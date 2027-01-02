@@ -273,7 +273,48 @@ internal static class ArgumentCompletionAssembly
             }
         }
 
+        // 协议同源枚举值域：jcc.yaml codingMap 中声明的枚举键第三 token 候选并入（并集，不覆盖注册表既有候选）。
+        foreach (var (key, domain) in ProtocolConfigEnumDomains())
+        {
+            var previous = map.TryGetValue($"set {key}", out var existing) ? existing : null;
+            map[$"set {key}"] = MergeValues(previous ?? [], domain);
+        }
+
         return map;
+    }
+
+    /// <summary>协议 codingMap 中枚举键的第三 token 值域（key → enumValues）；与注册表候选求并集。</summary>
+    private static IReadOnlyDictionary<string, string[]> ProtocolConfigEnumDomains()
+    {
+        var domains = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        var protocol = global::JoinCode.Abstractions.Protocol.JccProtocolJson.Parse(
+            global::JoinCode.Abstractions.Protocol.JccProtocolDocument.ProtocolText);
+        foreach (var entry in global::JoinCode.Abstractions.Protocol.ProtocolConfigProjector.Flatten(protocol))
+        {
+            if (entry.Type == global::JoinCode.Abstractions.Protocol.ProtocolValueType.EnumType
+                && entry.EnumValues is { Length: > 0 })
+            {
+                domains[entry.Key] = entry.EnumValues;
+            }
+        }
+        return domains;
+    }
+
+    /// <summary>多组候选求并集（大小写不敏感去重，保留先出现顺序）。</summary>
+    private static string[] MergeValues(params string[][] groups)
+    {
+        var merged = new List<string>();
+        foreach (var group in groups)
+        {
+            foreach (var value in group)
+            {
+                if (!merged.Contains(value, StringComparer.OrdinalIgnoreCase))
+                {
+                    merged.Add(value);
+                }
+            }
+        }
+        return [.. merged];
     }
 
     /// <summary>/config set 第三 token 值域：布尔键 true/false；枚举键取静态选项；无静态选项的自由文本键不补候选。

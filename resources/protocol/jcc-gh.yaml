@@ -9504,6 +9504,61 @@ root:
       examples:
       - description: 查看 list 帮助
         commandLine: jcc-gh collaborator list --help
+  - name: ci
+    id: Ci
+    summary: GitHub CI 告警分组命令
+    examples:
+    - description: 查看 ci 分组帮助
+      commandLine: jcc-gh ci --help
+    subCommands:
+    - name: alerts
+      id: GhCiAlerts
+      summary: "查看后台 CI 监控告警(从 LSM 扫描 gh:ci_alert: 前缀,返回新失败 job 日志路径)"
+      parameters:
+      - id: MarkRead
+        name: --mark-read
+        type: Bool
+        required: false
+        summary: 清理已读告警(从 LSM 删除已返回的告警 key)
+      - id: Repo
+        name: --repo
+        type: String
+        required: false
+        summary: 仓库(可选,默认当前仓库)
+      - id: WorkingDir
+        name: --working-dir
+        type: String
+        required: false
+        summary: 工作目录(可选)
+      - id: Verbosity
+        name: --verbosity
+        type: Int
+        required: false
+        summary: 输出档位(0=gh风格简洁[默认] 1=精简JSON 2=完整JSON)
+        defaultValue: '0'
+      - id: JsonFields
+        name: --json-fields
+        type: String
+        required: false
+        summary: JSON 字段过滤(可选,逗号分隔)
+      - id: Jq
+        name: --jq
+        type: String
+        required: false
+        summary: jq 表达式后处理(可选,在 JSON 输出上应用 SimpleJqEvaluator 筛选)
+      - id: SkipLines
+        name: --skip-lines
+        type: Int
+        required: false
+        summary: 跳过前 N 行(偏移量读取,用于截断续读)
+      - id: StartLine
+        name: --start-line
+        type: Int
+        required: false
+        summary: 从第 N 行开始(1-indexed,等价 skip_lines=N-1)
+      examples:
+      - description: 查看 alerts 帮助
+        commandLine: jcc-gh ci alerts --help
   examples:
   - description: 查看 pr 分组帮助
     commandLine: jcc-gh pr --help
@@ -9518,10 +9573,12 @@ codingMap:
     - name: gh-config
       priority: 10
       location: "%APPDATA%/GitHub CLI/config.yml"
+      fallbackLocation: "~/.config/gh/config.yml"
       writable: true
     - name: gh-hosts
       priority: 10
       location: "%APPDATA%/GitHub CLI/hosts.yml"
+      fallbackLocation: "~/.config/gh/hosts.yml"
       writable: true
   entries:
     - key: git_protocol

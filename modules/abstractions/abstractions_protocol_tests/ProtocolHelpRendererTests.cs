@@ -63,7 +63,7 @@ public sealed class ProtocolHelpRendererTests {
     }
 
     [Fact]
-    public void RenderCommand_GroupNodeRendersChildrenAndLeafReturnsNull() {
+    public void RenderCommand_GroupNodeRendersChildrenAndLeafRendersProtocolHelp() {
         var protocol = BuildProtocol();
         var group = ProtocolHelpRenderer.RenderCommand(protocol, "schema", HelpFormat.Text);
         var nested = ProtocolHelpRenderer.RenderCommand(protocol, "demo schema", HelpFormat.Markdown);
@@ -76,7 +76,8 @@ public sealed class ProtocolHelpRendererTests {
         Assert.Contains("查看详情", group, StringComparison.Ordinal);
         Assert.NotNull(nested);
         Assert.Contains("## 子命令", nested, StringComparison.Ordinal);
-        Assert.Null(leaf);
+        Assert.NotNull(leaf);
+        Assert.Contains("查看详情", leaf, StringComparison.Ordinal);
         Assert.Null(unknown);
     }
 
@@ -95,9 +96,37 @@ public sealed class ProtocolHelpRendererTests {
         Assert.Contains(".SH OPTIONS", man, StringComparison.Ordinal);
     }
 
-    private static JccProtocol BuildProtocol() => new() {
+    [Fact]
+    public void Overview_WithConfigEntries_AppendsConfigSection() {
+        var codingMap = new CodingMap {
+            Layers = [new ConfigLayer { Name = "default", Rank = 0, Origin = "嵌入默认值" }],
+            Entries = [new ConfigEntry { Key = "deploy.timeout", Type = ProtocolValueType.Int, Summary = "超时秒数", DefaultValue = "30" }],
+        };
+        var withConfig = BuildProtocol(codingMap);
+
+        var text = ProtocolHelpRenderer.RenderOverview(withConfig, HelpFormat.Text);
+        var markdown = ProtocolHelpRenderer.RenderOverview(withConfig, HelpFormat.Markdown);
+
+        Assert.Contains("配置项", text, StringComparison.Ordinal);
+        Assert.Contains("deploy.timeout", text, StringComparison.Ordinal);
+        Assert.Contains("## 配置空间（codingMap）", markdown, StringComparison.Ordinal);
+        Assert.Contains("deploy.timeout", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Overview_WithoutConfigEntries_OmitsConfigSection() {
+        var withoutConfig = BuildProtocol();
+
+        var text = ProtocolHelpRenderer.RenderOverview(withoutConfig, HelpFormat.Text);
+
+        Assert.DoesNotContain("配置项:", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("配置层级", text, StringComparison.Ordinal);
+    }
+
+    private static JccProtocol BuildProtocol(CodingMap? codingMap = null) => new() {
         ProtocolVersion = new ProtocolVersion("1.1"),
         Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示" },
+        CodingMap = codingMap ?? new CodingMap(),
         Root = new CommandNode {
             Name = "demo",
             Summary = "根",

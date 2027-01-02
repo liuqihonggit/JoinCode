@@ -223,6 +223,18 @@
     "CLI 帮助文本排版宽度（显示契约，非运行时可调项）"
    ]
   },
+  "modules/abstractions/abstractions_protocol/ProtocolDynamicRunner.cs": {
+   "DefaultCutoffMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议 completion.defaultCutoffMs 缺省回退 2000ms；L0 协议运行时无配置程序集依赖，与宿主原实现对齐）"
+   ],
+   "MaxCutoffMs": [
+    "int",
+    "internal",
+    "内部实现常量（动态候选源超时上限 30000ms，防止恶意/卡死源拖住补全；运行时可由协议 cutoffMs 在范围内覆盖）"
+   ]
+  },
   "modules/abstractions/async_lock/transport/NamedPipeTransport.cs": {
    "MaxMessageSize": [
     "int",

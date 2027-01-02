@@ -203,6 +203,7 @@ public static class ProtocolHelpRenderer {
             sb.AppendLine(".SH EXIT STATUS");
             foreach (var code in protocol.ExitCodes ?? [])
                 sb.AppendLine(".TP\n.B " + code.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + EscapeMan(code.Summary));
+            AppendConfigSection(sb, protocol, HelpFormat.Man);
             return sb.ToString();
         }
         sb.AppendLine("# " + protocol.Exe.Name + " — " + protocol.Exe.Summary);
@@ -236,10 +237,11 @@ public static class ProtocolHelpRenderer {
         foreach (var code in protocol.ExitCodes ?? [])
             sb.AppendLine("| " + code.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " | " + EscapeCell(code.Summary) + " |");
         sb.AppendLine();
+        AppendConfigSection(sb, protocol, HelpFormat.Markdown);
         return sb.ToString();
     }
 
-    /// <summary>按路由渲染命令子树概览；根返回概览；叶子节点在协议中声明了参数时渲染协议帮助，否则返回 null 交回旧帮助。</summary>
+    /// <summary>按路由渲染命令子树概览；根返回概览；协议中命中的节点（含无参叶子）统一走协议渲染；未知路由在查找阶段返回 null 交回旧帮助。</summary>
     public static string? RenderCommand(JccProtocol protocol, string? route, HelpFormat format) {
         var segments = (route ?? string.Empty)
             .Split([' ', '\t', '/', '.'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -255,8 +257,6 @@ public static class ProtocolHelpRenderer {
         }
         if (node == protocol.Root)
             return RenderOverview(protocol, format);
-        if ((node.SubCommands ?? []).Length == 0 && (node.Parameters ?? []).Length == 0)
-            return null;
         var displayName = protocol.Exe.Name + " " + string.Join(" ", path);
         return format switch {
             HelpFormat.Man => RenderManCommand(node, displayName),
@@ -397,8 +397,24 @@ public static class ProtocolHelpRenderer {
         return sb.ToString();
     }
 
-    private static string RenderTextOverview(JccProtocol protocol) =>
-        RenderTextCommand(protocol.Root, protocol.Exe.Name, protocol.Exe.Summary);
+    private static string RenderTextOverview(JccProtocol protocol) {
+        var body = RenderTextCommand(protocol.Root, protocol.Exe.Name, protocol.Exe.Summary);
+        if (!HasConfigEntries(protocol))
+            return body;
+        return body.TrimEnd() + Environment.NewLine + Environment.NewLine + RenderConfig(protocol, HelpFormat.Text);
+    }
+
+    /// <summary>协议是否登记了配置项（无配置的 exe 根帮助不输出空配置章节）。</summary>
+    private static bool HasConfigEntries(JccProtocol protocol) =>
+        ProtocolConfigProjector.Flatten(protocol).Length > 0;
+
+    /// <summary>有配置项时向概览追加同源配置章节（Markdown / Man）；无配置不追加。</summary>
+    private static void AppendConfigSection(StringBuilder sb, JccProtocol protocol, HelpFormat format) {
+        if (!HasConfigEntries(protocol))
+            return;
+        sb.AppendLine(RenderConfig(protocol, format).TrimEnd());
+        sb.AppendLine();
+    }
 
     private static string FormatTextFlag(Parameter parameter) {
         var flag = string.IsNullOrEmpty(parameter.ShortName) ? parameter.Name : parameter.ShortName + ", " + parameter.Name;

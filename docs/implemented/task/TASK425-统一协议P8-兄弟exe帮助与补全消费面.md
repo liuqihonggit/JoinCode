@@ -1,6 +1,6 @@
 # TASK425 — 统一协议 P8：兄弟 exe 的 `--help` / `--jcc-complete` 消费面
 
-- 状态：完成（本机真机验收通过；待 PR/CI）
+- 状态：完成（P8 已通过 PR #1250 合并；P9 续写并本机真机验收通过，待 PR/CI）
 - 日期：2027-01-03
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [TASK424](TASK424-JCC统一协议-分期施工总账.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)
 
@@ -57,3 +57,47 @@
 - 兄弟 exe 的 `--jcc-config`/`--jcc-object` 未铺开；跨 exe 对象存储归属/共享未实现。
 - 兄弟 exe 本地 `--jcc-complete` 只做静态协议补全（无动态源执行器）；动态源由 `jcc --jcc-complete` 走 `DynamicCompletionRunner`。
 - 本地按用户要求未跑全量编译/Release AOT，待 PR CI 覆盖。
+
+## 5. P9：jcc-gh 分组/动作树协议化（2027-01-03 续）
+
+### 5.1 目标
+
+把 P8 保留的 `jcc-gh <group> --help` 分组级帮助与分组/子分组补全迁入统一协议：`jcc-gh.yaml` 登记 32 个分组下的动作树，帮助/补全/schema 三出口继续从同一份协议投影。
+
+### 5.2 实现
+
+- **协议动作树**：`resources/protocol/jcc-gh.yaml` 为 32 个顶层分组补齐动作子节点：28 个分组直接挂动作，`repo` 下挂 `autolink`/`deploy-key`/`gitignore`/`license` 4 个子分组及动作，共 171 个动作节点；每个节点带 `name`/`id`/`summary`/`examples`。`gh_repo_gitignore` 别名归并到 `gh_repo_gitignore_list`；`gh_ci_alerts` 无 CLI 分组入口，未纳入。
+- **路由帮助渲染**：`ProtocolHelpRenderer` 新增 `RenderCommand(protocol, route, format)`，按协议路由定位命令节点并渲染 Text/Markdown/Man 三种格式；根节点复用既有概览，非根且仍有子命令的节点输出摘要、用法、选项、子命令列表与示例，叶子节点返回 null 交回旧帮助。
+- **入口拦截**：`ProtocolEntry.HandleHelp` 解析帮助前的路由 token：能命中协议中带子命令的分组/子分组时输出协议帮助；命中叶子（如 `jcc-gh pr view --help`）或未知路径时返回 false 落回旧路径；复用既有 `JccProtocol` / `JccProtocolSchema` / `JccProtocolComplete` / `JccProtocolHelp` 开关，不新增开关。
+- **单测**：`ProtocolHelpRendererTests` 新增 `RenderCommand_GroupNodeRendersChildrenAndLeafReturnsNull`（覆盖分组/嵌套/叶子/未知路径）。
+
+### 5.3 验收
+
+- **构建**：`dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore` → 0 个警告 / 0 个错误。
+- **单测**：`dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj -c Debug --no-restore` → 27 通过 0 失败。
+- **分组/子分组帮助**：
+  - `jcc-gh pr --help` exit 0，首行 `jcc-gh pr — GitHub pr 分组命令`，列出 19 个动作（`checkout`/`checks`/`close`/`comment`/`create`/`diff`/`edit`/`list`/`lock`/`merge`/`ready`/`reopen`/`revert`/`review`/`status`/`unlock`/`update-branch`/`view`/`wait`）及摘要。
+  - `jcc-gh repo deploy-key --help` exit 0，列出 `add`/`delete`/`list` 及摘要；`jcc-gh repo --help` 同时列出 `autolink`/`deploy-key`/`gitignore`/`license` 子分组。
+  - `jcc-gh pr view --help` exit 0，仍为旧工具帮助（首行 `工具: gh_pr_view`，保留必填/可选参数表）。
+  - `jcc-gh pr --help --help-format markdown` 输出 `# jcc-gh pr — GitHub pr 分组命令`；`--help-format man` 输出 `.TH JCC\-GH PR 1` 和 `.SH COMMANDS`。
+- **补全与协议投影**：`jcc-gh --jcc-complete --path pr --partial c` → `checkout`/`checks`/`close`/`comment`/`create`（exit 0）；`jcc --jcc-complete --exe jcc-gh --path "repo deploy-key" --partial ""` → `add`/`delete`/`list`（exit 0）；`jcc-gh --jcc-schema --path pr --depth 1` 的 `subCommands` 含动作节点与 `summary`/`id`/`examples`。
+- **开关二值（原样输出留档 `.xxx/logs/`）**：
+  - `p9-group-help-off.txt` / `p9-group-help-on.txt`：`JCC_UNIFIED_PROTOCOL=0` 时 `jcc-gh pr --help` 为旧分组帮助（`分组: pr` / `可用子命令 (19)`，exit 0）；`JCC_UNIFIED_PROTOCOL=1` 时为协议分组帮助（`jcc-gh pr — GitHub pr 分组命令` + 摘要，exit 0）。
+  - `p9-complete-off.txt` / `p9-complete-on.txt`：`JCC_UNIFIED_PROTOCOL_COMPLETE=0` 时同一补全输入 exit 1（`error: 缺少 gh 分组`）；`=1` 时 exit 0 输出 `checkout`/`checks`/`close`/`comment`/`create`。
+- **单源变异**：临时将 `jcc-gh.yaml` 中 `pr` 分组 `summary` 改为 `P9单源分组摘要探针` 并重建 `JoinCode` → `jcc-gh pr --help` 首行与 `jcc-gh --jcc-schema --path pr --depth 0` 的 `summary` 同步变化，补全候选不变；恢复原文后文件 SHA-256 与变异前一致并重建通过。
+- **静态门禁（均 exit 0）**：`Verify-TaskNumbering.py`（418 份任务文档）、`Verify-DocMetadata.py --check-index`（245 个 ADR 索引对账）、`Verify-ConstClassification.py`（405 项在册）、`Verify-FeatureFlagCatalog.py`（195 开关）、`Verify-LineEndings.py`（全部 LF）、`Verify-JccaRegulation.py`（零锁/状态机等通过）。
+
+### 5.4 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `jcc-gh.yaml` 分组/子分组/动作节点登记 | `resources/protocol/jcc-gh.yaml` / 协议生成器 | 已实现：32 分组下 171 个动作节点，含摘要/示例/Id | 已验收：协议投影、分组帮助、子分组帮助均从 YAML 输出；单源变异同步 help/schema |
+| `ProtocolHelpRenderer.RenderCommand` + `ProtocolEntry.HandleHelp` 路由拦截 | `ProtocolEntry` / `ProtocolHelpRenderer` / `jcc-gh` | 已实现：分组/子分组三种格式帮助；叶子与未知路由落回旧路径；不新增开关 | 已验收：`pr --help`、`repo deploy-key --help`、`pr view --help`、`pr --help-format markdown/man` 均 exit 0；二值日志留档 |
+| 分组/子分组补全与协议 schema 动作树 | `ProtocolCompletion` / `jcc --jcc-complete --exe jcc-gh` / `--jcc-schema` | 已实现：动作节点进入递归子命令树 | 已验收：本地与跨 exe 补全输出符合；`--path pr --depth 1` 含动作节点 |
+| 单测 | `ProtocolHelpRendererTests` | 已实现：新增 1 例 | 已验收：协议测试 27/27 |
+
+### 5.5 边界（后续期处理）
+
+- `jcc-gh` 动作节点的参数、别名与执行映射仍由工具 handler 上的 `[McpTool]`/`[McpToolParameter]` 与 `resources/tools/gh_cli.yml` 驱动；`jcc-gh pr view --help` 等叶子帮助仍是旧工具帮助，动作参数尚未迁入 `jcc-gh.yaml`。
+- 分组/子分组的协议帮助使用的是动作名与摘要；动作参数的补全仍依赖旧链路或后续把参数迁入协议后由 `ProtocolCompletion` 统一提供。
+- `gh_ci_alerts` 未发现 CLI 分组入口，暂未纳入协议动作树。

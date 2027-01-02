@@ -1,224 +1,1285 @@
-# jcc-gh 的唯一真相（ADR 0271 / TASK424 P7）
-protocolVersion: "1.1"
+# jcc-gh 的唯一真相（ADR 0271 / TASK424 P7 / TASK425 P9 动作树）
+protocolVersion: '1.1'
 exe:
   name: jcc-gh
   version: 1.0.0
   summary: JoinCode GitHub CLI 独立卫星工具（gh 风格分组命令）
-  capabilities: [schema, help, complete]
+  capabilities:
+  - schema
+  - help
+  - complete
 root:
   name: jcc-gh
   summary: JoinCode GitHub 工具根命令
   parameters:
-    - name: "--json"
-      type: Bool
-      summary: "输出 JSON"
-    - name: "--no-cache"
-      type: Bool
-      summary: "跳过本地缓存"
-    - name: "--version"
-      type: Bool
-      summary: "输出版本与用法提示"
-    - name: "--call-tool"
-      type: String
-      summary: "按工具名直调（内部节点用）"
+  - name: --json
+    type: Bool
+    summary: 输出 JSON
+  - name: --no-cache
+    type: Bool
+    summary: 跳过本地缓存
+  - name: --version
+    type: Bool
+    summary: 输出版本与用法提示
+  - name: --call-tool
+    type: String
+    summary: 按工具名直调（内部节点用）
   subCommands:
-    - name: pr
-      id: Pr
-      summary: "GitHub pr 分组命令"
+  - name: pr
+    id: Pr
+    summary: GitHub pr 分组命令
+    examples:
+    - description: 查看 pr 分组帮助
+      commandLine: jcc-gh pr --help
+    subCommands:
+    - name: checkout
+      id: GhPrCheckout
+      summary: 检出 PR 分支到本地(支持自定义分支名/强制/detached HEAD)
       examples:
-        - description: "查看 pr 分组帮助"
-          commandLine: "jcc-gh pr --help"
-    - name: issue
-      id: Issue
-      summary: "GitHub issue 分组命令"
+      - description: 查看 checkout 帮助
+        commandLine: jcc-gh pr checkout --help
+    - name: checks
+      id: GhPrChecks
+      summary: 查看 PR 的 CI 检查状态(支持 required 过滤/watch 轮询/fail-fast)
       examples:
-        - description: "查看 issue 分组帮助"
-          commandLine: "jcc-gh issue --help"
-    - name: repo
-      id: Repo
-      summary: "GitHub repo 分组命令"
+      - description: 查看 checks 帮助
+        commandLine: jcc-gh pr checks --help
+    - name: close
+      id: GhPrClose
+      summary: 关闭 PR(可附评论,可选删除分支)
       examples:
-        - description: "查看 repo 分组帮助"
-          commandLine: "jcc-gh repo --help"
-    - name: release
-      id: Release
-      summary: "GitHub release 分组命令"
+      - description: 查看 close 帮助
+        commandLine: jcc-gh pr close --help
+    - name: comment
+      id: GhPrComment
+      summary: 评论 PR
       examples:
-        - description: "查看 release 分组帮助"
-          commandLine: "jcc-gh release --help"
-    - name: run
-      id: Run
-      summary: "GitHub run 分组命令"
+      - description: 查看 comment 帮助
+        commandLine: jcc-gh pr comment --help
+    - name: create
+      id: GhPrCreate
+      summary: 创建 PR(支持 assignee/label/reviewer/milestone/body_file/fill/fill_first/dry_run/no_maintainer_edit + auto-merge)
       examples:
-        - description: "查看 run 分组帮助"
-          commandLine: "jcc-gh run --help"
-    - name: branch
-      id: Branch
-      summary: "GitHub branch 分组命令"
+      - description: 查看 create 帮助
+        commandLine: jcc-gh pr create --help
+    - name: diff
+      id: GhPrDiff
+      summary: 查看 PR diff(patch 文本,支持 name-only/exclude 过滤)
       examples:
-        - description: "查看 branch 分组帮助"
-          commandLine: "jcc-gh branch --help"
-    - name: api
-      id: Api
-      summary: "GitHub api 分组命令"
+      - description: 查看 diff 帮助
+        commandLine: jcc-gh pr diff --help
+    - name: edit
+      id: GhPrEdit
+      summary: 编辑 PR(title/body/body_file/base/label/add_label/remove_label/assignee/add_reviewer/remove_reviewer/add_assignee/remove_assignee/milestone/remove_milestone/auto_merge/merge_method)
       examples:
-        - description: "查看 api 分组帮助"
-          commandLine: "jcc-gh api --help"
-    - name: label
-      id: Label
-      summary: "GitHub label 分组命令"
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh pr edit --help
+    - name: list
+      id: GhPrList
+      summary: 列出 PR(支持状态/数量/作者/标签/指派人/分支/draft/搜索过滤)
       examples:
-        - description: "查看 label 分组帮助"
-          commandLine: "jcc-gh label --help"
-    - name: search
-      id: Search
-      summary: "GitHub search 分组命令"
+      - description: 查看 list 帮助
+        commandLine: jcc-gh pr list --help
+    - name: lock
+      id: GhPrLock
+      summary: 锁定 PR(可选原因)
       examples:
-        - description: "查看 search 分组帮助"
-          commandLine: "jcc-gh search --help"
-    - name: workflow
-      id: Workflow
-      summary: "GitHub workflow 分组命令"
+      - description: 查看 lock 帮助
+        commandLine: jcc-gh pr lock --help
+    - name: merge
+      id: GhPrMerge
+      summary: 合并 PR(支持 squash/merge/rebase + auto-merge + 自定义提交信息)
       examples:
-        - description: "查看 workflow 分组帮助"
-          commandLine: "jcc-gh workflow --help"
-    - name: auth
-      id: Auth
-      summary: "GitHub auth 分组命令"
+      - description: 查看 merge 帮助
+        commandLine: jcc-gh pr merge --help
+    - name: ready
+      id: GhPrReady
+      summary: 标记 PR 为 ready for review(--undo 转为 draft)
       examples:
-        - description: "查看 auth 分组帮助"
-          commandLine: "jcc-gh auth --help"
-    - name: config
-      id: Config
-      summary: "GitHub config 分组命令"
+      - description: 查看 ready 帮助
+        commandLine: jcc-gh pr ready --help
+    - name: reopen
+      id: GhPrReopen
+      summary: 重新打开 PR(可附评论)
       examples:
-        - description: "查看 config 分组帮助"
-          commandLine: "jcc-gh config --help"
-    - name: gist
-      id: Gist
-      summary: "GitHub gist 分组命令"
+      - description: 查看 reopen 帮助
+        commandLine: jcc-gh pr reopen --help
+    - name: revert
+      id: GhPrRevert
+      summary: 回退 PR(git revert + 创建回退 PR)
       examples:
-        - description: "查看 gist 分组帮助"
-          commandLine: "jcc-gh gist --help"
-    - name: org
-      id: Org
-      summary: "GitHub org 分组命令"
+      - description: 查看 revert 帮助
+        commandLine: jcc-gh pr revert --help
+    - name: review
+      id: GhPrReview
+      summary: 审查 PR(approve/request_changes/comment)
       examples:
-        - description: "查看 org 分组帮助"
-          commandLine: "jcc-gh org --help"
-    - name: ssh-key
-      id: SshKey
-      summary: "GitHub ssh-key 分组命令"
-      examples:
-        - description: "查看 ssh-key 分组帮助"
-          commandLine: "jcc-gh ssh-key --help"
-    - name: gpg-key
-      id: GpgKey
-      summary: "GitHub gpg-key 分组命令"
-      examples:
-        - description: "查看 gpg-key 分组帮助"
-          commandLine: "jcc-gh gpg-key --help"
-    - name: secret
-      id: Secret
-      summary: "GitHub secret 分组命令"
-      examples:
-        - description: "查看 secret 分组帮助"
-          commandLine: "jcc-gh secret --help"
-    - name: variable
-      id: Variable
-      summary: "GitHub variable 分组命令"
-      examples:
-        - description: "查看 variable 分组帮助"
-          commandLine: "jcc-gh variable --help"
-    - name: cache
-      id: Cache
-      summary: "GitHub cache 分组命令"
-      examples:
-        - description: "查看 cache 分组帮助"
-          commandLine: "jcc-gh cache --help"
-    - name: ruleset
-      id: Ruleset
-      summary: "GitHub ruleset 分组命令"
-      examples:
-        - description: "查看 ruleset 分组帮助"
-          commandLine: "jcc-gh ruleset --help"
-    - name: codespace
-      id: Codespace
-      summary: "GitHub codespace 分组命令"
-      examples:
-        - description: "查看 codespace 分组帮助"
-          commandLine: "jcc-gh codespace --help"
-    - name: discussion
-      id: Discussion
-      summary: "GitHub discussion 分组命令"
-      examples:
-        - description: "查看 discussion 分组帮助"
-          commandLine: "jcc-gh discussion --help"
-    - name: project
-      id: Project
-      summary: "GitHub project 分组命令"
-      examples:
-        - description: "查看 project 分组帮助"
-          commandLine: "jcc-gh project --help"
-    - name: alias
-      id: Alias
-      summary: "GitHub alias 分组命令"
-      examples:
-        - description: "查看 alias 分组帮助"
-          commandLine: "jcc-gh alias --help"
-    - name: extension
-      id: Extension
-      summary: "GitHub extension 分组命令"
-      examples:
-        - description: "查看 extension 分组帮助"
-          commandLine: "jcc-gh extension --help"
-    - name: browse
-      id: Browse
-      summary: "GitHub browse 分组命令"
-      examples:
-        - description: "查看 browse 分组帮助"
-          commandLine: "jcc-gh browse --help"
+      - description: 查看 review 帮助
+        commandLine: jcc-gh pr review --help
     - name: status
-      id: Status
-      summary: "GitHub status 分组命令"
+      id: GhPrStatus
+      summary: 查看 PR 状态(当前仓库 open PR)
       examples:
-        - description: "查看 status 分组帮助"
-          commandLine: "jcc-gh status --help"
-    - name: licenses
-      id: Licenses
-      summary: "GitHub licenses 分组命令"
+      - description: 查看 status 帮助
+        commandLine: jcc-gh pr status --help
+    - name: unlock
+      id: GhPrUnlock
+      summary: 解锁 PR
       examples:
-        - description: "查看 licenses 分组帮助"
-          commandLine: "jcc-gh licenses --help"
-    - name: milestone
-      id: Milestone
-      summary: "GitHub milestone 分组命令"
+      - description: 查看 unlock 帮助
+        commandLine: jcc-gh pr unlock --help
+    - name: update-branch
+      id: GhPrUpdateBranch
+      summary: 更新 PR 分支(merge/rebase)
       examples:
-        - description: "查看 milestone 分组帮助"
-          commandLine: "jcc-gh milestone --help"
-    - name: notification
-      id: Notification
-      summary: "GitHub notification 分组命令"
+      - description: 查看 update-branch 帮助
+        commandLine: jcc-gh pr update-branch --help
+    - name: view
+      id: GhPrView
+      summary: 查看 PR 详情(号/标题/状态/URL/body/变更统计)
       examples:
-        - description: "查看 notification 分组帮助"
-          commandLine: "jcc-gh notification --help"
-    - name: team
-      id: Team
-      summary: "GitHub team 分组命令"
+      - description: 查看 view 帮助
+        commandLine: jcc-gh pr view --help
+    - name: wait
+      id: GhPrWait
+      summary: 等待 PR 所有 CI checks 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即拉日志返回)
       examples:
-        - description: "查看 team 分组帮助"
-          commandLine: "jcc-gh team --help"
-    - name: collaborator
-      id: Collaborator
-      summary: "GitHub collaborator 分组命令"
+      - description: 查看 wait 帮助
+        commandLine: jcc-gh pr wait --help
+  - name: issue
+    id: Issue
+    summary: GitHub issue 分组命令
+    examples:
+    - description: 查看 issue 分组帮助
+      commandLine: jcc-gh issue --help
+    subCommands:
+    - name: close
+      id: GhIssueClose
+      summary: 关闭 Issue(可附评论/原因/重复标记)
       examples:
-        - description: "查看 collaborator 分组帮助"
-          commandLine: "jcc-gh collaborator --help"
+      - description: 查看 close 帮助
+        commandLine: jcc-gh issue close --help
+    - name: comment
+      id: GhIssueComment
+      summary: 评论 Issue
+      examples:
+      - description: 查看 comment 帮助
+        commandLine: jcc-gh issue comment --help
+    - name: create
+      id: GhIssueCreate
+      summary: 创建 Issue(支持标签/指派人/里程碑/attach/blocked_by/blocking/parent/type)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh issue create --help
+    - name: delete
+      id: GhIssueDelete
+      summary: 删除 Issue(需 yes 确认,用 GraphQL)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh issue delete --help
+    - name: develop
+      id: GhIssueDevelop
+      summary: 创建 Issue 开发分支(git checkout -b)
+      examples:
+      - description: 查看 develop 帮助
+        commandLine: jcc-gh issue develop --help
+    - name: edit
+      id: GhIssueEdit
+      summary: 编辑 Issue(title/body/body_file/label/add_label/remove_label/assignee/add_assignee/remove_assignee/milestone/remove_milestone/add_project/remove_project/attach/add_sub_issue/remove_sub_issue/parent/remove_parent/add_blocked_by/remove_blocked_by/add_blocking/remove_blocking/type/remove_type)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh issue edit --help
+    - name: list
+      id: GhIssueList
+      summary: 列出 Issue(支持状态/标签/指派人/作者/提及/里程碑/搜索/类型过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh issue list --help
+    - name: lock
+      id: GhIssueLock
+      summary: 锁定 Issue(可选原因)
+      examples:
+      - description: 查看 lock 帮助
+        commandLine: jcc-gh issue lock --help
+    - name: pin
+      id: GhIssuePin
+      summary: 固定 Issue(GraphQL pinIssue)
+      examples:
+      - description: 查看 pin 帮助
+        commandLine: jcc-gh issue pin --help
+    - name: reopen
+      id: GhIssueReopen
+      summary: 重新打开 Issue(可附评论)
+      examples:
+      - description: 查看 reopen 帮助
+        commandLine: jcc-gh issue reopen --help
+    - name: status
+      id: GhIssueStatus
+      summary: 查看 Issue 状态(当前仓库 open issue)
+      examples:
+      - description: 查看 status 帮助
+        commandLine: jcc-gh issue status --help
+    - name: transfer
+      id: GhIssueTransfer
+      summary: 转移 Issue 到另一个仓库(GraphQL transferIssue)
+      examples:
+      - description: 查看 transfer 帮助
+        commandLine: jcc-gh issue transfer --help
+    - name: unlock
+      id: GhIssueUnlock
+      summary: 解锁 Issue
+      examples:
+      - description: 查看 unlock 帮助
+        commandLine: jcc-gh issue unlock --help
+    - name: unpin
+      id: GhIssueUnpin
+      summary: 取消固定 Issue(GraphQL unpinIssue)
+      examples:
+      - description: 查看 unpin 帮助
+        commandLine: jcc-gh issue unpin --help
+    - name: view
+      id: GhIssueView
+      summary: 查看 Issue 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh issue view --help
+  - name: repo
+    id: Repo
+    summary: GitHub repo 分组命令
+    examples:
+    - description: 查看 repo 分组帮助
+      commandLine: jcc-gh repo --help
+    subCommands:
+    - name: archive
+      id: GhRepoArchive
+      summary: 归档仓库
+      examples:
+      - description: 查看 archive 帮助
+        commandLine: jcc-gh repo archive --help
+    - name: autolink
+      id: RepoAutolink
+      summary: GitHub repo autolink 子分组命令
+      examples:
+      - description: 查看 autolink 子分组帮助
+        commandLine: jcc-gh repo autolink --help
+      subCommands:
+      - name: create
+        id: GhRepoAutolinkCreate
+        summary: 创建 Autolink 引用
+        examples:
+        - description: 查看 create 帮助
+          commandLine: jcc-gh repo autolink create --help
+      - name: delete
+        id: GhRepoAutolinkDelete
+        summary: 删除 Autolink 引用
+        examples:
+        - description: 查看 delete 帮助
+          commandLine: jcc-gh repo autolink delete --help
+      - name: list
+        id: GhRepoAutolinkList
+        summary: 列出仓库 Autolink 引用
+        examples:
+        - description: 查看 list 帮助
+          commandLine: jcc-gh repo autolink list --help
+      - name: view
+        id: GhRepoAutolinkView
+        summary: 查看 Autolink 详情
+        examples:
+        - description: 查看 view 帮助
+          commandLine: jcc-gh repo autolink view --help
+    - name: clone
+      id: GhRepoClone
+      summary: 克隆仓库(支持 depth/bare/single-branch/filter/sparse)
+      examples:
+      - description: 查看 clone 帮助
+        commandLine: jcc-gh repo clone --help
+    - name: create
+      id: GhRepoCreate
+      summary: 创建仓库(public/private/internal,支持 template/clone/source/push/disable-issues/disable-wiki)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh repo create --help
+    - name: delete
+      id: GhRepoDelete
+      summary: 删除仓库(需 yes 确认)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh repo delete --help
+    - name: deploy-key
+      id: RepoDeployKey
+      summary: GitHub repo deploy-key 子分组命令
+      examples:
+      - description: 查看 deploy-key 子分组帮助
+        commandLine: jcc-gh repo deploy-key --help
+      subCommands:
+      - name: add
+        id: GhRepoDeployKeyAdd
+        summary: 添加 Deploy Key
+        examples:
+        - description: 查看 add 帮助
+          commandLine: jcc-gh repo deploy-key add --help
+      - name: delete
+        id: GhRepoDeployKeyDelete
+        summary: 删除 Deploy Key
+        examples:
+        - description: 查看 delete 帮助
+          commandLine: jcc-gh repo deploy-key delete --help
+      - name: list
+        id: GhRepoDeployKeyList
+        summary: 列出仓库 Deploy Key
+        examples:
+        - description: 查看 list 帮助
+          commandLine: jcc-gh repo deploy-key list --help
+    - name: edit
+      id: GhRepoEdit
+      summary: 编辑仓库(description/homepage/visibility/default_branch/issues/wiki/projects/discussions/merge_methods/security/topics/template)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh repo edit --help
+    - name: fork
+      id: GhRepoFork
+      summary: Fork 仓库(可选指定组织/fork-name/default-branch-only)
+      examples:
+      - description: 查看 fork 帮助
+        commandLine: jcc-gh repo fork --help
+    - name: gitignore
+      id: RepoGitignore
+      summary: GitHub repo gitignore 子分组命令
+      examples:
+      - description: 查看 gitignore 子分组帮助
+        commandLine: jcc-gh repo gitignore --help
+      subCommands:
+      - name: list
+        id: GhRepoGitignoreList
+        summary: 列出可用 gitignore 模板
+        examples:
+        - description: 查看 list 帮助
+          commandLine: jcc-gh repo gitignore list --help
+      - name: view
+        id: GhRepoGitignoreView
+        summary: 查看 gitignore 模板内容
+        examples:
+        - description: 查看 view 帮助
+          commandLine: jcc-gh repo gitignore view --help
+    - name: license
+      id: RepoLicense
+      summary: GitHub repo license 子分组命令
+      examples:
+      - description: 查看 license 子分组帮助
+        commandLine: jcc-gh repo license --help
+      subCommands:
+      - name: list
+        id: GhRepoLicenseList
+        summary: 列出常用 license
+        examples:
+        - description: 查看 list 帮助
+          commandLine: jcc-gh repo license list --help
+      - name: view
+        id: GhRepoLicenseView
+        summary: 查看 license 详情
+        examples:
+        - description: 查看 view 帮助
+          commandLine: jcc-gh repo license view --help
+    - name: list
+      id: GhRepoList
+      summary: 列出自己可访问的仓库(支持语言/可见性/source/fork/archived/topic 过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh repo list --help
+    - name: rename
+      id: GhRepoRename
+      summary: 重命名仓库
+      examples:
+      - description: 查看 rename 帮助
+        commandLine: jcc-gh repo rename --help
+    - name: set-default
+      id: GhRepoSetDefault
+      summary: 设置默认仓库(本地 git config,与官方 gh CLI 一致)
+      examples:
+      - description: 查看 set-default 帮助
+        commandLine: jcc-gh repo set-default --help
+    - name: set-default-branch
+      id: GhRepoSetDefaultBranch
+      summary: 设置默认分支(REST API PATCH default_branch)
+      examples:
+      - description: 查看 set-default-branch 帮助
+        commandLine: jcc-gh repo set-default-branch --help
+    - name: sync
+      id: GhRepoSync
+      summary: 同步 Fork 仓库(从上游拉取更新)
+      examples:
+      - description: 查看 sync 帮助
+        commandLine: jcc-gh repo sync --help
+    - name: unarchive
+      id: GhRepoUnarchive
+      summary: 取消归档仓库
+      examples:
+      - description: 查看 unarchive 帮助
+        commandLine: jcc-gh repo unarchive --help
+    - name: view
+      id: GhRepoView
+      summary: 查看仓库详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh repo view --help
+  - name: release
+    id: Release
+    summary: GitHub release 分组命令
+    examples:
+    - description: 查看 release 分组帮助
+      commandLine: jcc-gh release --help
+    subCommands:
+    - name: create
+      id: GhReleaseCreate
+      summary: 创建 Release(支持 draft/prerelease/自动生成 notes/discussion_category/notes_from_tag/verify_tag)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh release create --help
+    - name: delete
+      id: GhReleaseDelete
+      summary: 删除 Release(可选同时删除 git tag)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh release delete --help
+    - name: delete-asset
+      id: GhReleaseDeleteAsset
+      summary: 删除 Release asset
+      examples:
+      - description: 查看 delete-asset 帮助
+        commandLine: jcc-gh release delete-asset --help
+    - name: download
+      id: GhReleaseDownload
+      summary: 下载 Release asset(复用多线程分片+断点续传,支持 clobber/skip_existing)
+      examples:
+      - description: 查看 download 帮助
+        commandLine: jcc-gh release download --help
+    - name: edit
+      id: GhReleaseEdit
+      summary: 编辑 Release(tag/name/notes/draft/prerelease/target/latest)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh release edit --help
+    - name: list
+      id: GhReleaseList
+      summary: 列出 Release(支持排除 draft/prerelease)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh release list --help
+    - name: upload
+      id: GhReleaseUpload
+      summary: 上传 asset 到 Release(支持 clobber 覆盖)
+      examples:
+      - description: 查看 upload 帮助
+        commandLine: jcc-gh release upload --help
+    - name: verify
+      id: GhReleaseVerify
+      summary: 验证 Release 签名(获取 attestation 元数据)
+      examples:
+      - description: 查看 verify 帮助
+        commandLine: jcc-gh release verify --help
+    - name: verify-asset
+      id: GhReleaseVerifyAsset
+      summary: 验证 Asset 文件签名(SHA256 + attestation)
+      examples:
+      - description: 查看 verify-asset 帮助
+        commandLine: jcc-gh release verify-asset --help
+    - name: view
+      id: GhReleaseView
+      summary: 查看 Release 详情(含 asset 列表)
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh release view --help
+  - name: run
+    id: Run
+    summary: GitHub run 分组命令
+    examples:
+    - description: 查看 run 分组帮助
+      commandLine: jcc-gh run --help
+    subCommands:
+    - name: cancel
+      id: GhRunCancel
+      summary: 取消 Actions Run
+      examples:
+      - description: 查看 cancel 帮助
+        commandLine: jcc-gh run cancel --help
+    - name: delete
+      id: GhRunDelete
+      summary: 删除 Actions Run
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh run delete --help
+    - name: download
+      id: GhRunDownload
+      summary: 下载 Run artifact(zip 文件,支持名称过滤)
+      examples:
+      - description: 查看 download 帮助
+        commandLine: jcc-gh run download --help
+    - name: list
+      id: GhRunList
+      summary: 列出 Actions Run(支持状态/分支/事件/工作流/用户/commit/创建时间过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh run list --help
+    - name: rerun
+      id: GhRunRerun
+      summary: 重跑 Actions Run(默认只重跑失败的 job,支持 debug 日志和指定 job)
+      examples:
+      - description: 查看 rerun 帮助
+        commandLine: jcc-gh run rerun --help
+    - name: view
+      id: GhRunView
+      summary: 查看 Run 详情/日志(expand 按步骤展开+文件级缓存跨进程,filter 按标记过滤,start_line 分页续读(1-indexed),refresh 强制刷新,web 返回 URL,attempt 指定重试次数)
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh run view --help
+    - name: wait
+      id: GhRunWait
+      summary: 等待 Actions Run 完成(指数退避轮询+进度回调,完成才返回;fail_fast=运行中 job 失败立即返回)
+      examples:
+      - description: 查看 wait 帮助
+        commandLine: jcc-gh run wait --help
+    - name: watch
+      id: GhRunWatch
+      summary: 观察 Run 直到完成(指数退避轮询+进度)
+      examples:
+      - description: 查看 watch 帮助
+        commandLine: jcc-gh run watch --help
+  - name: branch
+    id: Branch
+    summary: GitHub branch 分组命令
+    examples:
+    - description: 查看 branch 分组帮助
+      commandLine: jcc-gh branch --help
+    subCommands:
+    - name: audit-protection
+      id: GhBranchAuditProtection
+      summary: '审计分支保护: 对比 CI yml matrix 测试 job 与 required_status_checks, 报告差异(不修改)'
+      examples:
+      - description: 查看 audit-protection 帮助
+        commandLine: jcc-gh branch audit-protection --help
+    - name: create
+      id: GhBranchCreate
+      summary: 创建分支(从指定 SHA 或源分支创建)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh branch create --help
+    - name: delete
+      id: GhBranchDelete
+      summary: 删除分支
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh branch delete --help
+    - name: list
+      id: GhBranchList
+      summary: 列出仓库分支(支持 protected 过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh branch list --help
+    - name: rename
+      id: GhBranchRename
+      summary: 重命名分支
+      examples:
+      - description: 查看 rename 帮助
+        commandLine: jcc-gh branch rename --help
+    - name: sync-protection
+      id: GhBranchSyncProtection
+      summary: '同步分支保护: 从所有 CI yml 读取 job 名, 对比 required_status_checks, PUT 完整 protection 端点同步差异'
+      examples:
+      - description: 查看 sync-protection 帮助
+        commandLine: jcc-gh branch sync-protection --help
+    - name: view
+      id: GhBranchView
+      summary: 查看分支详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh branch view --help
+  - name: api
+    id: Api
+    summary: GitHub api 分组命令
+    examples:
+    - description: 查看 api 分组帮助
+      commandLine: jcc-gh api --help
+  - name: label
+    id: Label
+    summary: GitHub label 分组命令
+    examples:
+    - description: 查看 label 分组帮助
+      commandLine: jcc-gh label --help
+    subCommands:
+    - name: clone
+      id: GhLabelClone
+      summary: 克隆标签(从源仓库复制到目标仓库)
+      examples:
+      - description: 查看 clone 帮助
+        commandLine: jcc-gh label clone --help
+    - name: create
+      id: GhLabelCreate
+      summary: 创建标签(--force 更新已存在)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh label create --help
+    - name: delete
+      id: GhLabelDelete
+      summary: 删除标签(需 yes 确认)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh label delete --help
+    - name: edit
+      id: GhLabelEdit
+      summary: 编辑标签(颜色/描述/重命名)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh label edit --help
+    - name: list
+      id: GhLabelList
+      summary: 列出仓库标签(支持 search/sort/order)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh label list --help
+    - name: view
+      id: GhLabelView
+      summary: 查看标签详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh label view --help
+  - name: search
+    id: Search
+    summary: GitHub search 分组命令
+    examples:
+    - description: 查看 search 分组帮助
+      commandLine: jcc-gh search --help
+    subCommands:
+    - name: code
+      id: GhSearchCode
+      summary: 搜索 GitHub 代码
+      examples:
+      - description: 查看 code 帮助
+        commandLine: jcc-gh search code --help
+    - name: commits
+      id: GhSearchCommits
+      summary: 搜索 GitHub 提交
+      examples:
+      - description: 查看 commits 帮助
+        commandLine: jcc-gh search commits --help
+    - name: issues
+      id: GhSearchIssues
+      summary: 搜索 GitHub Issue
+      examples:
+      - description: 查看 issues 帮助
+        commandLine: jcc-gh search issues --help
+    - name: prs
+      id: GhSearchPrs
+      summary: 搜索 GitHub PR
+      examples:
+      - description: 查看 prs 帮助
+        commandLine: jcc-gh search prs --help
+    - name: repos
+      id: GhSearchRepos
+      summary: 搜索 GitHub 仓库
+      examples:
+      - description: 查看 repos 帮助
+        commandLine: jcc-gh search repos --help
+    - name: users
+      id: GhSearchUsers
+      summary: 搜索 GitHub 用户
+      examples:
+      - description: 查看 users 帮助
+        commandLine: jcc-gh search users --help
+  - name: workflow
+    id: Workflow
+    summary: GitHub workflow 分组命令
+    examples:
+    - description: 查看 workflow 分组帮助
+      commandLine: jcc-gh workflow --help
+    subCommands:
+    - name: disable
+      id: GhWorkflowDisable
+      summary: 禁用 Workflow
+      examples:
+      - description: 查看 disable 帮助
+        commandLine: jcc-gh workflow disable --help
+    - name: enable
+      id: GhWorkflowEnable
+      summary: 启用 Workflow
+      examples:
+      - description: 查看 enable 帮助
+        commandLine: jcc-gh workflow enable --help
+    - name: list
+      id: GhWorkflowList
+      summary: 列出仓库 Workflow
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh workflow list --help
+    - name: run
+      id: GhWorkflowRun
+      summary: 触发 Workflow 运行(workflow_dispatch)
+      examples:
+      - description: 查看 run 帮助
+        commandLine: jcc-gh workflow run --help
+    - name: view
+      id: GhWorkflowView
+      summary: 查看 Workflow 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh workflow view --help
+  - name: auth
+    id: Auth
+    summary: GitHub auth 分组命令
+    examples:
+    - description: 查看 auth 分组帮助
+      commandLine: jcc-gh auth --help
+    subCommands:
+    - name: login
+      id: GhAuthLogin
+      summary: 登录 GitHub(PAT token 验证后保存到 hosts.yml)
+      examples:
+      - description: 查看 login 帮助
+        commandLine: jcc-gh auth login --help
+    - name: logout
+      id: GhAuthLogout
+      summary: 登出 GitHub(从 hosts.yml 删除认证信息)
+      examples:
+      - description: 查看 logout 帮助
+        commandLine: jcc-gh auth logout --help
+    - name: refresh
+      id: GhAuthRefresh
+      summary: 刷新 GitHub Auth token(提示用系统 gh)
+      examples:
+      - description: 查看 refresh 帮助
+        commandLine: jcc-gh auth refresh --help
+    - name: setup-git
+      id: GhAuthSetupGit
+      summary: 配置 git credential helper 使用 gh
+      examples:
+      - description: 查看 setup-git 帮助
+        commandLine: jcc-gh auth setup-git --help
+    - name: status
+      id: GhAuthStatus
+      summary: 查看 GitHub Auth 状态
+      examples:
+      - description: 查看 status 帮助
+        commandLine: jcc-gh auth status --help
+    - name: token
+      id: GhAuthToken
+      summary: 获取 GitHub Auth token(从 hosts.yml 读取)
+      examples:
+      - description: 查看 token 帮助
+        commandLine: jcc-gh auth token --help
+  - name: config
+    id: Config
+    summary: GitHub config 分组命令
+    examples:
+    - description: 查看 config 分组帮助
+      commandLine: jcc-gh config --help
+    subCommands:
+    - name: get
+      id: GhConfigGet
+      summary: 读取 gh 配置(读写 config.yml)
+      examples:
+      - description: 查看 get 帮助
+        commandLine: jcc-gh config get --help
+    - name: list
+      id: GhConfigList
+      summary: 列出 gh 配置(读写 config.yml)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh config list --help
+    - name: set
+      id: GhConfigSet
+      summary: 写入 gh 配置(读写 config.yml)
+      examples:
+      - description: 查看 set 帮助
+        commandLine: jcc-gh config set --help
+  - name: gist
+    id: Gist
+    summary: GitHub gist 分组命令
+    examples:
+    - description: 查看 gist 分组帮助
+      commandLine: jcc-gh gist --help
+    subCommands:
+    - name: clone
+      id: GhGistClone
+      summary: 克隆 Gist 到本地
+      examples:
+      - description: 查看 clone 帮助
+        commandLine: jcc-gh gist clone --help
+    - name: create
+      id: GhGistCreate
+      summary: 创建 Gist
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh gist create --help
+    - name: delete
+      id: GhGistDelete
+      summary: 删除 Gist
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh gist delete --help
+    - name: edit
+      id: GhGistEdit
+      summary: 编辑 Gist(描述/文件内容)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh gist edit --help
+    - name: list
+      id: GhGistList
+      summary: 列出当前用户的 Gist
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh gist list --help
+    - name: rename
+      id: GhGistRename
+      summary: 重命名 Gist 文件
+      examples:
+      - description: 查看 rename 帮助
+        commandLine: jcc-gh gist rename --help
+    - name: view
+      id: GhGistView
+      summary: 查看 Gist 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh gist view --help
+  - name: org
+    id: Org
+    summary: GitHub org 分组命令
+    examples:
+    - description: 查看 org 分组帮助
+      commandLine: jcc-gh org --help
+    subCommands:
+    - name: list
+      id: GhOrgList
+      summary: 列出当前用户的组织
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh org list --help
+    - name: view
+      id: GhOrgView
+      summary: 查看组织详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh org view --help
+  - name: ssh-key
+    id: SshKey
+    summary: GitHub ssh-key 分组命令
+    examples:
+    - description: 查看 ssh-key 分组帮助
+      commandLine: jcc-gh ssh-key --help
+    subCommands:
+    - name: add
+      id: GhSshKeyAdd
+      summary: 添加 SSH Key
+      examples:
+      - description: 查看 add 帮助
+        commandLine: jcc-gh ssh-key add --help
+    - name: delete
+      id: GhSshKeyDelete
+      summary: 删除 SSH Key
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh ssh-key delete --help
+    - name: list
+      id: GhSshKeyList
+      summary: 列出 SSH Key
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh ssh-key list --help
+    - name: view
+      id: GhSshKeyView
+      summary: 查看 SSH Key 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh ssh-key view --help
+  - name: gpg-key
+    id: GpgKey
+    summary: GitHub gpg-key 分组命令
+    examples:
+    - description: 查看 gpg-key 分组帮助
+      commandLine: jcc-gh gpg-key --help
+    subCommands:
+    - name: add
+      id: GhGpgKeyAdd
+      summary: 添加 GPG Key
+      examples:
+      - description: 查看 add 帮助
+        commandLine: jcc-gh gpg-key add --help
+    - name: delete
+      id: GhGpgKeyDelete
+      summary: 删除 GPG Key
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh gpg-key delete --help
+    - name: list
+      id: GhGpgKeyList
+      summary: 列出 GPG Key
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh gpg-key list --help
+    - name: view
+      id: GhGpgKeyView
+      summary: 查看 GPG Key 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh gpg-key view --help
+  - name: secret
+    id: Secret
+    summary: GitHub secret 分组命令
+    examples:
+    - description: 查看 secret 分组帮助
+      commandLine: jcc-gh secret --help
+    subCommands:
+    - name: delete
+      id: GhSecretDelete
+      summary: 删除 Secret
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh secret delete --help
+    - name: list
+      id: GhSecretList
+      summary: 列出仓库 Secret
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh secret list --help
+    - name: set
+      id: GhSecretSet
+      summary: 设置 Secret(加密后 PUT API)
+      examples:
+      - description: 查看 set 帮助
+        commandLine: jcc-gh secret set --help
+  - name: variable
+    id: Variable
+    summary: GitHub variable 分组命令
+    examples:
+    - description: 查看 variable 分组帮助
+      commandLine: jcc-gh variable --help
+    subCommands:
+    - name: delete
+      id: GhVariableDelete
+      summary: 删除 Variable
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh variable delete --help
+    - name: get
+      id: GhVariableGet
+      summary: 获取 Variable 值
+      examples:
+      - description: 查看 get 帮助
+        commandLine: jcc-gh variable get --help
+    - name: list
+      id: GhVariableList
+      summary: 列出仓库 Variable
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh variable list --help
+    - name: set
+      id: GhVariableSet
+      summary: 设置 Variable
+      examples:
+      - description: 查看 set 帮助
+        commandLine: jcc-gh variable set --help
+  - name: cache
+    id: Cache
+    summary: GitHub cache 分组命令
+    examples:
+    - description: 查看 cache 分组帮助
+      commandLine: jcc-gh cache --help
+    subCommands:
+    - name: clear-log
+      id: GhCacheClearLog
+      summary: 立即清理本地日志缓存(LSM-Tree,gh:前缀全部删除)
+      examples:
+      - description: 查看 clear-log 帮助
+        commandLine: jcc-gh cache clear-log --help
+    - name: delete
+      id: GhCacheDelete
+      summary: 删除 Actions 缓存(指定 ID 或 all=true 删全部)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh cache delete --help
+    - name: list
+      id: GhCacheList
+      summary: 列出 Actions 缓存(支持 branch/ref/key 过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh cache list --help
+  - name: ruleset
+    id: Ruleset
+    summary: GitHub ruleset 分组命令
+    examples:
+    - description: 查看 ruleset 分组帮助
+      commandLine: jcc-gh ruleset --help
+    subCommands:
+    - name: check
+      id: GhRulesetCheck
+      summary: 检查分支适用的规则集
+      examples:
+      - description: 查看 check 帮助
+        commandLine: jcc-gh ruleset check --help
+    - name: list
+      id: GhRulesetList
+      summary: 列出仓库/组织规则集
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh ruleset list --help
+    - name: view
+      id: GhRulesetView
+      summary: 查看规则集详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh ruleset view --help
+  - name: codespace
+    id: Codespace
+    summary: GitHub codespace 分组命令
+    examples:
+    - description: 查看 codespace 分组帮助
+      commandLine: jcc-gh codespace --help
+    subCommands:
+    - name: code
+      id: GhCodespaceCode
+      summary: 在 VS Code 中打开 Codespace(提示用系统 gh)
+      examples:
+      - description: 查看 code 帮助
+        commandLine: jcc-gh codespace code --help
+    - name: create
+      id: GhCodespaceCreate
+      summary: 创建 Codespace(需指定仓库+分支)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh codespace create --help
+    - name: delete
+      id: GhCodespaceDelete
+      summary: 删除 Codespace
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh codespace delete --help
+    - name: list
+      id: GhCodespaceList
+      summary: 列出 Codespace
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh codespace list --help
+    - name: ssh
+      id: GhCodespaceSsh
+      summary: SSH 到 Codespace(提示用系统 gh)
+      examples:
+      - description: 查看 ssh 帮助
+        commandLine: jcc-gh codespace ssh --help
+  - name: discussion
+    id: Discussion
+    summary: GitHub discussion 分组命令
+    examples:
+    - description: 查看 discussion 分组帮助
+      commandLine: jcc-gh discussion --help
+    subCommands:
+    - name: comment
+      id: GhDiscussionComment
+      summary: 评论 Discussion(GraphQL)
+      examples:
+      - description: 查看 comment 帮助
+        commandLine: jcc-gh discussion comment --help
+    - name: create
+      id: GhDiscussionCreate
+      summary: 创建 Discussion(GraphQL,需分类)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh discussion create --help
+    - name: edit
+      id: GhDiscussionEdit
+      summary: 编辑 Discussion(GraphQL)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh discussion edit --help
+    - name: list
+      id: GhDiscussionList
+      summary: 列出 Discussion(GraphQL)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh discussion list --help
+    - name: view
+      id: GhDiscussionView
+      summary: 查看 Discussion 详情(GraphQL)
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh discussion view --help
+  - name: project
+    id: Project
+    summary: GitHub project 分组命令
+    examples:
+    - description: 查看 project 分组帮助
+      commandLine: jcc-gh project --help
+    subCommands:
+    - name: close
+      id: GhProjectClose
+      summary: 关闭 Project(GraphQL v2)
+      examples:
+      - description: 查看 close 帮助
+        commandLine: jcc-gh project close --help
+    - name: create
+      id: GhProjectCreate
+      summary: 创建 Project(GraphQL v2)
+      examples:
+      - description: 查看 create 帮助
+        commandLine: jcc-gh project create --help
+    - name: delete
+      id: GhProjectDelete
+      summary: 删除 Project(GraphQL v2)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh project delete --help
+    - name: edit
+      id: GhProjectEdit
+      summary: 编辑 Project(GraphQL v2)
+      examples:
+      - description: 查看 edit 帮助
+        commandLine: jcc-gh project edit --help
+    - name: list
+      id: GhProjectList
+      summary: 列出 Project(GraphQL v2)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh project list --help
+    - name: view
+      id: GhProjectView
+      summary: 查看 Project 详情(GraphQL v2)
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh project view --help
+  - name: alias
+    id: Alias
+    summary: GitHub alias 分组命令
+    examples:
+    - description: 查看 alias 分组帮助
+      commandLine: jcc-gh alias --help
+    subCommands:
+    - name: delete
+      id: GhAliasDelete
+      summary: 删除别名(读写 config.yml)
+      examples:
+      - description: 查看 delete 帮助
+        commandLine: jcc-gh alias delete --help
+    - name: list
+      id: GhAliasList
+      summary: 列出别名(读写 config.yml)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh alias list --help
+    - name: set
+      id: GhAliasSet
+      summary: 设置别名(读写 config.yml)
+      examples:
+      - description: 查看 set 帮助
+        commandLine: jcc-gh alias set --help
+  - name: extension
+    id: Extension
+    summary: GitHub extension 分组命令
+    examples:
+    - description: 查看 extension 分组帮助
+      commandLine: jcc-gh extension --help
+    subCommands:
+    - name: install
+      id: GhExtensionInstall
+      summary: 安装扩展(git clone 到本地)
+      examples:
+      - description: 查看 install 帮助
+        commandLine: jcc-gh extension install --help
+    - name: list
+      id: GhExtensionList
+      summary: 列出已安装扩展(扫描本地目录)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh extension list --help
+    - name: remove
+      id: GhExtensionRemove
+      summary: 移除扩展(移动到归档目录)
+      examples:
+      - description: 查看 remove 帮助
+        commandLine: jcc-gh extension remove --help
+    - name: upgrade
+      id: GhExtensionUpgrade
+      summary: 升级扩展(git pull)
+      examples:
+      - description: 查看 upgrade 帮助
+        commandLine: jcc-gh extension upgrade --help
+  - name: browse
+    id: Browse
+    summary: GitHub browse 分组命令
+    examples:
+    - description: 查看 browse 分组帮助
+      commandLine: jcc-gh browse --help
+  - name: status
+    id: Status
+    summary: GitHub status 分组命令
+    examples:
+    - description: 查看 status 分组帮助
+      commandLine: jcc-gh status --help
+  - name: licenses
+    id: Licenses
+    summary: GitHub licenses 分组命令
+    examples:
+    - description: 查看 licenses 分组帮助
+      commandLine: jcc-gh licenses --help
+  - name: milestone
+    id: Milestone
+    summary: GitHub milestone 分组命令
+    examples:
+    - description: 查看 milestone 分组帮助
+      commandLine: jcc-gh milestone --help
+    subCommands:
+    - name: list
+      id: GhMilestoneList
+      summary: 列出 Milestone(支持状态过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh milestone list --help
+    - name: view
+      id: GhMilestoneView
+      summary: 查看 Milestone 详情
+      examples:
+      - description: 查看 view 帮助
+        commandLine: jcc-gh milestone view --help
+  - name: notification
+    id: Notification
+    summary: GitHub notification 分组命令
+    examples:
+    - description: 查看 notification 分组帮助
+      commandLine: jcc-gh notification --help
+    subCommands:
+    - name: list
+      id: GhNotificationList
+      summary: 列出 GitHub 通知(支持未读过滤)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh notification list --help
+  - name: team
+    id: Team
+    summary: GitHub team 分组命令
+    examples:
+    - description: 查看 team 分组帮助
+      commandLine: jcc-gh team --help
+    subCommands:
+    - name: list
+      id: GhTeamList
+      summary: 列出组织团队
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh team list --help
+  - name: collaborator
+    id: Collaborator
+    summary: GitHub collaborator 分组命令
+    examples:
+    - description: 查看 collaborator 分组帮助
+      commandLine: jcc-gh collaborator --help
+    subCommands:
+    - name: list
+      id: GhCollaboratorList
+      summary: 列出仓库协作者(含权限)
+      examples:
+      - description: 查看 list 帮助
+        commandLine: jcc-gh collaborator list --help
   examples:
-    - description: "查看 pr 分组帮助"
-      commandLine: "jcc-gh pr --help"
-    - description: "只读列出 issue（JSON 输出）"
-      commandLine: "jcc-gh issue list --repo owner/name --json"
+  - description: 查看 pr 分组帮助
+    commandLine: jcc-gh pr --help
+  - description: 只读列出 issue（JSON 输出）
+    commandLine: jcc-gh issue list --repo owner/name --json
 codingMap:
   layers: []
   entries: []

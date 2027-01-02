@@ -62,6 +62,24 @@ public sealed class ProtocolHelpRendererTests {
         Assert.False(ProtocolHelpRenderer.TryParseFormat("pdf", out _));
     }
 
+    [Fact]
+    public void RenderCommand_GroupNodeRendersChildrenAndLeafReturnsNull() {
+        var protocol = BuildProtocol();
+        var group = ProtocolHelpRenderer.RenderCommand(protocol, "schema", HelpFormat.Text);
+        var nested = ProtocolHelpRenderer.RenderCommand(protocol, "demo schema", HelpFormat.Markdown);
+        var leaf = ProtocolHelpRenderer.RenderCommand(protocol, "schema view", HelpFormat.Text);
+        var unknown = ProtocolHelpRenderer.RenderCommand(protocol, "missing", HelpFormat.Text);
+
+        Assert.NotNull(group);
+        Assert.Contains("demo schema", group, StringComparison.Ordinal);
+        Assert.Contains("view", group, StringComparison.Ordinal);
+        Assert.Contains("查看详情", group, StringComparison.Ordinal);
+        Assert.NotNull(nested);
+        Assert.Contains("## 子命令", nested, StringComparison.Ordinal);
+        Assert.Null(leaf);
+        Assert.Null(unknown);
+    }
+
     private static JccProtocol BuildProtocol() => new() {
         ProtocolVersion = new ProtocolVersion("1.1"),
         Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示" },
@@ -83,6 +101,14 @@ public sealed class ProtocolHelpRendererTests {
                     SelfHelp = true,
                     Examples = [new Example { Description = "示例", CommandLine = CommandLine.Parse("demo schema") }],
                     Aliases = [new CommandAlias { Id = "Rc", Name = "rc", Summary = "别名" }],
+                    SubCommands = [
+                        new CommandNode {
+                            Id = "View",
+                            Name = "view",
+                            Summary = "查看详情",
+                            Examples = [new Example { Description = "查看", CommandLine = CommandLine.Parse("demo schema view") }],
+                        },
+                    ],
                 },
             ],
         },

@@ -95,7 +95,7 @@ public static class ProtocolEntry {
     private static bool HandleHelp(string[] args, JccProtocol protocol, out int exitCode) {
         exitCode = 0;
         var hasSubCommands = (protocol.Root.SubCommands ?? []).Length > 0;
-        var hasNonRootToken = false;
+        var routeParts = new List<string>();
         for (var i = 0; i < args.Length; i++) {
             var arg = args[i];
             if (arg is HelpLongFlag or HelpShortFlag)
@@ -109,10 +109,9 @@ public static class ProtocolEntry {
                 i++;
                 continue;
             }
-            hasNonRootToken = true;
+            routeParts.Add(arg);
         }
-        // 有子命令的 exe（如 jcc-gh）保留组级帮助（jcc-gh pr --help）走原路径，只接管根 --help。
-        if (hasNonRootToken && hasSubCommands)
+        if (routeParts.Count > 0 && !hasSubCommands)
             return false;
 
         var format = HelpFormat.Text;
@@ -129,6 +128,13 @@ public static class ProtocolEntry {
             && !FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolHelp))
             return Fail("--help-format 非 text 格式需要启用统一协议帮助（JCC_UNIFIED_PROTOCOL_HELP）", out exitCode);
 
+        if (routeParts.Count > 0) {
+            var rendered = ProtocolHelpRenderer.RenderCommand(protocol, string.Join(" ", routeParts), format);
+            if (rendered is null)
+                return false;
+            Console.Out.WriteLine(rendered);
+            return true;
+        }
         Console.Out.WriteLine(ProtocolHelpRenderer.RenderOverview(protocol, format));
         return true;
     }

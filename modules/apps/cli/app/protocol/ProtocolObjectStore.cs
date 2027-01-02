@@ -57,7 +57,7 @@ internal static class ProtocolObjectStore {
             records.Add(new ProtocolObjectRecord {
                 ObjectId = entity.ObjectId.ToString(),
                 ObjectClass = entity.ObjectClass,
-                OwnerExe = HostObjectStore.OwnerExe,
+                Owner = HostObjectStore.JccMarker,
                 Summary = entity.Summary,
                 Fields = entity.Values,
             });

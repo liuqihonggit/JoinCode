@@ -15,17 +15,17 @@ internal sealed class ProtocolDiagnostic {
 
 /// <summary>一条配置项编译期绑定引用 — 由生成器在 Roslyn 编译期做符号存在性与类型兼容校验。</summary>
 internal sealed class BindingTarget {
-    public BindingTarget(int line, string key, string binding, string valueKind) {
+    public BindingTarget(int line, string key, string binding, string valueShape) {
         Line = line;
         Key = key;
         Binding = binding;
-        ValueKind = valueKind;
+        ValueShape = valueShape;
     }
 
     public int Line { get; }
     public string Key { get; }
     public string Binding { get; }
-    public string ValueKind { get; }
+    public string ValueShape { get; }
 }
 
 /// <summary>一次协议编译的结果 — Wire 为合法的协议 JSON 文本；有诊断时 Wire 为 null。</summary>
@@ -626,16 +626,16 @@ internal sealed class ProtocolCompiler {
     }
 
     /// <summary>解析绑定目标为 (类型元数据名, 成员名)；格式非法返回 false。</summary>
-    internal static bool TryParseBinding(string binding, out string typeName, out string memberName) {
-        typeName = "";
+    internal static bool TryParseBinding(string binding, out string metadataName, out string memberName) {
+        metadataName = "";
         memberName = "";
         if (string.IsNullOrWhiteSpace(binding)) return false;
         var lastDot = binding.LastIndexOf('.');
         if (lastDot <= 0 || lastDot == binding.Length - 1) return false;
-        typeName = binding.Substring(0, lastDot);
+        metadataName = binding.Substring(0, lastDot);
         memberName = binding.Substring(lastDot + 1);
         if (!IsIdentifier(memberName)) return false;
-        foreach (var segment in typeName.Split('.')) {
+        foreach (var segment in metadataName.Split('.')) {
             if (!IsIdentifier(segment)) return false;
         }
         return true;

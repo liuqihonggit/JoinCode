@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Protocol;
 /// <summary>
 /// 兄弟 exe 默认协议对象存储适配 — 轻量 JSON 文件（~/.jcc/protocol-objects.json），无 Entity/反射，AOT 安全。
 /// 宿主通过 EntityResolver 自有适配接入同一 <see cref="ProtocolObjectRuntime"/>，不在此实现。
-/// 跨 exe 共享同一用户目录文件；记录带 <see cref="ProtocolObjectRecord.OwnerExe"/> 归属标记，写入走临时文件+替换的原子落盘，不使用显式锁。
+/// 跨 exe 共享同一用户目录文件；记录带 <see cref="ProtocolObjectRecord.Owner"/> 归属标记，写入走临时文件+替换的原子落盘，不使用显式锁。
 /// </summary>
 public sealed class ProtocolFileObjectStore : IProtocolObjectStore {
     /// <summary>全局默认实例。</summary>
@@ -38,7 +38,7 @@ public sealed class ProtocolFileObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = objectId,
             ObjectClass = type.TypeId.Value,
-            OwnerExe = ResolveOwnerExe(),
+            Owner = ResolveOwnerExe(),
             Summary = summary,
             Fields = fields,
         };
@@ -55,7 +55,7 @@ public sealed class ProtocolFileObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = existing.ObjectId,
             ObjectClass = existing.ObjectClass,
-            OwnerExe = existing.OwnerExe,
+            Owner = existing.Owner,
             Summary = summary,
             Fields = fields,
         };

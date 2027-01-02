@@ -131,7 +131,7 @@ public sealed class ProtocolObjectRecord {
 
     /// <summary>归属 exe 名（线名 ownerExe）；空串表示历史遗留/宿主归属。</summary>
     [JsonPropertyName("ownerExe")]
-    public string OwnerExe { get; init; } = "";
+    public string Owner { get; init; } = "";
 
     /// <summary>字段键值列表。</summary>
     public ObjectValueEntry[] Fields { get; init; } = [];

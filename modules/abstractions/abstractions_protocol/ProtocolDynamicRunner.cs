@@ -49,7 +49,7 @@ public static class ProtocolDynamicRunner {
         ResolveAsync(protocol, source).GetAwaiter().GetResult();
 
     private static async Task<CompletionOutcome> RunAsync(
-        System.Diagnostics.ProcessStartInfo info, int timeout, DynamicParser parser) {
+        System.Diagnostics.ProcessStartInfo info, int cutoffMs, DynamicParser parser) {
         System.Diagnostics.Process? process = null;
         try {
             process = System.Diagnostics.Process.Start(info);
@@ -57,12 +57,12 @@ public static class ProtocolDynamicRunner {
                 return CompletionOutcome.DegradedOutcome("动态候选源启动失败: " + info.FileName);
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
-            using var cts = new CancellationTokenSource(timeout);
+            using var cts = new CancellationTokenSource(cutoffMs);
             try {
                 await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) {
                 TryKill(process);
-                return CompletionOutcome.DegradedOutcome("动态候选源超时 (" + timeout + "ms)");
+                return CompletionOutcome.DegradedOutcome("动态候选源超时 (" + cutoffMs + "ms)");
             }
             var stdout = await stdoutTask.ConfigureAwait(false);
             _ = await stderrTask.ConfigureAwait(false);

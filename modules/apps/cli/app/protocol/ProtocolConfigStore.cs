@@ -40,13 +40,13 @@ internal static class ProtocolConfigStore {
         return list.ToArray();
     }
 
-    private static string? ResolveLayerFile(string layerName, string? origin, string? root, string? home) {
+    private static string? ResolveLayerFile(string layerName, string? origin, string? projectBase, string? home) {
         if (string.Equals(layerName, "default", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(origin))
             return null;
         if (origin.StartsWith("~/", StringComparison.Ordinal) && home is not null)
             return CombineUnder(home, origin[2..]);
-        if (origin.StartsWith("{projectRoot}/", StringComparison.Ordinal) && root is not null)
-            return CombineUnder(root, origin["{projectRoot}/".Length..]);
+        if (origin.StartsWith("{projectRoot}/", StringComparison.Ordinal) && projectBase is not null)
+            return CombineUnder(projectBase, origin["{projectRoot}/".Length..]);
         return Path.IsPathRooted(origin) ? origin : null;
     }
 

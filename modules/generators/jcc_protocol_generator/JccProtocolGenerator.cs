@@ -95,9 +95,9 @@ public sealed partial class JccProtocolGenerator : IIncrementalGenerator {
     /// </summary>
     private static void ValidateBindings(SourceProductionContext spc, Compilation compilation, string source, ProtocolCompilation result) {
         foreach (var target in result.BindingTargets) {
-            if (!ProtocolCompiler.TryParseBinding(target.Binding, out var typeName, out var memberName))
+            if (!ProtocolCompiler.TryParseBinding(target.Binding, out var metadataName, out var memberName))
                 continue;
-            var typeSymbol = compilation.GetTypeByMetadataName(typeName);
+            var typeSymbol = compilation.GetTypeByMetadataName(metadataName);
             if (typeSymbol is null)
                 continue;
             ISymbol? member = null;
@@ -117,15 +117,15 @@ public sealed partial class JccProtocolGenerator : IIncrementalGenerator {
                 IFieldSymbol f => f.Type,
                 _ => null,
             };
-            if (memberType is not null && !IsCompatible(target.ValueKind, memberType)) {
+            if (memberType is not null && !IsCompatible(target.ValueShape, memberType)) {
                 spc.ReportDiagnostic(Diagnostic.Create(BindingTargetMissing, At(source, target.Line),
-                    target.Key + ": binding 成员类型 " + memberType.ToDisplayString() + " 与协议类型 " + target.ValueKind + " 不兼容: " + target.Binding));
+                    target.Key + ": binding 成员类型 " + memberType.ToDisplayString() + " 与协议类型 " + target.ValueShape + " 不兼容: " + target.Binding));
             }
         }
     }
 
-    private static bool IsCompatible(string valueKind, ITypeSymbol memberType) {
-        switch (valueKind) {
+    private static bool IsCompatible(string valueShape, ITypeSymbol memberType) {
+        switch (valueShape) {
             case "String":
                 return memberType.SpecialType == SpecialType.System_String;
             case "Int":

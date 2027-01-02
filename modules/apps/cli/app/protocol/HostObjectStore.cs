@@ -7,13 +7,13 @@ namespace JoinCode.App.Protocol;
 /// </summary>
 internal sealed class HostObjectStore : IProtocolObjectStore {
     /// <summary>宿主 exe 归属名（写入持久化记录的 ownerExe 标记）。</summary>
-    public const string OwnerExe = "jcc";
+    public const string JccMarker = "jcc";
 
     /// <inheritdoc/>
     public ProtocolObjectRecord[] LoadRecords() {
         var byId = new Dictionary<string, ProtocolObjectRecord>(StringComparer.Ordinal);
         foreach (var record in ProtocolObjectStore.LoadFile().Objects ?? []) {
-            if (string.IsNullOrEmpty(record.OwnerExe) || string.Equals(record.OwnerExe, OwnerExe, StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(record.Owner) || string.Equals(record.Owner, JccMarker, StringComparison.Ordinal))
                 byId[record.ObjectId] = record;
         }
         foreach (var session in EntityResolver.GetAll<Session>())
@@ -46,7 +46,7 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = objectId.ToString(),
             ObjectClass = typeId,
-            OwnerExe = OwnerExe,
+            Owner = JccMarker,
             Summary = summary,
             Fields = entries,
         };
@@ -61,7 +61,7 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = existing.ObjectId,
             ObjectClass = existing.ObjectClass,
-            OwnerExe = existing.OwnerExe,
+            Owner = existing.Owner,
             Summary = summary,
             Fields = entries,
         };
@@ -117,15 +117,15 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
         return record;
     }
 
-    private static ProtocolObjectRecord ProjectCreatedSession(Session session, string title, string? model) {
+    private static ProtocolObjectRecord ProjectCreatedSession(Session session, string title, string? llmId) {
         var entries = new[] {
             new ObjectValueEntry { Name = "title", Value = title },
-            new ObjectValueEntry { Name = "model", Value = model ?? string.Empty },
+            new ObjectValueEntry { Name = "model", Value = llmId ?? string.Empty },
         };
         return new ProtocolObjectRecord {
             ObjectId = session.ObjectId.ToString(),
             ObjectClass = "session",
-            OwnerExe = OwnerExe,
+            Owner = JccMarker,
             Summary = title,
             Fields = entries,
         };
@@ -153,7 +153,7 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
         return new ProtocolObjectRecord {
             ObjectId = plan.ObjectId.ToString(),
             ObjectClass = "plan",
-            OwnerExe = OwnerExe,
+            Owner = JccMarker,
             Summary = title,
             Fields = entries,
         };
@@ -162,7 +162,7 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
     private static ProtocolObjectRecord ProjectSession(Session session) => new() {
         ObjectId = session.ObjectId.ToString(),
         ObjectClass = "session",
-        OwnerExe = OwnerExe,
+        Owner = JccMarker,
         Summary = session.DisplayName,
         Fields = [
             new ObjectValueEntry { Name = "title", Value = session.DisplayName },
@@ -173,7 +173,7 @@ internal sealed class HostObjectStore : IProtocolObjectStore {
     private static ProtocolObjectRecord ProjectPlan(PlanEntity plan) => new() {
         ObjectId = plan.ObjectId.ToString(),
         ObjectClass = "plan",
-        OwnerExe = OwnerExe,
+        Owner = JccMarker,
         Summary = plan.Description ?? plan.DisplayName,
         Fields = [
             new ObjectValueEntry { Name = "title", Value = plan.Description ?? string.Empty },

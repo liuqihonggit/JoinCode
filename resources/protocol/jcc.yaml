@@ -6,7 +6,7 @@ exe:
   name: jcc
   version: 1.0.0
   summary: JoinCode AI 编程助手命令行
-  capabilities: [schema, config-read, config-write]
+  capabilities: [schema, config-read, config-write, object-create]
 root:
   name: jcc
   summary: JoinCode CLI 根命令
@@ -47,6 +47,26 @@ root:
       type: String
       early: true
       summary: "写入目标层级名（配合 --set，默认 user）"
+    - name: "--jcc-object"
+      type: Bool
+      early: true
+      summary: "对象空间入口（配合 --list / --id / --create / --type 使用）"
+    - name: "--id"
+      type: String
+      early: true
+      summary: "对象 objectId（配合 --jcc-object 查询完整字段）"
+    - name: "--type"
+      type: String
+      early: true
+      summary: "对象类型 id（配合 --jcc-object --list / --create 使用）"
+    - name: "--list"
+      type: Bool
+      early: true
+      summary: "列出对象摘要（只回 objectId 与摘要，不展开字段）"
+    - name: "--create"
+      type: String
+      early: true
+      summary: "创建对象（JSON 字段键值，如 {\"title\":\"plan\"}），需要 object-create 能力"
     - id: Help
       name: "--help"
       shortName: "-h"
@@ -421,6 +441,17 @@ root:
       name: "prompt"
       category: "自省"
       summary: "打印系统提示词各段内容 — 改完提示词当场核对"
+      parameters:
+        - id: Session
+          name: "--session"
+          type: ObjectRef
+          objectTypeId: session
+          summary: "会话 objectId 引用（协议对象空间示例参数）"
+          dynamicSource:
+            command: jcc
+            args: ["--jcc-object", "--list", "--type", "session"]
+            parser: objectIds
+            objectTypeId: session
       examples:
         - description: "打印系统提示词各段内容 — 改完提示词当场核对 示例"
           commandLine: "jcc prompt --section tools"
@@ -1119,5 +1150,36 @@ codingMap:
       summary: "OpenAI API Key（敏感项：读取脱敏、禁止命令行回写）"
       isSecret: true
       relatedCommands: ["prompt"]
+    - key: current.session
+      type: ObjectRef
+      summary: "当前会话 objectId 引用（读取返回 objectId 文本，不展开对象字段）"
+      objectTypeId: session
+      relatedCommands: ["prompt"]
 registry:
-  types: []
+  types:
+    - typeId: session
+      summary: "会话对象（对应 ObjectType.Session 的协议对象空间示例）"
+      summaryField: title
+      fields:
+        - name: title
+          type: string
+          summary: "会话标题（列表摘要字段）"
+        - name: model
+          type: string
+          summary: "会话使用的模型"
+      operations: ["list", "get", "create"]
+    - typeId: plan
+      summary: "计划对象（对应 ObjectType.Plan 的协议对象空间示例）"
+      summaryField: title
+      fields:
+        - name: title
+          type: string
+          summary: "计划标题（列表摘要字段）"
+        - name: status
+          type: string
+          summary: "计划状态"
+        - name: session
+          type: session
+          isRef: true
+          summary: "所属会话 objectId 引用"
+      operations: ["list", "get", "create"]

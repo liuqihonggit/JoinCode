@@ -114,6 +114,7 @@ partial class Program {
         var completionExitCode = await App.Protocol.ProtocolCompletionCommand.TryHandleAsync(args).ConfigureAwait(false);
         if (completionExitCode is { } completionCode) return completionCode;
         if (App.Protocol.ProtocolConfigCommand.TryHandle(args, out var configExitCode)) return configExitCode;
+        if (App.Protocol.ProtocolObjectCommand.TryHandle(args, out var objectExitCode)) return objectExitCode;
         var routeResult = await RouteBeforeCommandAsync(args, ctx).ConfigureAwait(false);
         if (routeResult is not null) return routeResult.Value;
         if (ctx.Options is not { } options) throw new InvalidOperationException("CommandLineOptions was not initialized");

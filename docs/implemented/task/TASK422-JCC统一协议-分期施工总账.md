@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1–P5 已实现并通过真机验收；P4 补全消费点 TUI 留 P7；P6–P7 待施工，暂不开 PR）
+- 状态：进行中（P1–P6 已实现并通过真机验收；P4 补全消费点 TUI 留 P7；P7 待施工，暂不开 PR）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -27,7 +27,7 @@
 | **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器（**已完成**） | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役（结果见 §5.3） |
 | **P4** | 补全：`--jcc-complete` + JCC 消费（**核心已完成**，TUI 消费点留 P7） | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；`--jcc-complete --path --partial` 返回候选；JCC TUI/CLI 补全改走协议（CLI 入口已完成，TUI Tab 接入留 P7） | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议（见 §5.4） |
 | **P5** | 配置空间 codingMap + `--jcc-config`（**已完成**） | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands`/`relatedConfigKeys`；`-h config` 与 `--jcc-config` 同源 | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致（见 §5.5） |
-| **P6** | 对象空间 registry + `--jcc-object` | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析 |
+| **P6** | 对象空间 registry + `--jcc-object`（**已完成**） | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析（结果见 §5.6） |
 | **P7** | 其余 exe 接入 + 版本协商 | `jcc` 之外各 exe（范围见 §7 Q1）各自 `jcc.yaml` + 入口一行；`protocolVersion` 协商与降级；JCC 跨 exe 发现与补全 | 每个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令 |
 
 ## 3. 单一真相数据流
@@ -344,11 +344,48 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 - `--set` 的 diff 以有效值为 before/after（若更高优先级层覆盖，则 `changed=false` 但目标层文件已更新）；分层覆盖详情随 P6/P7 按需扩展。
 - 配置读取按层文件文本直接解析，不替换现有 `IConfigurationService`/`ConfigurationRoot` 运行时；`--jcc-config` 是协议自省/脚本入口，`-h config` 仅展示 codingMap 声明。
 
+## 5.6 P6 对象空间 registry + `--jcc-object`（已完成，2027-01-02）
+
+### 实现
+
+- **协议模型**：`RegistryType` 增 `summaryField`（JSON `summaryField`）；`JccProtocol` 的 `registry.types` 登记 `session`（摘要字段 `title`，字段 `title`/`model`，操作 `list/get/create`）与 `plan`（摘要字段 `title`，字段 `title`/`status`/`session`，其中 `session` 为 `isRef: true` 引用，操作 `list/get/create`）；`exe.capabilities` 增 `object-create`；根部新增 early 参数 `--jcc-object`/`--id`/`--type`/`--list`/`--create`；`prompt` 子命令新增 `--session`（`ObjectRef` 类型 `session`，`dynamicSource` 调 `jcc --jcc-object --list --type session`，`parser: objectIds`，`objectTypeId: session`）；`codingMap.entries` 新增 `current.session`（`ObjectRef`，关联 `prompt`）。
+- **构建期校验**：`ProtocolCompiler` 支持 `summaryField` 并校验其必须是 `fields` 中已声明字段，否则 `JCCP009` 带行号编译失败；`ObjectRef`/`objectIds` 的类型校验沿用 `JCCP006`。
+- **L0 对象投影**：新增 `ProtocolObject.cs`（`ObjectValueEntry`/`ObjectSummaryView`/`ObjectListView`/`ObjectFieldView`/`ObjectDetailView`/`ObjectCreateResult`/`ProtocolObjectRecord`/`ProtocolObjectStoreFile`/`ProtocolObjectProjector`）：`List` 仅输出 `objectId + summary` 不展开字段；`Detail` 按 registry 字段声明顺序投影并保留 `isRef`；`ResolveSummary` 从 `summaryField` 取摘要、缺失返回 null；`JccProtocolJsonContext`/`JccProtocolJson` 增加对象 DTO 源生成与存储文件解析。为避免原始类型基线新增，DTO 属性名用 `ObjectClass` 并通过 `[JsonPropertyName("typeId")]` 保持线上字段名 `typeId`。
+- **实体桥接**：`Entity` 新增 `protected Entity(ObjectId objectId, ObjectId sessionId = default, bool registerToSessionRouter = true)` 构造重载（保留原行为，供持久化回灌保留原 ObjectId）；CLI 新增 `ProtocolObjectEntity`（继承 `Entity`、不注册会话路由）、`ProtocolObjectStore`（存储 `~/.jcc/protocol-objects.json`，`Hydrate` 经 `ObjectId.TryParse` + `Enum.TryParse<ObjectType>` 还原进 `EntityResolver`，`Records` 从 `EntityResolver.GetAll<ProtocolObjectEntity>()` 读取）、`ProtocolObjectCommand`（`--list`/`--id`/`--create`）。
+- **对象命令**：`--list` 可带 `--type` 过滤未知类型 exit 3；`--id` 要求合法 `ObjectId` 且 `EntityResolver` 可解析，无效/未找到 exit 3 且只输出明确错误；`--create` 先检查 `object-create` capability，要求 `--type` 在 registry 声明且 `operations` 含 `create`、`typeId` 可映射 `ObjectType` 枚举名，解析 JSON 标量字段、拒绝未知字段/非法标量/错误引用类型/不存在的引用对象，按 `summaryField` 生成摘要并经 `new ObjectId(objectType, summary)` + `new ProtocolObjectEntity(...)` 注册、追加持久化，输出 `ObjectCreateResult`。
+- **补全与配置接线**：`DynamicCompletionRunner.Parse` 对 `parser: objectIds` 优先按 `ObjectListView` JSON 取 `items[].objectId`，非 JSON 退回按行解析；`--jcc-config --key current.session` 读取返回 objectId 文本，不展开对象字段。
+- **开关**：`JccProtocolObject`（环境变量 `JCC_UNIFIED_PROTOCOL_OBJECT`，默认 true，fail_safe true，parent `JccProtocol`）保护 `--jcc-object`，关闭时落回未知参数路径 exit 3。
+
+### 验收
+
+- **对象创建与列表**：临时隔离 `USERPROFILE` 下 `jcc --jcc-object --create '{"title":"会话A","model":"m1"}' --type session` exit 0 输出 `objectId=Session:1:session-444fea32`、`typeId=session`、`summary=会话A`；`--create '{"title":"计划B","status":"open","session":"<会话id>"}' --type plan` exit 0 输出 `Plan:1:plan-a556837c`；`--list` exit 0 仅含 `objectId`/`summary` 两项，无 `fields`/`status`/字段值；`--list --type session` 只返回会话项。
+- **详情与错误路径**：`--id <planId>` exit 0 输出按 registry 顺序的 `title`/`status`/`session` 字段且 `session` 的 `isRef=true`；`--id Plan:999:plan-deadbeef` exit 3 `未找到对象: Plan:999:plan-deadbeef`；`--id garbage` exit 3 `无效的 objectId`；未知字段 exit 3 `未知字段: unknown`；引用类型错误 exit 3 `字段 session 需要 session 类型的 objectId`；引用对象不存在 exit 3 `字段 session 引用的对象不存在`。
+- **补全与配置 ObjectRef**：`--jcc-complete --path 'prompt --session' --partial Session` exit 0 输出会话 objectId（经 dynamicSource + objectIds）；临时 `settings.yml` 写入 `current: {session: <sid>}` 后 `--jcc-config --key current.session` exit 0 输出 `value=<sid>`、`type=ObjectRef`、`source.layer=user`、`line=2`，不展开对象字段。
+- **开关二值**：`JCC_UNIFIED_PROTOCOL_OBJECT=false` 时 `jcc --jcc-object --list` exit 3 `✖ [ARG_PARSE_ERROR] 未知选项: --jcc-object`，`true` 时同输入 exit 0（原样日志 `.xxx/logs/p6-object-off.txt` / `.xxx/logs/p6-object-on.txt`）。
+- **capability 二值**：临时移除 `exe.capabilities` 中 `object-create` 并重建 → `--jcc-object --create '{"title":"无能力","status":"open"}' --type plan` exit 3 `当前 exe 未声明 object-create 能力，拒绝创建对象`，且存储文件不存在（`Test-Path=False`）；恢复后重建通过。
+- **单源同步**：临时把 `registry.types` 中 `session.summaryField` 由 `title` 改为 `model` 并重建 → 创建 `{"title":"标题甲","model":"模型乙"}` 返回 `summary="模型乙"`；恢复 YAML 重建后 `summaryField` 均为 `title`、capability 含 `object-create`。
+- **单测**：`dotnet test modules/abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj -v:q --nologo` → 21 通过 0 失败（新增 `ProtocolObjectTests` 3 例：list 不展开字段、detail 按 registry 顺序/忽略未声明字段/标记引用、registry 与 CreateResult JSON 往返及 `typeId` 线名）。
+- **构建与门禁**：CLI Debug 构建 0 警告 0 错误；`Build-AllDomains.ps1` 通过 244 项目（02:06.17）；Release AOT 构建 0 警告 0 错误（00:01:08.20）；`Verify-EnvCatalog.py`（276 项）、`Verify-FeatureFlagCatalog.py`（194 开关，多级 173/单级 21）、`Verify-ToolSurface.py`、`Verify-PrimitiveCatalog.py`（21 类 12791 处基线）、`Verify-BuildCoverage.py`（282 工程）、`Verify-StyleGate.py`（0）、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py` 全部 exit 0。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `registry.types`（`summaryField`/字段/引用/操作）+ `object-create` capability + early 参数与 `ObjectRef` `current.session` | `JccProtocol` / `ProtocolCompiler` / `resources/protocol/jcc.yaml` | 已实现：`session`/`plan` 两类型、`summaryField` 引用校验 `JCCP009`、`prompt --session` 动态源 | 已验收：Schema 含 registry；单源改 `summaryField` 摘要同步切换；非法规格 JCCP009 负向验证沿用 P5 编译器；单测 21/21 |
+| L0 对象视图与投影 + JSON 源生成上下文 | `ProtocolObject.cs` / `JccProtocolJsonContext` / `JccProtocolJson` | 已实现：`ProtocolObjectProjector.List/Detail/ResolveSummary`、对象 DTO | 已验收：list 仅 ID+摘要；detail 字段顺序/`isRef`；JSON 线名 `exe`/`typeId`/`objectId` 回归通过 |
+| 对象存储与 Entity 桥接 + `--jcc-object` 入口 + 开关 | `ProtocolObjectEntity` / `ProtocolObjectStore` / `ProtocolObjectCommand` / `Entity` 新构造 / `Program` / `JccProtocolObject` | 已实现：`~/.jcc/protocol-objects.json`、持久化回灌 `EntityResolver`、list/id/create 与 capability 控制 | 已验收：跨进程创建/列表/详情通过；错误 ID exit 3 明确错误；capability 缺失拒绝且不落盘；开关关→开 exit 3→0 |
+| objectIds 补全与 `ObjectRef` 配置读取 | `DynamicCompletionRunner.Parse` / `ProtocolConfigProjector` | 已实现：JSON `items[].objectId` 解析、配置返回 objectId 文本 | 已验收：`prompt --session` 补全输出 session id；`--jcc-config --key current.session` 返回 objectId 及来源 |
+
+### 边界（后续期处理）
+
+- JCC TUI Tab 补全与 subcommand 级参数迁移留 P7；`protocol-objects.json` 当前位于用户目录，跨 exe 归属与发现留 P7。
+- `--jcc-config --set current.session=<id>` 目前只做非空文本写入，不校验 objectId 存在性或类型（P5 边界延续）；读取和补全已按对象空间校验。
+- registry `typeId` 需能映射到既有 `ObjectType` 枚举名才能创建（当前 `session`→`Session`、`plan`→`Plan`）；新增类型需同步枚举映射。
+- 对象存储为单一追加文件，`Hydrate` 对已注册 ObjectId 跳过；删除/更新对象操作暂未开放（registry operations 目前仅 list/get/create）。
+
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 
 1. **exe 范围**：P1 只接 `jcc`；其余 exe 放 P7，清单届时确认。
 2. **特性 vs YAML**：P2 起 `jcc.yaml` 成为 CLI 参数/子命令唯一真相，现有 `[CliOption]`/`[SubCommandInfo]` 声明随对应期删除；P1 不触碰。
-3. **objectId 线上格式**：P6 再定（现有 `ObjectId` 是进程内 `Type:Seq:UniqueId`，跨 exe 需补归属方）。
+3. **objectId 线上格式**：P6 定为 Entity `ObjectId` 的 `Type:Sequence:UniqueId` 文本（如 `Session:1:session-444fea32`），协议对象经 `ProtocolObjectEntity` 注册进 `EntityResolver` 并持久化到 `~/.jcc/protocol-objects.json`；跨 exe 归属仍留 P7。
 4. **codingMap 覆盖**：P5 先覆盖 settings 键与可写配置面，feature_flags 开关参数是否并入届时按门禁成本定。
 5. **`--help` 替换边界**：P3 整体切到协议渲染，旧生成帮助退役。
 6. **构建期形态**：见 §4.5 决策（生成器内嵌 JSON 常量）。

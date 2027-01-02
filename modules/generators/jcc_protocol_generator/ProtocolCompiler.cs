@@ -39,7 +39,7 @@ internal sealed class ProtocolCompiler {
     private static readonly string[] LayerKeys = { "name", "priority", "location", "writable" };
     private static readonly string[] ConfigKeys = { "key", "type", "summary", "description", "defaultValue", "enumValues", "isSecret", "deprecatedBy", "relatedCommands", "children", "isObjectRef", "objectTypeId" };
     private static readonly string[] RegistryKeys = { "types" };
-    private static readonly string[] RegistryTypeKeys = { "typeId", "summary", "fields", "operations" };
+    private static readonly string[] RegistryTypeKeys = { "typeId", "summary", "summaryField", "fields", "operations" };
     private static readonly string[] FieldKeys = { "name", "type", "isRef", "summary" };
 
     private readonly YamlMapping _doc;
@@ -135,9 +135,10 @@ internal sealed class ProtocolCompiler {
     private void ValidateRegistryType(YamlMapping map) {
         CheckKeys(map, "registry.types", RegistryTypeKeys);
         Text(map, "summary", "registry.types", true);
+        var summaryField = Text(map, "summaryField", "registry.types", false);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         var fields = Items(map, "fields", "registry.types", false);
         if (fields != null) {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in fields) {
                 var fieldMap = item as YamlMapping;
                 if (fieldMap == null) {
@@ -155,6 +156,8 @@ internal sealed class ProtocolCompiler {
                 Text(fieldMap, "summary", "registry.fields[]", false);
             }
         }
+        if (summaryField != null && !seen.Contains(summaryField))
+            Report("JCCP009", LineOf(map, "summaryField"), "summaryField 引用了未声明的字段: " + summaryField);
         var operations = TextItems(map, "operations", "registry.types", false, false);
         if (operations != null) {
             foreach (var op in operations) {

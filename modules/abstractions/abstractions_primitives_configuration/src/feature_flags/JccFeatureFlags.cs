@@ -605,6 +605,9 @@ public static class JccFeatureFlags {
     /// <summary>JCC 协议 --jcc-config 配置空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
     public static bool JccProtocolConfigEnabled => IsEnabled(JccFeatureFlag.JccProtocolConfig);
 
+    /// <summary>JCC 协议 --jcc-object 对象空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    public static bool JccProtocolObjectEnabled => IsEnabled(JccFeatureFlag.JccProtocolObject);
+
     /// <summary>判定指定开关是否启用。</summary>
     /// <param name="flag">开关标识。</param>
     /// <returns>启用时返回 <see langword="true"/>。</returns>

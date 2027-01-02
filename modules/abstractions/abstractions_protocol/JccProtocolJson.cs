@@ -19,4 +19,24 @@ public static class JccProtocolJson {
     /// <summary>把配置写入 diff 序列化为 JSON 文本。</summary>
     public static string Serialize(ConfigSetDiff diff) =>
         RelaxedJsonSerializer.Serialize(diff, JccProtocolJsonContext.Default);
+
+    /// <summary>把对象列表视图序列化为 JSON 文本。</summary>
+    public static string Serialize(ObjectListView view) =>
+        RelaxedJsonSerializer.Serialize(view, JccProtocolJsonContext.Default);
+
+    /// <summary>把对象详情视图序列化为 JSON 文本。</summary>
+    public static string Serialize(ObjectDetailView view) =>
+        RelaxedJsonSerializer.Serialize(view, JccProtocolJsonContext.Default);
+
+    /// <summary>把对象创建结果序列化为 JSON 文本。</summary>
+    public static string Serialize(ObjectCreateResult result) =>
+        RelaxedJsonSerializer.Serialize(result, JccProtocolJsonContext.Default);
+
+    /// <summary>把对象存储文件序列化为 JSON 文本。</summary>
+    public static string Serialize(ProtocolObjectStoreFile store) =>
+        RelaxedJsonSerializer.Serialize(store, JccProtocolJsonContext.Default);
+
+    /// <summary>从 JSON 文本解析对象存储文件（为空或非法返回 null）。</summary>
+    public static ProtocolObjectStoreFile? ParseObjectStore(string text) =>
+        RelaxedJsonSerializer.Deserialize<ProtocolObjectStoreFile>(text, JccProtocolJsonContext.Default);
 }

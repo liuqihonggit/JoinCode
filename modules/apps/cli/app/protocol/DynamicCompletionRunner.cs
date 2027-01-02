@@ -74,6 +74,16 @@ internal static class DynamicCompletionRunner {
                 return CompletionOutcome.DegradedOutcome("动态候选源 JSON 解析失败: " + ex.Message);
             }
         }
+        if (parser == DynamicParser.ObjectIds && output.TrimStart().StartsWith('{')) {
+            try {
+                var view = RelaxedJsonSerializer.Deserialize<ObjectListView>(output, JccProtocolJsonContext.Default);
+                if (view is not null)
+                    return CompletionOutcome.Ok(view.Items.Where(static i => !string.IsNullOrWhiteSpace(i.ObjectId)).Select(static i => i.ObjectId));
+            } catch (JsonException ex) {
+                // 非 JSON 输出时退回按行解析 objectId 列表。
+                Console.Error.WriteLine("动态候选源 objectIds JSON 解析失败，退回按行解析: " + ex.Message);
+            }
+        }
         var lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parser == DynamicParser.Csv) {
             return CompletionOutcome.Ok(lines.Select(static line => {

@@ -1478,3 +1478,12 @@ flags:
     parent: JccProtocol
     description: "JCC 协议 --jcc-config 配置空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径）"
 
+  - key: JccProtocolObject
+    env: JCC_UNIFIED_PROTOCOL_OBJECT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: JccProtocol
+    description: "JCC 协议 --jcc-object 对象空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径）"
+

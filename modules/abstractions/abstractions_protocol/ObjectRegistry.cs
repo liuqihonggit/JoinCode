@@ -14,6 +14,9 @@ public sealed class RegistryType {
     /// <summary>一句话摘要。</summary>
     public string Summary { get; init; } = "";
 
+    /// <summary>生成对象摘要（--list 展示）所用的字段名（可选；声明时必须是本类型字段之一）。</summary>
+    public string? SummaryField { get; init; }
+
     /// <summary>字段列表。</summary>
     public ObjectField[] Fields { get; init; } = [];
 

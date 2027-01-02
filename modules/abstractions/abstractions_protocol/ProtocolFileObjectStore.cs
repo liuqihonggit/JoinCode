@@ -8,20 +8,20 @@ public sealed class ProtocolFileObjectStore : IProtocolObjectStore {
     /// <summary>全局默认实例。</summary>
     public static readonly ProtocolFileObjectStore Default = new();
 
-    private static string StoreFilePath => Path.Combine(
+    private static string StorageFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ".jcc", "protocol-objects.json");
 
     /// <inheritdoc/>
     public ProtocolObjectRecord[] LoadRecords() {
-        if (!File.Exists(StoreFilePath)) return [];
-        var store = JccProtocolJson.ParseObjectStore(File.ReadAllText(StoreFilePath));
+        if (!File.Exists(StorageFile)) return [];
+        var store = JccProtocolJson.ParseObjectStore(File.ReadAllText(StorageFile));
         return store?.Objects ?? [];
     }
 
     /// <inheritdoc/>
     public void SaveRecords(ProtocolObjectRecord[] records) {
-        File.WriteAllText(StoreFilePath, JccProtocolJson.Serialize(new ProtocolObjectStoreFile { Objects = records }));
+        File.WriteAllText(StorageFile, JccProtocolJson.Serialize(new ProtocolObjectStoreFile { Objects = records }));
     }
 
     /// <inheritdoc/>

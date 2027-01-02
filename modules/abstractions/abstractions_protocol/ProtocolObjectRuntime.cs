@@ -55,11 +55,11 @@ public static class ProtocolObjectRuntime {
         return Fail("--jcc-object 需要 --list / --id / --create 之一", out exitCode);
     }
 
-    private static bool ExecuteList(JccProtocol protocol, ProtocolObjectRecord[] records, string? typeId, out int exitCode) {
+    private static bool ExecuteList(JccProtocol protocol, ProtocolObjectRecord[] records, string? objectClass, out int exitCode) {
         exitCode = 0;
-        if (typeId is not null && ProtocolObjectProjector.FindType(protocol, typeId) is null)
-            return Fail("未知对象类型: " + typeId, out exitCode);
-        var list = ProtocolObjectProjector.List(protocol, records, typeId);
+        if (objectClass is not null && ProtocolObjectProjector.FindType(protocol, objectClass) is null)
+            return Fail("未知对象类型: " + objectClass, out exitCode);
+        var list = ProtocolObjectProjector.List(protocol, records, objectClass);
         Console.Out.WriteLine(JccProtocolJson.Serialize(list));
         return true;
     }
@@ -79,20 +79,20 @@ public static class ProtocolObjectRuntime {
 
     private static bool ExecuteCreate(
         JccProtocol protocol, IProtocolObjectStore store, ProtocolObjectRecord[] existing,
-        string createJson, string? typeId, out int exitCode) {
+        string createInput, string? objectClass, out int exitCode) {
         exitCode = 0;
         if (!HasCapability(protocol, CreateCapability))
             return Fail($"当前 exe 未声明 {CreateCapability} 能力，拒绝创建对象", out exitCode);
-        if (typeId is null)
+        if (objectClass is null)
             return Fail("--create 需要 --type 指定对象类型", out exitCode);
-        var type = ProtocolObjectProjector.FindType(protocol, typeId);
-        if (type is null) return Fail("未知对象类型: " + typeId, out exitCode);
+        var type = ProtocolObjectProjector.FindType(protocol, objectClass);
+        if (type is null) return Fail("未知对象类型: " + objectClass, out exitCode);
         if (type.Operations?.Contains("create") != true)
-            return Fail("对象类型不支持 create 操作: " + typeId, out exitCode);
+            return Fail("对象类型不支持 create 操作: " + objectClass, out exitCode);
 
         JsonNode? node;
         try {
-            node = JsonNode.Parse(createJson);
+            node = JsonNode.Parse(createInput);
         } catch (JsonException) {
             return Fail("--create JSON 格式非法", out exitCode);
         }
@@ -141,10 +141,10 @@ public static class ProtocolObjectRuntime {
         string summary;
         if (type.SummaryField is not null) {
             if (!values.TryGetValue(type.SummaryField, out var s) || string.IsNullOrWhiteSpace(s))
-                return Fail($"创建 {typeId} 需要摘要字段 {type.SummaryField}", out exitCode);
+                return Fail($"创建 {objectClass} 需要摘要字段 {type.SummaryField}", out exitCode);
             summary = s;
         } else {
-            summary = typeId;
+            summary = objectClass;
         }
 
         ProtocolObjectRecord record;

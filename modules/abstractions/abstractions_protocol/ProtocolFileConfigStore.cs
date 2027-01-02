@@ -37,20 +37,20 @@ public sealed class ProtocolFileConfigStore : IProtocolConfigStore {
             : WriteYaml(file, key, normalizedValue, type);
     }
 
-    private static string? ResolveLocation(string? location) {
-        if (string.IsNullOrWhiteSpace(location)) return null;
-        if (location.StartsWith("embedded", StringComparison.OrdinalIgnoreCase)) return null;
-        if (location.StartsWith("~/", StringComparison.Ordinal)) {
+    private static string? ResolveLocation(string? origin) {
+        if (string.IsNullOrWhiteSpace(origin)) return null;
+        if (origin.StartsWith("embedded", StringComparison.OrdinalIgnoreCase)) return null;
+        if (origin.StartsWith("~/", StringComparison.Ordinal)) {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return Path.GetFullPath(Path.Combine(home, location[2..]));
+            return Path.GetFullPath(Path.Combine(home, origin[2..]));
         }
-        if (location.StartsWith("%APPDATA%/", StringComparison.Ordinal)) {
+        if (origin.StartsWith("%APPDATA%/", StringComparison.Ordinal)) {
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.GetFullPath(Path.Combine(appData, location[10..]));
+            return Path.GetFullPath(Path.Combine(appData, origin[10..]));
         }
-        if (location.StartsWith("{projectRoot}/", StringComparison.Ordinal))
-            return Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, location[14..]));
-        return Path.IsPathRooted(location) ? location : Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, location));
+        if (origin.StartsWith("{projectRoot}/", StringComparison.Ordinal))
+            return Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, origin[14..]));
+        return Path.IsPathRooted(origin) ? origin : Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, origin));
     }
 
     private static ProtocolConfigHit? ReadJson(string file, string key) {

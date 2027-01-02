@@ -80,6 +80,43 @@ public sealed class ObjectCreateResult {
     public string Summary { get; init; } = "";
 }
 
+/// <summary>`--jcc-object --update` 更新结果。</summary>
+public sealed class ObjectUpdateResult {
+    /// <summary>exe 名（线名 exe）。</summary>
+    [JsonPropertyName("exe")]
+    public string Name { get; init; } = "";
+
+    /// <summary>对象标识。</summary>
+    public string ObjectId { get; init; } = "";
+
+    /// <summary>对象类型 id（线名 typeId）。</summary>
+    [JsonPropertyName("typeId")]
+    public string ObjectClass { get; init; } = "";
+
+    /// <summary>更新后摘要。</summary>
+    public string Summary { get; init; } = "";
+}
+
+/// <summary>`--jcc-object --delete` 删除结果。</summary>
+public sealed class ObjectDeleteResult {
+    /// <summary>exe 名（线名 exe）。</summary>
+    [JsonPropertyName("exe")]
+    public string Name { get; init; } = "";
+
+    /// <summary>被删除对象标识。</summary>
+    public string ObjectId { get; init; } = "";
+
+    /// <summary>被删除对象类型 id（线名 typeId）。</summary>
+    [JsonPropertyName("typeId")]
+    public string ObjectClass { get; init; } = "";
+
+    /// <summary>删除前摘要。</summary>
+    public string Summary { get; init; } = "";
+
+    /// <summary>是否已从存储移除。</summary>
+    public bool Deleted { get; init; }
+}
+
 /// <summary>持久化对象记录 — 协议对象存储文件的单条记录。</summary>
 public sealed class ProtocolObjectRecord {
     /// <summary>对象标识文本。</summary>
@@ -91,6 +128,10 @@ public sealed class ProtocolObjectRecord {
 
     /// <summary>对象摘要。</summary>
     public string Summary { get; init; } = "";
+
+    /// <summary>归属 exe 名（线名 ownerExe）；空串表示历史遗留/宿主归属。</summary>
+    [JsonPropertyName("ownerExe")]
+    public string OwnerExe { get; init; } = "";
 
     /// <summary>字段键值列表。</summary>
     public ObjectValueEntry[] Fields { get; init; } = [];

@@ -23,13 +23,15 @@ internal static class ProtocolObjectStore {
         return JccProtocolJson.ParseObjectStore(text) ?? new ProtocolObjectStoreFile();
     }
 
-    /// <summary>写入对象存储文件（UTF-8 无 BOM，Linux LF）。</summary>
+    /// <summary>写入对象存储文件（UTF-8 无 BOM；临时文件+替换原子落盘，不使用显式锁）。</summary>
     public static void SaveFile(ProtocolObjectStoreFile store) {
         var file = ResolveFile();
         var directory = Path.GetDirectoryName(file);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
-        File.WriteAllText(file, JccProtocolJson.Serialize(store) + "\n", new System.Text.UTF8Encoding(false));
+        var temp = file + ".tmp";
+        File.WriteAllText(temp, JccProtocolJson.Serialize(store) + "\n", new System.Text.UTF8Encoding(false));
+        File.Move(temp, file, overwrite: true);
     }
 
     /// <summary>把持久化记录还原成 <see cref="ProtocolObjectEntity"/> 并注册进 EntityResolver 全局对象表。</summary>
@@ -55,10 +57,23 @@ internal static class ProtocolObjectStore {
             records.Add(new ProtocolObjectRecord {
                 ObjectId = entity.ObjectId.ToString(),
                 ObjectClass = entity.ObjectClass,
+                OwnerExe = HostObjectStore.OwnerExe,
                 Summary = entity.Summary,
                 Fields = entity.Values,
             });
         }
         return records.ToArray();
+    }
+
+    /// <summary>按 objectId 在持久化文件中查找记录；不存在返回 false（不经过 EntityResolver）。</summary>
+    public static bool TryFindRecord(string objectId, out ProtocolObjectRecord record) {
+        foreach (var candidate in LoadFile().Objects ?? []) {
+            if (string.Equals(candidate.ObjectId, objectId, StringComparison.Ordinal)) {
+                record = candidate;
+                return true;
+            }
+        }
+        record = new ProtocolObjectRecord();
+        return false;
     }
 }

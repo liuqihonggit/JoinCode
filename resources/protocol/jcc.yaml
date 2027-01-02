@@ -6,7 +6,7 @@ exe:
   name: jcc
   version: 1.0.0
   summary: JoinCode AI 编程助手命令行
-  capabilities: [schema, help, complete, config-read, config-write, object-create]
+  capabilities: [schema, help, complete, config-read, config-write, object-create, object-update, object-delete]
 root:
   name: jcc
   summary: JoinCode CLI 根命令
@@ -1321,28 +1321,28 @@ codingMap:
 registry:
   types:
     - typeId: session
-      summary: "会话对象（对应 ObjectType.Session 的协议对象空间示例）"
+      summary: "会话对象（桥接真实 ObjectType.Session 实体；字段 title 映射显示名，model 映射当前模型）"
       summaryField: title
       fields:
         - name: title
           type: string
-          summary: "会话标题（列表摘要字段）"
+          summary: "会话标题（显示名，列表摘要字段）"
         - name: model
           type: string
-          summary: "会话使用的模型"
-      operations: ["list", "get", "create"]
+          summary: "会话当前使用的模型"
+      operations: ["list", "get", "create", "update", "delete"]
     - typeId: plan
-      summary: "计划对象（对应 ObjectType.Plan 的协议对象空间示例）"
+      summary: "计划对象（桥接真实 ObjectType.Plan 实体；字段 title 映射描述，status 映射计划状态，session 映射所属会话引用）"
       summaryField: title
       fields:
         - name: title
           type: string
-          summary: "计划标题（列表摘要字段）"
+          summary: "计划标题/描述（列表摘要字段）"
         - name: status
           type: string
-          summary: "计划状态"
+          summary: "计划状态（draft/awaiting_approval/executing/completed/cancelled/failed）"
         - name: session
           type: session
           isRef: true
           summary: "所属会话 objectId 引用"
-      operations: ["list", "get", "create"]
+      operations: ["list", "get", "create", "update", "delete"]

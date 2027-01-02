@@ -17,6 +17,8 @@ namespace JoinCode.Abstractions.Protocol;
 [JsonSerializable(typeof(ObjectListView))]
 [JsonSerializable(typeof(ObjectDetailView))]
 [JsonSerializable(typeof(ObjectCreateResult))]
+[JsonSerializable(typeof(ObjectUpdateResult))]
+[JsonSerializable(typeof(ObjectDeleteResult))]
 [JsonSerializable(typeof(ProtocolObjectStoreFile))]
 [JsonSerializable(typeof(PeerExeView))]
 [JsonSerializable(typeof(DiscoveryListView))]

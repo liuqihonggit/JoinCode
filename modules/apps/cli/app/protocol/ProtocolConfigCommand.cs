@@ -34,6 +34,7 @@ internal static class ProtocolConfigCommand {
             return false;
         if (!JccFeatureFlags.JccProtocolEnabled || !JccFeatureFlags.JccProtocolConfigEnabled)
             return false;
-        return ProtocolConfigRuntime.TryHandle(args, ProtocolRuntime.Model, new HostConfigStore(), out exitCode);
+        return ProtocolConfigRuntime.TryHandle(
+            args, ProtocolRuntime.Model, new HostConfigStore(), new HostObjectRefValidator(), out exitCode);
     }
 }

@@ -39,7 +39,8 @@ public static class ProtocolEntry {
 
         if (hasConfig && FeatureFlagCatalog.GetBool(JccFeatureFlag.JccProtocolConfig)) {
             if (TryParse(protocolText, out var protocol)) {
-                if (ProtocolConfigRuntime.TryHandle(args, protocol, ProtocolFileConfigStore.Default, out exitCode))
+                var refValidator = new ProtocolFileObjectRefValidator(ProtocolFileObjectStore.Default);
+                if (ProtocolConfigRuntime.TryHandle(args, protocol, ProtocolFileConfigStore.Default, refValidator, out exitCode))
                     return true;
             }
         }

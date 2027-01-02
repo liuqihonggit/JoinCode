@@ -10,7 +10,7 @@ internal static class Program {
     private const string DefaultHost = "localhost";
 
     private static async Task<int> Main(string[] args) {
-        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode)) return protocolExitCode;
+        if (ProtocolEntry.TryHandle(args, JccProtocolDocument.ProtocolText, out var protocolExitCode, includeHelpAndCompletion: true)) return protocolExitCode;
         PortNumber? port = null;
         var host = DefaultHost;
         ParseHostAndPort(args, ref port, ref host);

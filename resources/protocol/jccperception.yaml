@@ -4,7 +4,7 @@ exe:
   name: jccperception
   version: 1.0.0
   summary: JoinCode 感知独立进程 — 接受 AI 投递的 watch 任务并实时评估文件/进程/Git 条件
-  capabilities: [schema]
+  capabilities: [schema, help, complete]
 root:
   name: jccperception
   summary: JoinCode 感知独立进程根命令

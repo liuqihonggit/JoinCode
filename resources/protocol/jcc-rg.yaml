@@ -4,7 +4,7 @@ exe:
   name: jcc-rg
   version: 1.0.0
   summary: JoinCode 内置 ripgrep 兼容搜索工具（mmap + 并行 + 零 GC 行遍历）
-  capabilities: [schema]
+  capabilities: [schema, help, complete]
 root:
   name: jcc-rg
   summary: JoinCode 内置搜索工具根命令

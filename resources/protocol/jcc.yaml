@@ -6,7 +6,7 @@ exe:
   name: jcc
   version: 1.0.0
   summary: JoinCode AI 编程助手命令行
-  capabilities: [schema, config-read, config-write, object-create]
+  capabilities: [schema, help, complete, config-read, config-write, object-create]
 root:
   name: jcc
   summary: JoinCode CLI 根命令

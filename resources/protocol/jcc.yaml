@@ -126,9 +126,10 @@ root:
     - id: Vendor
       name: "--vendor"
       type: String
-      summary: "切换供应商（自动匹配 settings.json vendor 预设中的同名配置）"
+      summary: "切换供应商（自动匹配 settings.yml vendor 预设中的同名配置）"
       category: "基础"
       envVar: "JCC_VENDOR"
+      relatedConfigKeys: ["current.profile"]
       example: "jcc --vendor test-provider -p \"hello\""
     - id: Effort
       name: "--effort"
@@ -324,10 +325,9 @@ root:
     - id: Profile
       name: "--profile"
       type: String
-      summary: "指定运行时 Profile（如 base/headless/sdk/ci）"
+      summary: "指定运行时 Profile（如 base/headless/sdk/ci，节点组合档案，不对应 settings.yml 配置键）"
       category: "基础"
       envVar: "JCC_NODE_PROFILE"
-      relatedConfigKeys: ["current.profile"]
   examples:
     - description: 输出完整协议
       commandLine: jcc --jcc-schema
@@ -1111,59 +1111,48 @@ codingMap:
   entries:
     - key: current.profile
       type: String
-      summary: "当前模型供应商配置档案"
-      relatedCommands: ["prompt"]
+      summary: "当前模型供应商配置档案（由 --vendor 选择覆盖，无专属子命令）"
     - key: current.debuglog
       type: Bool
       summary: "启用调试日志输出"
       defaultValue: "false"
-      relatedCommands: ["prompt"]
     - key: current.effortLevel
       type: Enum
       summary: "推理力度级别"
       defaultValue: "medium"
       enumValues: ["low", "medium", "high", "max", "xhigh", "auto", "unset"]
-      relatedCommands: ["prompt"]
     - key: current.autoCompactEnabled
       type: Bool
       summary: "自动压缩上下文"
       defaultValue: "true"
-      relatedCommands: ["prompt"]
     - key: current.fastMode
       type: Bool
       summary: "快速模式"
       defaultValue: "false"
-      relatedCommands: ["prompt"]
     - key: current.autoMemoryEnabled
       type: Bool
       summary: "自动记忆开关"
       defaultValue: "true"
-      relatedCommands: ["prompt"]
     - key: autoFetchModels
       type: Bool
       summary: "自动拉取供应商模型列表"
       defaultValue: "true"
-      relatedCommands: ["prompt"]
     - key: vendor.openai.endpoint
       type: String
-      summary: "OpenAI 兼容端点地址"
+      summary: "openai 供应商预设端点地址"
       defaultValue: "https://api.openai.com/v1"
-      relatedCommands: ["prompt"]
     - key: vendor.openai.apiKeyEnvVar
       type: String
-      summary: "OpenAI API Key 的环境变量名"
+      summary: "openai 供应商 API Key 的环境变量名"
       defaultValue: "OPENAI_API_KEY"
-      relatedCommands: ["prompt"]
     - key: vendor.openai.model
       type: String
-      summary: "OpenAI 供应商默认模型"
+      summary: "openai 供应商预设默认模型"
       defaultValue: "gpt-5.6-sol"
-      relatedCommands: ["prompt"]
     - key: vendor.openai.apiKey
       type: String
-      summary: "OpenAI API Key（敏感项：读取脱敏、禁止命令行回写）"
+      summary: "openai 供应商 API Key（敏感项：读取脱敏、禁止命令行回写；实际密钥经 apiKeyEnvVar 指向的环境变量注入）"
       isSecret: true
-      relatedCommands: ["prompt"]
     - key: current.session
       type: ObjectRef
       summary: "当前会话 objectId 引用（读取返回 objectId 文本，不展开对象字段）"

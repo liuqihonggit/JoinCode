@@ -23,10 +23,10 @@ jcc 真正接受的 token = 参数长名 + YAML 声明的短名（`CliArgParser.
 | `--help-format` | — | `<值>` | 帮助渲染格式 (text/markdown/man)，配合 -h/--help 使用 | — | jcc -h sub --help-format markdown |
 | `--model` | -m | `<值>` | 指定模型 | JCC_MODEL_ID | jcc -m <model-id> -p "hello" |
 | `--pipe` | — | `<值>` | 命名管道通信 | — | — |
-| `--profile` | — | `<值>` | 指定运行时 Profile（如 base/headless/sdk/ci） | JCC_NODE_PROFILE | — |
+| `--profile` | — | `<值>` | 指定运行时 Profile（如 base/headless/sdk/ci，节点组合档案，不对应 settings.yml 配置键） | JCC_NODE_PROFILE | — |
 | `--prompt` | -p | `<值>` | 非交互模式提示词 | — | jcc -p "解释这段代码" |
 | `--reasoning-summary` | — | `<值>` | 设置推理摘要详略 (auto/concise/detailed/none) | JCC_REASONING_SUMMARY | jcc --reasoning-summary auto -p "hello" |
-| `--vendor` | — | `<值>` | 切换供应商（自动匹配 settings.json vendor 预设中的同名配置） | JCC_VENDOR | jcc --vendor test-provider -p "hello" |
+| `--vendor` | — | `<值>` | 切换供应商（自动匹配 settings.yml vendor 预设中的同名配置） | JCC_VENDOR | jcc --vendor test-provider -p "hello" |
 | `--verbosity` | — | `<值>` | 设置回复详略程度 (low/medium/high) | JCC_VERBOSITY | jcc --verbosity low -p "hello" |
 | `--version` | -v | 开关 | 显示版本信息 | — | — |
 

@@ -19,6 +19,18 @@ public sealed class ProtocolCompletionTests {
     }
 
     [Fact]
+    public void Complete_LeafAction_ListsParametersAndEnumValues() {
+        var protocol = BuildProtocol();
+
+        var options = ProtocolCompletion.Complete(protocol, "alpha view", "--");
+        var values = ProtocolCompletion.Complete(protocol, "alpha view --state", "");
+
+        Assert.Contains("--state", options.Candidates);
+        Assert.Contains("--dry-run", options.Candidates);
+        Assert.Equal(["open", "closed"], values.Candidates);
+    }
+
+    [Fact]
     public void Complete_DynamicSource_UsesResolverAndDegradesGracefully() {
         var protocol = BuildProtocol();
         var dynamicParameter = protocol.Root.SubCommands[0].Parameters.Single(p => p.Name == "--branch");
@@ -82,6 +94,22 @@ public sealed class ProtocolCompletionTests {
                                 Parser = DynamicParser.Lines,
                                 CutoffMs = 50,
                             },
+                        },
+                    ],
+                    SubCommands = [
+                        new CommandNode {
+                            Id = "View",
+                            Name = "view",
+                            Summary = "叶子动作",
+                            Parameters = [
+                                new Parameter {
+                                    Name = "--state",
+                                    Type = ProtocolValueType.EnumType,
+                                    Summary = "状态",
+                                    EnumValues = ["open", "closed"],
+                                },
+                                new Parameter { Name = "--dry-run", Type = ProtocolValueType.Bool, Summary = "试运行" },
+                            ],
                         },
                     ],
                 },

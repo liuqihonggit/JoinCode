@@ -95,7 +95,7 @@ public static class ProtocolHelpRenderer {
         sb.AppendLine("配置项:");
         foreach (var entry in entries) {
             var secret = entry.IsSensitive ? " [敏感]" : "";
-            var related = entry.RelatedCommands.Length > 0 ? $" 关联命令: {string.Join(",", entry.RelatedCommands)}" : "";
+            var related = entry.RelatedCommands is { Length: > 0 } ? $" 关联命令: {string.Join(",", entry.RelatedCommands)}" : "";
             var typeName = entry.Type == ProtocolValueType.EnumType ? "Enum" : entry.Type.ToString();
             if (format == HelpFormat.Text)
                 sb.AppendLine($"  {entry.Key,-34} {typeName,-8} {entry.Summary}{secret}{related}");
@@ -239,15 +239,53 @@ public static class ProtocolHelpRenderer {
         return sb.ToString();
     }
 
-    private static string RenderTextOverview(JccProtocol protocol) {
-        var sb = new StringBuilder(1024);
-        var root = protocol.Root;
-        sb.AppendLine(protocol.Exe.Name + " — " + protocol.Exe.Summary);
-        sb.AppendLine();
-        var hasSubCommands = (root.SubCommands ?? []).Length > 0;
-        sb.AppendLine("用法: " + protocol.Exe.Name + " [选项]" + (hasSubCommands ? " [子命令]" : ""));
+    /// <summary>按路由渲染命令子树概览；根返回概览；叶子节点在协议中声明了参数时渲染协议帮助，否则返回 null 交回旧帮助。</summary>
+    public static string? RenderCommand(JccProtocol protocol, string? route, HelpFormat format) {
+        var segments = (route ?? string.Empty)
+            .Split([' ', '\t', '/', '.'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var node = protocol.Root;
+        var path = new List<string>();
+        var start = segments.Length > 0 && string.Equals(segments[0], protocol.Root.Name, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        for (var i = start; i < segments.Length; i++) {
+            var child = FindSubCommand(node, segments[i]);
+            if (child is null)
+                return null;
+            node = child;
+            path.Add(child.Name);
+        }
+        if (node == protocol.Root)
+            return RenderOverview(protocol, format);
+        if ((node.SubCommands ?? []).Length == 0 && (node.Parameters ?? []).Length == 0)
+            return null;
+        var displayName = protocol.Exe.Name + " " + string.Join(" ", path);
+        return format switch {
+            HelpFormat.Man => RenderManCommand(node, displayName),
+            HelpFormat.Markdown => RenderMarkdownCommand(node, displayName),
+            _ => RenderTextCommand(node, displayName),
+        };
+    }
 
-        var options = (root.Parameters ?? []).Where(static p => p.Early != true).ToArray();
+    private static CommandNode? FindSubCommand(CommandNode node, string segment) {
+        foreach (var child in node.SubCommands ?? []) {
+            if (string.Equals(child.Name, segment, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(child.Id, segment, StringComparison.OrdinalIgnoreCase))
+                return child;
+            foreach (var alias in child.Aliases ?? []) {
+                if (string.Equals(alias.Name, segment, StringComparison.OrdinalIgnoreCase))
+                    return child;
+            }
+        }
+        return null;
+    }
+
+    private static string RenderTextCommand(CommandNode node, string displayName, string? displaySummary = null) {
+        var sb = new StringBuilder(1024);
+        sb.AppendLine(displayName + " — " + (displaySummary ?? node.Summary));
+        sb.AppendLine();
+        var hasSubCommands = (node.SubCommands ?? []).Length > 0;
+        sb.AppendLine("用法: " + displayName + " [选项]" + (hasSubCommands ? " [子命令]" : ""));
+
+        var options = (node.Parameters ?? []).Where(static p => p.Early != true).ToArray();
         if (options.Length > 0) {
             sb.AppendLine();
             sb.AppendLine("选项:");
@@ -257,7 +295,7 @@ public static class ProtocolHelpRenderer {
                 sb.AppendLine("  " + flag.PadRight(width) + "  " + summary);
         }
 
-        var subCommands = (root.SubCommands ?? []).Where(static c => c.Deprecated != true).ToArray();
+        var subCommands = (node.SubCommands ?? []).Where(static c => c.Deprecated != true).ToArray();
         if (subCommands.Length > 0) {
             sb.AppendLine();
             sb.AppendLine("子命令:");
@@ -270,7 +308,7 @@ public static class ProtocolHelpRenderer {
             }
         }
 
-        var examples = root.Examples ?? [];
+        var examples = node.Examples ?? [];
         if (examples.Length > 0) {
             sb.AppendLine();
             sb.AppendLine("示例:");
@@ -279,6 +317,88 @@ public static class ProtocolHelpRenderer {
         }
         return sb.ToString();
     }
+
+    private static string RenderMarkdownCommand(CommandNode node, string displayName) {
+        var sb = new StringBuilder(1024);
+        sb.AppendLine("# " + displayName + " — " + node.Summary);
+        sb.AppendLine();
+        var hasSubCommands = (node.SubCommands ?? []).Length > 0;
+        sb.AppendLine("用法: `" + displayName + " [选项]" + (hasSubCommands ? " [子命令]" : "") + "`");
+        sb.AppendLine();
+        var options = (node.Parameters ?? []).Where(static p => p.Early != true).ToArray();
+        if (options.Length > 0) {
+            sb.AppendLine("## 选项");
+            sb.AppendLine();
+            sb.AppendLine("| 参数 | 类型 | 说明 |");
+            sb.AppendLine("|---|---|---|");
+            foreach (var p in options) {
+                var flag = string.IsNullOrEmpty(p.ShortName) ? p.Name : p.ShortName + ", " + p.Name;
+                sb.AppendLine("| `" + flag + "` | " + TypeLabel(p.Type) + " | " + EscapeCell(p.Summary) + " |");
+            }
+            sb.AppendLine();
+        }
+        var subCommands = (node.SubCommands ?? []).Where(static c => c.Deprecated != true).ToArray();
+        if (subCommands.Length > 0) {
+            sb.AppendLine("## 子命令");
+            sb.AppendLine();
+            foreach (var command in subCommands) {
+                var aliases = command.Aliases is { Length: > 0 }
+                    ? "（别名: " + string.Join(", ", command.Aliases.Select(static a => "`" + a.Name + "`")) + "）"
+                    : "";
+                sb.AppendLine("- `" + command.Name + "` — " + command.Summary + aliases);
+            }
+            sb.AppendLine();
+        }
+        var examples = node.Examples ?? [];
+        if (examples.Length > 0) {
+            sb.AppendLine("## 示例");
+            sb.AppendLine();
+            foreach (var example in examples)
+                sb.AppendLine("- " + example.Description + ": `" + example.CommandLine.Value + "`");
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private static string RenderManCommand(CommandNode node, string displayName) {
+        var sb = new StringBuilder(1024);
+        sb.AppendLine(".TH " + EscapeMan(displayName.ToUpperInvariant()) + " 1");
+        sb.AppendLine(".SH NAME");
+        sb.AppendLine(EscapeMan(displayName + " \\- " + node.Summary));
+        sb.AppendLine(".SH SYNOPSIS");
+        sb.AppendLine(".B " + EscapeMan(displayName) + " [options]" + ((node.SubCommands ?? []).Length > 0 ? " [command]" : ""));
+        var options = (node.Parameters ?? []).Where(static p => p.Early != true).ToArray();
+        if (options.Length > 0) {
+            sb.AppendLine(".SH OPTIONS");
+            foreach (var p in options) {
+                var flag = string.IsNullOrEmpty(p.ShortName) ? p.Name : p.ShortName + ", " + p.Name;
+                sb.AppendLine(".TP");
+                sb.AppendLine(".B " + EscapeMan(flag));
+                sb.AppendLine(EscapeMan(FormatTextSummary(p)));
+            }
+        }
+        var subCommands = (node.SubCommands ?? []).Where(static c => c.Deprecated != true).ToArray();
+        if (subCommands.Length > 0) {
+            sb.AppendLine(".SH COMMANDS");
+            foreach (var command in subCommands)
+                sb.AppendLine(".TP\n.B " + EscapeMan(command.Name) + "\n" + EscapeMan(command.Summary));
+        }
+        var examples = node.Examples ?? [];
+        if (examples.Length > 0) {
+            sb.AppendLine(".SH EXAMPLES");
+            foreach (var example in examples) {
+                sb.AppendLine(".TP");
+                sb.AppendLine(".B " + EscapeMan(example.Description));
+                sb.AppendLine(".nf");
+                sb.AppendLine(EscapeMan(example.CommandLine.Value));
+                sb.AppendLine(".fi");
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string RenderTextOverview(JccProtocol protocol) =>
+        RenderTextCommand(protocol.Root, protocol.Exe.Name, protocol.Exe.Summary);
 
     private static string FormatTextFlag(Parameter parameter) {
         var flag = string.IsNullOrEmpty(parameter.ShortName) ? parameter.Name : parameter.ShortName + ", " + parameter.Name;

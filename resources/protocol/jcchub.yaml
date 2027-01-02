@@ -4,7 +4,7 @@ exe:
   name: jcchub
   version: 1.0.0
   summary: JoinCode Hub — 多 Agent 中央服务器（模型代理网关 + Agent 消息转发中枢）
-  capabilities: [schema, help, complete]
+  capabilities: [schema, help, complete, config-read]
 root:
   name: jcchub
   summary: JoinCode Hub 根命令
@@ -23,7 +23,18 @@ root:
     - description: "指定端口和主机启动 Hub"
       commandLine: "jcchub --port 3457 --host localhost"
 codingMap:
-  layers: []
-  entries: []
+  layers:
+    - name: default
+      priority: 0
+      location: "embedded:protocol.codingMap"
+      writable: false
+    - name: user
+      priority: 10
+      location: "~/.jcc/settings.yml"
+      writable: true
+  entries:
+    - key: current.profile
+      type: String
+      summary: "当前选中的供应商档案名（与宿主 settings.yml current.profile 同源）"
 registry:
   types: []

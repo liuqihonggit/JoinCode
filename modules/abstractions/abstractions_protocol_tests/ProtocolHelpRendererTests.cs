@@ -62,6 +62,39 @@ public sealed class ProtocolHelpRendererTests {
         Assert.False(ProtocolHelpRenderer.TryParseFormat("pdf", out _));
     }
 
+    [Fact]
+    public void RenderCommand_GroupNodeRendersChildrenAndLeafReturnsNull() {
+        var protocol = BuildProtocol();
+        var group = ProtocolHelpRenderer.RenderCommand(protocol, "schema", HelpFormat.Text);
+        var nested = ProtocolHelpRenderer.RenderCommand(protocol, "demo schema", HelpFormat.Markdown);
+        var leaf = ProtocolHelpRenderer.RenderCommand(protocol, "schema view", HelpFormat.Text);
+        var unknown = ProtocolHelpRenderer.RenderCommand(protocol, "missing", HelpFormat.Text);
+
+        Assert.NotNull(group);
+        Assert.Contains("demo schema", group, StringComparison.Ordinal);
+        Assert.Contains("view", group, StringComparison.Ordinal);
+        Assert.Contains("查看详情", group, StringComparison.Ordinal);
+        Assert.NotNull(nested);
+        Assert.Contains("## 子命令", nested, StringComparison.Ordinal);
+        Assert.Null(leaf);
+        Assert.Null(unknown);
+    }
+
+    [Fact]
+    public void RenderCommand_LeafWithParameters_RendersProtocolHelpInEveryFormat() {
+        var protocol = BuildProtocol();
+        var text = ProtocolHelpRenderer.RenderCommand(protocol, "schema edit", HelpFormat.Text);
+        var markdown = ProtocolHelpRenderer.RenderCommand(protocol, "schema edit", HelpFormat.Markdown);
+        var man = ProtocolHelpRenderer.RenderCommand(protocol, "schema edit", HelpFormat.Man);
+
+        Assert.NotNull(text);
+        Assert.Contains("demo schema edit — 编辑参数", text, StringComparison.Ordinal);
+        Assert.Contains("--dry-run", text, StringComparison.Ordinal);
+        Assert.Contains("## 选项", markdown, StringComparison.Ordinal);
+        Assert.Contains("--dry-run", markdown, StringComparison.Ordinal);
+        Assert.Contains(".SH OPTIONS", man, StringComparison.Ordinal);
+    }
+
     private static JccProtocol BuildProtocol() => new() {
         ProtocolVersion = new ProtocolVersion("1.1"),
         Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示" },
@@ -83,6 +116,23 @@ public sealed class ProtocolHelpRendererTests {
                     SelfHelp = true,
                     Examples = [new Example { Description = "示例", CommandLine = CommandLine.Parse("demo schema") }],
                     Aliases = [new CommandAlias { Id = "Rc", Name = "rc", Summary = "别名" }],
+                    SubCommands = [
+                        new CommandNode {
+                            Id = "View",
+                            Name = "view",
+                            Summary = "查看详情",
+                            Examples = [new Example { Description = "查看", CommandLine = CommandLine.Parse("demo schema view") }],
+                        },
+                        new CommandNode {
+                            Id = "Edit",
+                            Name = "edit",
+                            Summary = "编辑参数",
+                            Parameters = [
+                                new Parameter { Name = "--dry-run", Type = ProtocolValueType.Bool, Summary = "试运行" },
+                            ],
+                            Examples = [new Example { Description = "编辑", CommandLine = CommandLine.Parse("demo schema edit") }],
+                        },
+                    ],
                 },
             ],
         },

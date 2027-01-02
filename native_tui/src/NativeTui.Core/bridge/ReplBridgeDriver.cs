@@ -174,7 +174,27 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.PermissionModeChanged(var mode):
                 if (PermissionModeInfo.TryFromValue(mode, out var parsed))
                 {
+                    var previous = _deps.View.Footer.Mode;
+                    var notifications = _deps.View.Footer.Notifications;
                     _deps.View.Footer = _deps.View.Footer with { Mode = parsed };
+                    if (parsed == previous)
+                    {
+                        return true;
+                    }
+
+                    // TASK427 — 模式实际变化时入队即时轻提示（开关 0 回退静默；通知槽未挂载静默容忍）：
+                    // 询问/全放行/无人值守等高风险模式走高优先级（复用 FooterBar 既有 High 警告色分级视觉），
+                    // 计划/标准模式走中优先级；重复同模式事件不 fold、不改计时。
+                    if (notifications is { } queued && TuiParams.GetInt("Interaction.ModeSwitchToast") != 0)
+                    {
+                        var priority = parsed is PermissionMode.Ask or PermissionMode.Bypass or PermissionMode.Unattended
+                            ? NotificationPriority.High
+                            : NotificationPriority.Medium;
+                        queued.Enqueue(
+                            $"权限模式 · {PermissionModeInfo.Title(parsed)}",
+                            priority,
+                            TimeSpan.FromMilliseconds(TuiParams.GetLong("UiStateController.NoPromptNoticeMs")));
+                    }
                 }
                 return true;
             case BridgeEvent.TurnStarted:

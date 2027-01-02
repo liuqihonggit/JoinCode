@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **161**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **165**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1570,7 +1570,9 @@
 | `History.Capacity` | int | 100 | 历史环形缓冲容量（HistoryRing / HistorySearch 共用） |
 | `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
+| `Interaction.CopyFeedback` | int | 1 | 选区复制轻提示（TASK427）：1 = 鼠标拖拽选中自动复制或 Ctrl+C 复制选区后在 footer 通知已复制行数/字符数；0 = 静默复制。 |
 | `Interaction.CtrlWheelZoom` | int | 1 | Ctrl+鼠标滚轮调整界面密度（TASK426）：1 = 上滚宽松/下滚紧凑，经既有 Spacing 留白栅格统一缩放并提示当前档位；0 = 回退旧行为（当普通滚轮滚动主视图）。 |
+| `Interaction.ModeSwitchToast` | int | 1 | 权限模式切换即时轻提示（TASK427）：1 = 模式实际变化时 footer 通知「权限模式 · 名称」（询问/全放行/无人值守用高优先级）；0 = 静默仅更新 footer 模式指示。 |
 | `KillRing.MaxSize` | int | 10 | 环容量（基准 KILL_RING_MAX_SIZE）。 |
 | `Layout.MaxConversationWidth` | int | 120 | 超宽终端主对话列最大显示列数（TASK419，对齐 Codex tui.max_conversation_width）：终端列数大于该值时主区（消息、输入、页脚、对话框）限制到该宽度并水平居中，0 = 关闭保持全宽。 |
 | `Markdown.Strikethrough` | int | 1 | Markdown 删除线 ~~text~~ 投影接通（TASK418）：1 = 接通，0 = 维持忽略。 |
@@ -1584,6 +1586,7 @@
 | `MessageRenderer.ToolBlinkIntervalMs` | int | 600 | 工具行状态圆点闪烁方波周期（毫秒） |
 | `MessageRenderer.ToolIcons` | int | 0 | 工具调用行按工具类别显示图标前缀（TASK418）：1 = 图标，0 = 现有 ● 圆点。 |
 | `ModelPicker.MaxVisible` | int | 10 | 最大可见条数（基准 visibleOptionCount=Math.min(10, n)）。 |
+| `Motion.ReducedMotion` | int | 0 | 降低动态总开关（TASK427）：1 = 停止 spinner 帧动画/思考流光/工具状态闪烁/加载点动画，禁用逐字流式预览与输入框边框流光；0 = 保持原有动效。 |
 | `PastedContentTracker.DefaultMaxVisibleLines` | int | 2 | 粘贴内容折叠默认可见行数 |
 | `PastedContentTracker.PasteThreshold` | int | 800 | 粘贴折叠阈值（基准 PASTE_THRESHOLD = 800）。 |
 | `PastedContentTracker.PreviewLength` | int | 1000 | 截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。 |
@@ -1615,6 +1618,7 @@
 | `ReplView.CompactRowsThreshold` | int | 24 | 小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。 |
 | `ReplView.FoldStep` | int | 50 | 折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。 |
 | `ReplView.JumpToBottomPill` | int | 0 | 滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。 |
+| `ReplView.ScrollIndicator` | int | 1 | 消息区滚动位置指示器（TASK427）：1 = 右侧留白 gutter 显示细轨 │ 与滑块 ┃（仅内容可滚动且右侧有留白时）；0 = 不显示。 |
 | `ReplView.VisibleItemLimit` | int | 200 | 渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200， 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。 |
 | `RipgrepSearcher.MaxCountPerFile` | int | 50 | 快速搜索每文件最大命中数 |
 | `ScrollBox.DefaultOverscanRows` | int | 80 | 虚拟滚动默认预渲染行数 |

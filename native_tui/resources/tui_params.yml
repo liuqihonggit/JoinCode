@@ -649,3 +649,19 @@ params:
     type: int
     default: 0
     description: "界面密度基准档位（TASK426，-2..2）：0 = 标准；Ctrl+滚轮在当前基准上会话级步进（不修改本参数/不落盘）。"
+  - key: Motion.ReducedMotion
+    type: int
+    default: 0
+    description: "降低动态总开关（TASK427）：1 = 停止 spinner 帧动画/思考流光/工具状态闪烁/加载点动画，禁用逐字流式预览与输入框边框流光；0 = 保持原有动效。"
+  - key: Interaction.ModeSwitchToast
+    type: int
+    default: 1
+    description: "权限模式切换即时轻提示（TASK427）：1 = 模式实际变化时 footer 通知「权限模式 · 名称」（询问/全放行/无人值守用高优先级）；0 = 静默仅更新 footer 模式指示。"
+  - key: Interaction.CopyFeedback
+    type: int
+    default: 1
+    description: "选区复制轻提示（TASK427）：1 = 鼠标拖拽选中自动复制或 Ctrl+C 复制选区后在 footer 通知已复制行数/字符数；0 = 静默复制。"
+  - key: ReplView.ScrollIndicator
+    type: int
+    default: 1
+    description: "消息区滚动位置指示器（TASK427）：1 = 右侧留白 gutter 显示细轨 │ 与滑块 ┃（仅内容可滚动且右侧有留白时）；0 = 不显示。"

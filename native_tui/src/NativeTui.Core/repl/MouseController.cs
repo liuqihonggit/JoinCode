@@ -122,7 +122,13 @@ internal sealed class MouseController(ReplShell host) {
 
     private bool TryHandleHover(MouseEvent evt)
     {
-        if (!TuiDisplayFlags.HoverHighlightEnabled || evt.Kind != MouseKind.Move) return false;
+        if (!TuiDisplayFlags.HoverHighlightEnabled)
+        {
+            host._collab.View.JumpToBottomPillHovered = false;
+            return false;
+        }
+
+        if (evt.Kind != MouseKind.Move) return false;
         var items = host._collab.View.Messages.Items;
         var screenRow = evt.Row;
         if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
@@ -131,6 +137,7 @@ internal sealed class MouseController(ReplShell host) {
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
+        host._collab.View.JumpToBottomPillHovered = hitId == ReplView.JumpToBottomHitId;
         for (var i = 0; i < items.Count; i++)
         {
             switch (items[i])
@@ -472,6 +479,7 @@ internal sealed class MouseController(ReplShell host) {
         }
 
         host._callbacks.CopySelection(text);
+        NotifySelectionCopied(text);
     }
 
     /// <summary>Ctrl+C 有选区时复制选中文本（TASK415 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
@@ -492,7 +500,32 @@ internal sealed class MouseController(ReplShell host) {
         }
 
         host._callbacks.CopySelection(text);
+        NotifySelectionCopied(text);
         host._inputState.Selection.Clear();
         return true;
+    }
+
+    /// <summary>选区复制轻提示（Interaction.CopyFeedback — 1 开启：footer 通知已复制字符数/行数；
+    /// 0 静默复制，不打扰；开关经 <see cref="TuiParams"/> 实时读取，env 切换即时生效）。
+    /// 行/字符口径沿用 <see cref="TranscriptSelection.DescribeCopy"/>；纯空白/空文本在调用前已拦截，
+    /// 未注入复制委托也不会进入本方法。</summary>
+    private void NotifySelectionCopied(string text)
+    {
+        if (TuiParams.GetInt("Interaction.CopyFeedback") == 0)
+        {
+            return;
+        }
+
+        host._hostState.Notifications.Enqueue(FormatCopyFeedback(text));
+    }
+
+    /// <summary>复制反馈文案格式化（单行 = 非换行字符数；多行或末尾换行 = 行数）。纯静态纯函数便于单测。</summary>
+    internal static string FormatCopyFeedback(string text)
+    {
+        var lines = text.Count(c => c == '\n') + (text.EndsWith('\n') ? 0 : 1);
+        var chars = text.Count(c => c != '\n');
+        return lines > 1 || text.EndsWith('\n')
+            ? $"已复制选中文本 · {lines} 行"
+            : $"已复制选中文本 · {chars} 字符";
     }
 }

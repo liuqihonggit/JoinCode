@@ -703,7 +703,7 @@ public sealed partial class ReplShell
 
     private static bool ResolveStreamingAllowed(bool? allowStreamingText) =>
         allowStreamingText ?? StreamingPreviewPolicy.ShouldAllowStreaming(
-            reducedMotion: false,
+            reducedMotion: TuiMotion.ReducedMotionEnabled,
             isWindows: OperatingSystem.IsWindows(),
             wtSession: Environment.GetEnvironmentVariable("WT_SESSION"));
 #pragma warning restore CS8618

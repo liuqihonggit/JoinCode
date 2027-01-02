@@ -192,6 +192,10 @@ public sealed class ReplView
     /// 0 关闭不渲染零变化）。</summary>
     public bool JumpToBottomPill { get; set; } = TuiParams.GetInt("ReplView.JumpToBottomPill") != 0;
 
+    /// <summary>滚动位置指示器开关（ReplView.ScrollIndicator — 1 开启：消息区右侧 gutter 最右列渲染细轨/滑块；
+    /// 0 关闭零绘制，不覆盖正文、不改布局/测高/命中）。</summary>
+    public bool ScrollIndicator { get; set; } = TuiParams.GetInt("ReplView.ScrollIndicator") != 0;
+
     /// <summary>失败回合占位提示开关（Composer.FailureHint — 1 开启：上一回合失败且输入为空时占位文案改可行动提示；
     /// 0 关闭占位文案逐字不变）。</summary>
     public bool FailureHint { get; set; } = TuiParams.GetInt("Composer.FailureHint") != 0;
@@ -201,6 +205,10 @@ public sealed class ReplView
 
     /// <summary>回底胶囊命中标识（MouseController 单击分派依据 — 与 background-task:* / tool-* 前缀相异无歧义）。</summary>
     public const string JumpToBottomHitId = "jump-bottom:pill";
+
+    /// <summary>回底胶囊 hover 态（MouseController Move 事件每帧重算；true = 徽标前景切 Suggestion 强调色，
+    /// 受 <see cref="TuiDisplayFlags.HoverHighlightEnabled"/> 语义约束 — 开关关闭时恒 false）。</summary>
+    public bool JumpToBottomPillHovered { get; set; }
 
     /// <summary>失败回合占位提示文案（可行动：重试 / 修改后重发 / status 诊断）。</summary>
     internal const string FailurePlaceholderText = "上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断";
@@ -373,6 +381,7 @@ public sealed class ReplView
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
         RenderJumpToBottomPill(screen, messagesFrame, theme);
+        RenderScrollIndicator(screen, messagesFrame, theme);
         ApplyContrastGuardrail(screen, theme);
     }
 
@@ -479,7 +488,7 @@ public sealed class ReplView
         cursor -= gap;
         var inputHeight = InputHeightOf(column.Width);
         var inputFrame = new Rect(column.XOffset, cursor - inputHeight, column.Width, inputHeight);
-        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder, permissionMode: Footer.Mode);
+        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder, permissionMode: Footer.Mode, reduceMotion: TuiMotion.ReducedMotionEnabled);
         cursor -= inputHeight;
 
         if (queueHeight > 0)
@@ -550,7 +559,10 @@ public sealed class ReplView
 
         var row = messagesFrame.Bottom - 1;
         var col = Math.Max(messagesFrame.X, messagesFrame.Right - pillWidth);
-        var badge = screen.Styles.GetOrAdd(new TextStyle { Background = theme.MessageActionsBackground });
+        var badgeStyle = JumpToBottomPillHovered
+            ? new TextStyle { Background = theme.MessageActionsBackground, Foreground = theme.Suggestion }
+            : new TextStyle { Background = theme.MessageActionsBackground };
+        var badge = screen.Styles.GetOrAdd(badgeStyle);
         for (var c = col; c < col + pillWidth; c++)
         {
             if (c >= messagesFrame.Right)
@@ -563,6 +575,43 @@ public sealed class ReplView
 
         screen.WriteText(row, col + 1, text, badge, messagesFrame.Right);
         HitTests.Register(JumpToBottomHitId, row, col, pillWidth, 1);
+    }
+
+    /// <summary>滚动位置指示器（<see cref="ScrollIndicator"/> 开关 — 消息区右侧留白 gutter 最右列渲染
+    /// 全高细轨 <c>│</c> + 位置滑块 <c>┃</c>）。纯浮动叠加：不占布局行、不注册命中、不处理点击拖动；
+    /// 仅在开关开启、内容可滚动、消息区高度 &gt; 1 且右侧存在留白 gutter（messagesFrame.Right &lt; screen.Cols）
+    /// 时绘制，gutter=0 / 窄屏退化自动隐藏，不覆盖正文、不改变测高与命中。</summary>
+    private void RenderScrollIndicator(Screen screen, Rect messagesFrame, Theme theme)
+    {
+        if (!ScrollIndicator || Messages.MaxScroll <= 0 || messagesFrame.Height <= 1 || messagesFrame.Right >= screen.Cols)
+        {
+            return;
+        }
+
+        var height = messagesFrame.Height;
+        var trackStyle = screen.Styles.GetOrAdd(TuiTypography.Secondary(new TextStyle { Dim = true }));
+        var thumbStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.PromptBorder });
+        var col = screen.Cols - 1;
+
+        var contentHeight = height + Messages.MaxScroll;
+        var thumbHeight = Math.Clamp((int)Math.Round(height * height / (double)contentHeight), 1, height);
+        var maxTop = height - thumbHeight;
+        var scrollTop = Math.Clamp(Messages.ScrollTop, 0, Messages.MaxScroll);
+        var thumbTop = Messages.MaxScroll <= 0
+            ? 0
+            : Math.Clamp((int)Math.Round((double)scrollTop * maxTop / Messages.MaxScroll), 0, maxTop);
+
+        var trackRune = new Rune('│');
+        var thumbRune = new Rune('┃');
+        for (var row = messagesFrame.Y; row < messagesFrame.Y + height; row++)
+        {
+            screen[row, col] = new Cell(trackRune, trackStyle, CellWidth.Default);
+        }
+
+        for (var row = thumbTop; row < thumbTop + thumbHeight; row++)
+        {
+            screen[messagesFrame.Y + row, col] = new Cell(thumbRune, thumbStyle, CellWidth.Default);
+        }
     }
 
     /// <summary>渲染排队面板（基准 queued 形态 — 输入栏上方）：每条一行 ❯ 前缀 + 文本 + dim " (queued)"，

@@ -34,11 +34,11 @@ public static partial class MessageRenderer
 
     /// <summary>● 动画口径（基准 ToolUseLoader：`t1 = isError || !isUnresolved || isBlinking ? ● : " "`）—
     /// 未决且动画中按 600ms 方波在 ●/空格间切换；完成/错误恒亮（布局不跳动，文案恒 X+2 起）。
-    /// 单一实现源 — 工具行 / 聚合摘要行 / 子代理组头共用。</summary>
+    /// TASK427 — reduced motion 时闪烁相位恒亮（圆点不熄灭）。单一实现源 — 工具行 / 聚合摘要行 / 子代理组头共用。</summary>
     internal static string BulletChar(bool isActive, bool hasError, long animTimeMs)
     {
         var BlinkIntervalMs = TuiParams.GetInt("MessageRenderer.ToolBlinkIntervalMs"); // yaml默认 600
-        return hasError || !isActive || animTimeMs / BlinkIntervalMs % 2 == 0 ? Figures.MessageBullet : " ";
+        return hasError || !isActive || TuiMotion.BlinkOn(animTimeMs, BlinkIntervalMs) ? Figures.MessageBullet : " ";
     }
 
     /// <summary>● 颜色口径（基准 `color = isUnresolved ? undefined : isError ? error : success`）：
@@ -511,7 +511,8 @@ public static partial class MessageRenderer
     {
         var BlinkIntervalMs = TuiParams.GetInt("MessageRenderer.ToolBlinkIntervalMs"); // yaml默认 600
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var bullet = !isActive || animTimeMs / BlinkIntervalMs % 2 == 0 ? Figures.MessageBullet : " ";
+        // TASK427 — reduced motion 时摘要圆点不闪（恒显 ●）；完成态原语义不变。
+        var bullet = !isActive || TuiMotion.BlinkOn(animTimeMs, BlinkIntervalMs) ? Figures.MessageBullet : " ";
         screen.WriteText(frame.Y, frame.X, $"{bullet} ", dim, frame.Right);
         if (isActive)
         {

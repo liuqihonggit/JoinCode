@@ -366,6 +366,19 @@ root:
       name: "mcp_call"
       category: "MCP 工具"
       summary: "MCP 工具直调 — 传工具名+JSON参数, 直返结果"
+      parameters:
+        - id: ArgsFile
+          name: "--args-file"
+          type: String
+          summary: "从 JSON 文件读取工具参数"
+          category: "参数源"
+          example: "jcc mcp_call read_file --args-file args.json"
+        - id: ArgsStdin
+          name: "--args-stdin"
+          type: Bool
+          summary: "从 stdin 读取工具参数（JSON）"
+          category: "参数源"
+          example: "jcc mcp_call read_file --args-stdin < args.json"
       examples:
         - description: "MCP 工具直调 — 传工具名+JSON参数, 直返结果 示例"
           commandLine: "jcc mcp_call gh_pr_view {\"pr_number\":\"123\"}"
@@ -373,6 +386,13 @@ root:
       name: "mcp_list"
       category: "MCP 工具"
       summary: "MCP 工具列表 — 按分类列出所有可用工具"
+      parameters:
+        - id: Category
+          name: "--category"
+          type: String
+          summary: "按分类过滤工具列表"
+          category: "过滤"
+          example: "jcc mcp_list --category Code"
       examples:
         - description: "MCP 工具列表 — 按分类列出所有可用工具 示例"
           commandLine: "jcc mcp_list --category github"
@@ -394,6 +414,31 @@ root:
       name: "mcp_serve"
       category: "MCP 工具"
       summary: "MCP 服务端 — 以 HTTP 服务暴露 jcc 工具"
+      parameters:
+        - id: Transport
+          name: "--transport"
+          type: String
+          summary: "MCP 服务端传输协议 (stdio/http)"
+          category: "服务端"
+          example: "jcc mcp_serve --transport http"
+        - id: Port
+          name: "--port"
+          type: String
+          summary: "MCP 服务端监听端口"
+          category: "服务端"
+          example: "jcc mcp_serve --port 9903"
+        - id: Host
+          name: "--host"
+          type: String
+          summary: "MCP 服务端监听主机"
+          category: "服务端"
+          example: "jcc mcp_serve --host localhost"
+        - id: Token
+          name: "--token"
+          type: String
+          summary: "MCP serve 鉴权令牌（默认自动生成并打印；脚本集成场景显式指定）"
+          category: "服务端"
+          example: "jcc mcp_serve --token <token>"
       examples:
         - description: "MCP 服务端 — 以 HTTP 服务暴露 jcc 工具 示例"
           commandLine: "jcc mcp_serve --port 9903"
@@ -401,6 +446,19 @@ root:
       name: "slash_call"
       category: "斜杠命令"
       summary: "斜杠命令直调 — 传命令名+JSON参数"
+      parameters:
+        - id: ArgsFile
+          name: "--args-file"
+          type: String
+          summary: "从 JSON 文件读取工具参数"
+          category: "参数源"
+          example: "jcc slash_call compact --args-file args.json"
+        - id: ArgsStdin
+          name: "--args-stdin"
+          type: Bool
+          summary: "从 stdin 读取工具参数（JSON）"
+          category: "参数源"
+          example: "jcc slash_call compact --args-stdin < args.json"
       examples:
         - description: "斜杠命令直调 — 传命令名+JSON参数 示例"
           commandLine: "jcc slash_call /help {}"
@@ -486,6 +544,17 @@ root:
       category: "诊断"
       summary: "工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071）"
       selfHelp: true
+      parameters:
+        - id: Limit
+          name: "--limit"
+          type: Int
+          summary: "读取最近 N 条（默认 ToolTrace.SummaryLimit，上限 5000）"
+          category: "诊断"
+        - id: ErrorsOnly
+          name: "--errors-only"
+          type: Bool
+          summary: "只统计/输出错误与取消"
+          category: "诊断"
       examples:
         - description: "工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071） 示例"
           commandLine: "jcc trace summary --limit 50 --format text"
@@ -494,6 +563,22 @@ root:
       category: "诊断"
       summary: "环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要"
       selfHelp: true
+      parameters:
+        - id: Limit
+          name: "--limit"
+          type: Int
+          summary: "最多展示的未读事件数（默认 EnvironmentInbox.MaxEvents，上限 500）"
+          category: "诊断"
+        - id: Kind
+          name: "--kind"
+          type: String
+          summary: "只查看指定事件类型（如 git_worktree_overlap / file_stale_write）"
+          category: "诊断"
+        - id: MarkRead
+          name: "--mark-read"
+          type: Bool
+          summary: "查看后把未读游标推进到最新（默认只读，不改游标）"
+          category: "诊断"
       examples:
         - description: "环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要 示例"
           commandLine: "jcc inbox --limit 20 --format text"
@@ -502,6 +587,57 @@ root:
       category: "诊断"
       summary: "感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078）"
       selfHelp: true
+      parameters:
+        - id: Experiment
+          name: "--experiment"
+          type: String
+          summary: "感知实验 id（report 动作）"
+          category: "诊断"
+        - id: LedgerDir
+          name: "--ledger-dir"
+          type: String
+          summary: "实验台账目录（默认 ~/.jcc/perception/ledger）"
+          category: "诊断"
+        - id: Kind
+          name: "--kind"
+          type: String
+          summary: "watch 事件类型（如 file_exists / file_contains）"
+          category: "诊断"
+        - id: Target
+          name: "--target"
+          type: String
+          summary: "watch 目标路径"
+          category: "诊断"
+        - id: Value
+          name: "--value"
+          type: String
+          summary: "file_contains 类型的匹配文本"
+          category: "诊断"
+        - id: Subject
+          name: "--subject"
+          type: String
+          summary: "watch 任务标题/备注"
+          category: "诊断"
+        - id: Session
+          name: "--session"
+          type: String
+          summary: "watch 关联会话 id"
+          category: "诊断"
+        - id: IntervalMs
+          name: "--interval-ms"
+          type: String
+          summary: "watch 轮询间隔毫秒"
+          category: "诊断"
+        - id: TtlMs
+          name: "--ttl-ms"
+          type: String
+          summary: "watch 存活毫秒"
+          category: "诊断"
+        - id: WatchId
+          name: "--id"
+          type: String
+          summary: "watch 任务 id（watch remove 动作）"
+          category: "诊断"
       examples:
         - description: "感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078） 示例"
           commandLine: "jcc perception report --experiment conflict_option_order --format text"
